@@ -2,7 +2,7 @@
 
 What Supabase project `jivpbjhroujuoatdqtpx` does for iam-sober today, and which files depend on each piece. It's the checklist for [`MIGRATION_PLAN.md`](MIGRATION_PLAN.md): a piece is done when nothing listed here still talks to Supabase.
 
-Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/functions/` (22 functions) and `src/integrations/supabase/types.ts`. Part 0 (#2) still needs a live `pg_dump --schema-only` to confirm it.
+Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/functions/` (22 functions) and `src/integrations/supabase/types.ts`. The Supabase project is paused and can't be resumed, so Part 0 (#2) confirms this against the downloaded backup, restored into a local Postgres.
 
 ## 1. Summary
 
@@ -144,4 +144,4 @@ Publication: `community_interactions`, `community_comments`, `community_reaction
 
 - `functions/v1/<name>` URLs built by hand (with the anon key) in: chatbot/ChatbotDrawer, AIAgent (chat-with-ai), hooks/useAdminAuth, layouts/AdminLayout, AdminLogin (check-admin-status), WearableData (fitbit-auth, analyze-biometrics), ProactiveIntervention (proactive-check).
 - The Supabase URL and anon key are hardcoded in `client.ts`. There are no `import.meta.env` variables yet; the frontend gets `VITE_API_BASE_URL`.
-- The current deploy is `i-am-sober.vercel.app`, on the old Vercel account. There is no `vercel.json` in the repo.
+- The current deploy is `i-am-sober.vercel.app`, on the old Vercel account. There is no `vercel.json` in the repo. With the Supabase project paused, the live app can't load data until the cutover.

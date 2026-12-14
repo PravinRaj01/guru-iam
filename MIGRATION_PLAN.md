@@ -13,7 +13,7 @@ Tracking: epic #1. Each part is an issue and its own PR (or several).
 | Topic | Decision | Why |
 |---|---|---|
 | Backend | FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2 | same stack as gg-portfolio, so its code and lessons carry over |
-| Database | Neon Postgres, AWS ap-southeast-1, branches `main` and `dev` | next to Vercel `sin1`; branches give safe rehearsals |
+| Database | Neon project `iam-sober` (`winter-mud-52039458`), Postgres 18, AWS ap-southeast-1, branches `main` and `dev` | next to Vercel `sin1`; branches give safe rehearsals |
 | Storage | Cloudflare R2 (S3 API, aioboto3) | no egress fees; already used by gg-portfolio |
 | Auth | backend-issued JWTs: 15 min access token + rotating 30-day refresh token | no extra service; full control over migrated users |
 | Passwords | pwdlib `[Argon2Hasher(), BcryptHasher()]` | migrated Supabase bcrypt hashes verify, and are rehashed to argon2 on the next login. Users keep their passwords |
@@ -22,7 +22,7 @@ Tracking: epic #1. Each part is an issue and its own PR (or several).
 | Scheduled jobs | cron-job.org → `POST /api/v1/cron/*` with a `CRON_SECRET` header | Vercel Hobby crons run at most daily; the reminder job is hourly |
 | Realtime | React Query polling + refetch on focus + invalidation after writes | no long-lived connections on serverless; near-live is enough here |
 | AI chat response | stays a single JSON response, as today | the agent doesn't stream now; streaming can come later |
-| Schema source | live `pg_dump --schema-only`, not the migration files | about 10 core tables were made in the Lovable UI and have no DDL on disk |
+| Schema source | the downloaded Supabase backup, restored locally, then `pg_dump --schema-only`; not the migration files | the project is paused for good; about 10 core tables were made in the Lovable UI and have no DDL on disk |
 
 ## §2 Target layout
 
@@ -56,7 +56,7 @@ backend/
 
 ## §3 Database
 
-**Baseline from the real schema.** Run `pg_dump --schema-only --no-owner --schema=public` against the Supabase direct URL. Write the SQLAlchemy models to match it, generate `0001_baseline` with autogenerate, then edit it by hand to add what autogenerate misses:
+**Baseline from the real schema.** Restore the downloaded Supabase backup into a local Postgres 18 (see §9), then run `pg_dump --schema-only --no-owner --schema=public` against it. Write the SQLAlchemy models to match it, generate `0001_baseline` with autogenerate, then edit it by hand to add what autogenerate misses:
 - the `app_role` enum
 - the views `public_profiles` and `online_members`
 - the SQL functions `has_role`, `count_online_members`, `update_online_status`, `cleanup_online_members`, `cleanup_old_notification_deliveries`, `calculate_level`, `update_user_level`, `update_streak`, `handle_updated_at`
@@ -155,22 +155,32 @@ Response bodies keep the current column names, so `src/` components keep working
 
 ## §9 Data migration runbook (Part 9, #11)
 
-1. `pg_dump --schema-only` of Supabase, diffed against `alembic upgrade head --sql`; only the intended differences (§3) are allowed.
+**The Supabase project is paused and can't be resumed.** The only copy of the data is the backup Supabase lets you download, so there's no live source and no freeze window. The data is frozen as of that backup, and the live app is already down.
+
+**Source database:** restore the downloaded backup into a local, throwaway Postgres 18 (portable binaries in `C:\Users\pravi\tools\postgresql-18`, not a Windows service).
+- Supabase-only roles and extensions (`supabase_admin`, `pg_cron`, `pg_net`, `pgsodium`, `vault`, …) will fail to restore, and that's expected.
+- What matters is that the `auth`, `public` and (metadata-only) `storage` schemas restore.
+- The local database is the "Supabase" in every step below.
+
+1. `pg_dump --schema-only` of the restored local DB, diffed against `alembic upgrade head --sql`; only the intended differences (§3) are allowed.
 2. `alembic upgrade head` on the Neon `dev` branch.
-3. `scripts/copy_supabase_data.py`:
+3. `scripts/copy_supabase_data.py` (local restored DB → Neon):
    - `auth.users` → `users`: `id`, `email`, `encrypted_password` → `password_hash`, `email_confirmed_at`, `last_sign_in_at`, `created_at`. Users without a password are skipped and reported.
    - Then every public table in FK order, with `SET session_replication_role = replica`, so triggers (streak, level, `updated_at`) don't fire again.
    - Row counts are compared per table, and the script fails on any mismatch.
 4. `scripts/copy_storage_to_r2.py`: the `backgrounds` and `logos` objects, then rewrite `profiles.background_image_url`.
+   - The database backup holds only the `storage.objects` rows, not the files themselves.
+   - If Supabase offers no download of the files, then:
+     - affected `background_image_url` values are set to NULL, so users see the default background and can upload again
+     - the logo is taken from the repo or the README assets
 5. Rehearse end to end against `dev` with the frontend pointed at a preview API. Log in as a real migrated user.
 6. Cutover:
-   - announce a short freeze
-   - final copy to Neon `main`
+   - copy to Neon `main`
    - set `VITE_API_BASE_URL` on the frontend project
    - deploy both projects
    - point cron-job.org at production
    - add the new Fitbit redirect URI
-7. After about 2 weeks without errors, pause the Supabase project. The `supabase/` folder stays in git.
+7. Delete the local restore and the backup file once Neon `main` is verified. They hold users' personal data. The `supabase/` folder stays in git.
 
 ## §10 Frontend cutover order
 
