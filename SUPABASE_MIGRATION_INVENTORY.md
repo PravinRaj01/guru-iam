@@ -2,23 +2,23 @@
 
 What Supabase project `jivpbjhroujuoatdqtpx` does for iam-sober today, and which files depend on each piece. It's the checklist for [`MIGRATION_PLAN.md`](MIGRATION_PLAN.md): a piece is done when nothing listed here still talks to Supabase.
 
-Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/functions/` (22 functions) and `src/integrations/supabase/types.ts`. The Supabase project is paused and can't be resumed, so Part 0 (#2) confirms this against the downloaded backup, restored into a local Postgres.
+Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/functions/` (22 functions) and `src/integrations/supabase/types.ts`, then **checked against the live database**: the Supabase backup of 2026-12-09, restored into a local Postgres 18. Where the migration files and the live database disagree, this document follows the live database (see §10).
 
 ## 1. Summary
 
 | Piece | Count | Replaced by | Issue |
 |---|---|---|---|
-| Tables | 25 | Neon Postgres, Alembic baseline | #3 |
-| Views | 2 (`public_profiles`, `online_members`) | same views in Neon | #3 |
-| SQL functions | 8 (see §3) | kept as SQL in the baseline, or ported to Python | #3 |
-| Triggers | 3 known + `updated_at` triggers | kept in the baseline | #3 |
+| Tables | 26 (incl. `online_members`) | Neon Postgres, Alembic baseline | #3 |
+| Views | 1 (`public_profiles`) | same view in Neon | #3 |
+| SQL functions | 7 (see §3) | kept as SQL in the baseline, or ported to Python | #3 |
+| Triggers | signup trigger on `auth.users` + 3 `updated_at` triggers | `updated_at` kept; signup moves into `/auth/signup` | #3, #4 |
 | Enum | `app_role` (`admin`, `moderator`, `user`) | same enum | #3 |
 | RLS policies | 66 | route-level ownership checks | #4–#6 |
 | Auth | email + password for every user | FastAPI JWT (access + refresh) | #4 |
 | Edge Functions | 22 | FastAPI routes | #6–#10 |
 | Cron jobs | 4 (pg_cron + pg_net) | cron-job.org → `/cron/*` | #9 |
 | Realtime | 5 subscriptions, 3 tables in the publication | React Query polling | #6 |
-| Storage buckets | 2 (`backgrounds`, `logos`) | Cloudflare R2 | #7 |
+| Storage buckets | 2 public (`illustrations`, `logos`), 14 files, no user uploads | static files in `public/` | #7 |
 | Frontend files importing Supabase | 57 | `apiClient` + `useAuth` | #4–#11 |
 
 ## 2. Tables and their frontend users
@@ -53,9 +53,13 @@ Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/fu
 | `notification_deliveries` | `user_id` | — | send-daily-reminder, send-milestone-alert, send-weekly-report |
 | `user_roles` | `user_id` | (through check-admin-status) | check-admin-status via `has_role` |
 
-Views: `public_profiles` (the safe public subset of `profiles`, used by the community) and `online_members` (read in Settings; written through `update_online_status`).
+Also `online_members`: a table (not a view), read in Settings and written through `update_online_status`.
+
+View: `public_profiles`, the safe public subset of `profiles`, used by the community.
 
 Foreign keys to `auth.users(id) ON DELETE CASCADE` appear in several migrations. In Neon they point at the new `users` table instead.
+
+**Row counts in the backup:** 64 users (all with bcrypt passwords, 53 with a confirmed email), 64 profiles, 1 admin in `user_roles`, 21 check-ins, 6 journal entries, 8 goals, 14 relapses, 12 conversations, 53 chat messages, 96 AI interventions, 119 AI log rows, 4 community posts, 1 Fitbit token, **0 push subscriptions**, 6,590 notification deliveries. `coping_activities`, `motivations`, `reflections`, `supporters`, `triggers` and `user_achievements` are empty.
 
 ## 3. SQL functions and triggers
 
@@ -65,10 +69,10 @@ Foreign keys to `auth.users(id) ON DELETE CASCADE` appear in several migrations.
 | `count_online_members()` | RPC, called from the frontend | keep as SQL, call from Python |
 | `update_online_status()` | heartbeat upsert into `online_members` | keep as SQL, call from the heartbeat route |
 | `cleanup_online_members()`, `cleanup_old_notification_deliveries()` | housekeeping | call from `/cron/cleanup` |
-| `calculate_level`, `update_user_level` + trigger `update_level_trigger` | XP → level on `profiles` | keep the trigger |
-| `update_streak` + trigger `update_streak_trigger` (AFTER INSERT ON `check_ins`) | streak bookkeeping | keep the trigger |
-| `handle_updated_at` + trigger on `fitbit_tokens` | `updated_at` | keep; add to every table with `updated_at` |
-| **To confirm with pg_dump:** a profile-on-signup trigger on `auth.users` | Lovable projects usually create `profiles` rows this way | if it exists, `/auth/signup` creates the profile in the same transaction |
+| `handle_updated_at` + triggers `set_updated_at` on `profiles` and `journal_entries`, `update_fitbit_tokens_updated_at` on `fitbit_tokens` | `updated_at` | keep |
+| `handle_new_user` + trigger `on_auth_user_created` (AFTER INSERT ON `auth.users`) | inserts `profiles (id, pseudonym = raw_user_meta_data.pseudonym or 'Anonymous', sobriety_start_date = now())`. It does **not** add a `user_roles` row | `/auth/signup` does the same insert in its own transaction; no trigger on `users` |
+
+**Not in the live database**, although `20251003144500_add_gamification.sql` defines them: `calculate_level`, `update_user_level`, `update_streak` and their triggers. That migration was never applied. XP, level and streaks are computed in the browser (`pages/CheckIn.tsx` writes `xp`, `current_streak`, … to `profiles`) and reset by `reset-user-data`. The port keeps that behaviour; moving it to the server is a #13 item.
 
 ## 4. Auth
 
@@ -108,16 +112,20 @@ All 22 have `verify_jwt = false` in `supabase/config.toml`. The ones that call `
 | send-milestone-alert | cron | VAPID_* | cron | #9 |
 | send-weekly-report | cron | VAPID_* | cron | #9 |
 
-Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`, `SARVAM_API_KEY`, `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`. Supabase won't show a secret's value once it's set. If `VAPID_PRIVATE_KEY` can't be found, we generate a new key pair and users turn notifications on again once.
+Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`, `SARVAM_API_KEY`, `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`. The Vault in the backup is encrypted with a key that isn't in the backup, so none of them can be recovered from it.
+
+The VAPID keys don't need recovering: `push_subscriptions` is empty in the backup, so a new key pair breaks nothing.
 
 ## 6. Scheduled jobs (pg_cron → pg_net → Edge Function)
 
-| Job | Schedule (UTC) | Target | Defined in |
-|---|---|---|---|
-| send-daily-reminder | `0 * * * *` (hourly; sends at each user's local reminder time) | send-daily-reminder | `20260115145208_…sql` |
-| send-weekly-report | `0 10 * * *` (daily; the function checks each user's local day and time) | send-weekly-report | `20260115145208_…sql` |
-| send-milestone-alert | `0 6 * * *` | send-milestone-alert | `20260208082443_…sql` |
-| proactive-check-scheduled | `0 */4 * * *` | proactive-check-scheduled | `20260208082443_…sql` |
+| Job | Live schedule (UTC) | Migration file said |
+|---|---|---|
+| send-daily-reminder | `* * * * *` (every minute) | `0 * * * *` |
+| send-weekly-report | `* * * * *` | `0 10 * * *` |
+| send-milestone-alert | `* * * * *` | `0 6 * * *` |
+| proactive-check-scheduled | `0 */4 * * *` | `0 */4 * * *` |
+
+The live schedules come from `cron.job` in the backup; they were changed after the migrations ran. Every minute is needed today, because the three send functions compare the user's local time with their chosen time **to the exact minute**, and `notification_deliveries.dedupe_key` stops repeats.
 
 The job definitions carry a bearer key in their headers. After the cutover, cron-job.org sends a `CRON_SECRET` header instead.
 
@@ -137,11 +145,29 @@ Publication: `community_interactions`, `community_comments`, `community_reaction
 
 | Bucket | Access | Used by | Plan |
 |---|---|---|---|
-| `backgrounds` | private; 5 MB; png/jpeg/webp; per-user RLS | profile background images (`profiles.background_image_url`) | R2 private, presigned reads |
-| `logos` | public; created in the UI | `components/AppSidebar.tsx` (`getPublicUrl('logo.png')`, falls back to `list()`) | R2 public, or a static file in `public/` |
+| `illustrations` | public; 12 PNGs (`3.png` … `14.png`) | `components/StorageImage.tsx`, used by LevelUpDialog, Goals, Journal | `public/illustrations/` |
+| `logos` | public; `logo.png`, `logo with text.png` | `components/AppSidebar.tsx` (`getPublicUrl('logo.png')`, falls back to `list()`) | `public/logos/` |
+
+The files were downloaded with the backup and are kept outside the repo until #7 copies them into `public/`.
+
+**`backgrounds` doesn't exist in the live database.** The migration that creates it was never applied, and nothing in `src/` uploads a background any more; `Dashboard.tsx` only reads `profiles.background_image_url`. One profile still points at a `backgrounds` object that doesn't exist, so the copy sets it to NULL. With no user uploads, the port needs no object storage; R2 comes back only if an upload feature does.
 
 ## 9. Other client-side Supabase coupling
 
 - `functions/v1/<name>` URLs built by hand (with the anon key) in: chatbot/ChatbotDrawer, AIAgent (chat-with-ai), hooks/useAdminAuth, layouts/AdminLayout, AdminLogin (check-admin-status), WearableData (fitbit-auth, analyze-biometrics), ProactiveIntervention (proactive-check).
 - The Supabase URL and anon key are hardcoded in `client.ts`. There are no `import.meta.env` variables yet; the frontend gets `VITE_API_BASE_URL`.
 - The current deploy is `i-am-sober.vercel.app`, on the old Vercel account. There is no `vercel.json` in the repo. With the Supabase project paused, the live app can't load data until the cutover.
+
+## 10. Migration files vs the live database
+
+The live database records 35 applied migrations. Their versions differ from the file names by a few seconds, because Lovable writes them that way. Matching within 10 seconds, these 5 files on disk were **never applied**:
+
+| File | What it would have done | Effect |
+|---|---|---|
+| `20251002154734_…` | `backgrounds` bucket and its policies | the bucket doesn't exist (§8) |
+| `20251002174730_…` | `profiles.huggingface_token` column | the column doesn't exist; nothing reads it |
+| `20251003133117_…` | `conversations` table, indexes | the table exists, made by another migration |
+| `20251003144500_add_gamification.sql` | level and streak functions and triggers | they don't exist (§3) |
+| `20251006160000_community_interactions.sql` | `community_interactions` | the table exists, made by another migration |
+
+The baseline is the `pg_dump --schema-only` of the restored backup, not the migration files.

@@ -6,13 +6,13 @@ iam-sober is an addiction-recovery PWA: daily check-ins, journal, goals, coping 
 
 - **Frontend:** React 18 + TypeScript + Vite, Tailwind + shadcn/ui, React Query, `vite-plugin-pwa`. Run with `bun run dev`.
 - **Backend today:** Supabase project `jivpbjhroujuoatdqtpx`. It handles Postgres, Auth, Storage, Realtime, 22 Deno Edge Functions and pg_cron.
-- **Backend target:** FastAPI (Python, async) on Vercel `sin1`, Neon Postgres (AWS ap-southeast-1) and Cloudflare R2. The migration is tracked in epic #1 (Parts 0–12, issues #2–#14).
+- **Backend target:** FastAPI (Python, async) on Vercel `sin1` and Neon Postgres (AWS ap-southeast-1). Static images move to `public/`; Cloudflare R2 only if user uploads return. The migration is tracked in epic #1 (Parts 0–12, issues #2–#14).
 
 Read these before changing data access:
 - [`SUPABASE_MIGRATION_INVENTORY.md`](SUPABASE_MIGRATION_INVENTORY.md): what Supabase does today and which files depend on each piece
 - [`MIGRATION_PLAN.md`](MIGRATION_PLAN.md): target layout, auth design, router map, cutover order and verification
 
-gg-portfolio (`../Porfolio Groups/gg-portfolio`) went through the same migration. Copy its backend patterns (`backend/app/db`, `core/security.py`, `services/storage_r2.py`, `services/ai_gateway.py`, `scripts/copy_supabase_data.py`) and adapt them. Don't import from it.
+gg-portfolio (`../Porfolio Groups/gg-portfolio`) went through the same migration. Copy its backend patterns (`backend/app/db`, `core/security.py`, `services/ai_gateway.py`, `scripts/copy_supabase_data.py`) and adapt them. Don't import from it.
 
 ## Layout
 

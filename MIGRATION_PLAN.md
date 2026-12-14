@@ -1,4 +1,4 @@
-# Migration plan: Supabase → FastAPI + Neon Postgres + Cloudflare R2
+# Migration plan: Supabase → FastAPI + Neon Postgres
 
 This document specifies the backend that replaces Supabase for iam-sober, and the order to move to it in. Read it with:
 - [`SUPABASE_MIGRATION_INVENTORY.md`](SUPABASE_MIGRATION_INVENTORY.md): what exists today and which files use it
@@ -14,7 +14,7 @@ Tracking: epic #1. Each part is an issue and its own PR (or several).
 |---|---|---|
 | Backend | FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2 | same stack as gg-portfolio, so its code and lessons carry over |
 | Database | Neon project `iam-sober` (`winter-mud-52039458`), Postgres 18, AWS ap-southeast-1, branches `main` and `dev` | next to Vercel `sin1`; branches give safe rehearsals |
-| Storage | Cloudflare R2 (S3 API, aioboto3) | no egress fees; already used by gg-portfolio |
+| Storage | none for now: the 14 public images move to `public/`. R2 (as in gg-portfolio) only if a user-upload feature returns | the live database has no user uploads (inventory §8) |
 | Auth | backend-issued JWTs: 15 min access token + rotating 30-day refresh token | no extra service; full control over migrated users |
 | Passwords | pwdlib `[Argon2Hasher(), BcryptHasher()]` | migrated Supabase bcrypt hashes verify, and are rehashed to argon2 on the next login. Users keep their passwords |
 | Existing data | copy everything, including `auth.users`, with the same UUIDs | users keep their accounts and history |
@@ -22,7 +22,7 @@ Tracking: epic #1. Each part is an issue and its own PR (or several).
 | Scheduled jobs | cron-job.org → `POST /api/v1/cron/*` with a `CRON_SECRET` header | Vercel Hobby crons run at most daily; the reminder job is hourly |
 | Realtime | React Query polling + refetch on focus + invalidation after writes | no long-lived connections on serverless; near-live is enough here |
 | AI chat response | stays a single JSON response, as today | the agent doesn't stream now; streaming can come later |
-| Schema source | the downloaded Supabase backup, restored locally, then `pg_dump --schema-only`; not the migration files | the project is paused for good; about 10 core tables were made in the Lovable UI and have no DDL on disk |
+| Schema source | the downloaded Supabase backup, restored locally, then `pg_dump --schema-only`; not the migration files | the project is paused for good; about 10 core tables were made in the Lovable UI, and 5 migration files were never applied (inventory §10) |
 
 ## §2 Target layout
 
@@ -44,12 +44,10 @@ backend/
     services/
       llm_gateway.py          # Groq, Cerebras, Gemini, SEA-LION, Sarvam with fallback
       ai/*.py                 # one module per ported AI function; chat_agent/ for chat-with-ai
-      push.py                 # pywebpush with the existing VAPID keys
-      storage_r2.py           # from gg-portfolio
+      push.py                 # pywebpush with a new VAPID key pair
       fitbit.py
   scripts/
     copy_supabase_data.py     # auth.users + every table, FK order, row-count check
-    copy_storage_to_r2.py
     create_admin.py
   tests/                      # pytest + httpx AsyncClient on a Neon test branch
 ```
@@ -58,18 +56,18 @@ backend/
 
 **Baseline from the real schema.** Restore the downloaded Supabase backup into a local Postgres 18 (see §9), then run `pg_dump --schema-only --no-owner --schema=public` against it. Write the SQLAlchemy models to match it, generate `0001_baseline` with autogenerate, then edit it by hand to add what autogenerate misses:
 - the `app_role` enum
-- the views `public_profiles` and `online_members`
-- the SQL functions `has_role`, `count_online_members`, `update_online_status`, `cleanup_online_members`, `cleanup_old_notification_deliveries`, `calculate_level`, `update_user_level`, `update_streak`, `handle_updated_at`
-- the triggers `update_streak_trigger` (AFTER INSERT ON `check_ins`), `update_level_trigger`, and an `updated_at` trigger on every table that has the column
+- the view `public_profiles`
+- the SQL functions `has_role`, `count_online_members`, `update_online_status`, `cleanup_online_members`, `cleanup_old_notification_deliveries`, `handle_updated_at`
+- the `updated_at` triggers on `profiles`, `journal_entries` and `fitbit_tokens`
 - the `achievements` seed rows
 
-The gamification triggers stay in SQL, so streak and level behaviour doesn't change in the port.
+`handle_new_user` and its trigger on `auth.users` are not carried over: `/auth/signup` inserts the profile itself (§4). There are no level or streak triggers in the live database; the browser computes them (inventory §3), and the port keeps that.
 
 **Not carried over:**
 - RLS policies: replaced by route checks (§5)
 - `pg_cron` / `pg_net`: replaced by cron-job.org (§8)
 - the realtime publication: replaced by polling
-- Supabase's `storage` schema: replaced by R2
+- Supabase's `storage` schema: the 14 public images become static files in `public/`
 
 **New tables:**
 
@@ -89,7 +87,7 @@ Every FK that pointed at `auth.users(id)` now points at `users(id)`, with the sa
 
 | Route | Behaviour |
 |---|---|
-| `POST /auth/signup` | creates `users` + `profiles` (+ default `user_roles` row if the live DB does that) in one transaction; returns tokens |
+| `POST /auth/signup` | creates `users` + `profiles` (`pseudonym` from the request or `'Anonymous'`, `sobriety_start_date = now()`, as the old trigger did) in one transaction; no `user_roles` row; returns tokens |
 | `POST /auth/login` | the same 401 for an unknown email or a wrong password; on success, rehashes if needed, sets `last_sign_in_at`, returns tokens; rate-limited per IP and email |
 | `POST /auth/refresh` | rotates the refresh token; reusing a revoked token revokes the whole chain |
 | `POST /auth/logout` | revokes the refresh token |
@@ -121,7 +119,6 @@ Every FK that pointed at `auth.users(id)` now points at `users(id)`, with the sa
 | biometrics | `GET/POST /biometrics` | U | `biometric_logs` |
 | conversations | CRUD `/conversations`, `GET/POST /conversations/{id}/messages` | U | `conversations`, `chat_messages` |
 | community | `GET /community` (paginated), `POST/PATCH/DELETE /community/{id}`, `…/comments`, `…/reactions`, `GET /community/stats`, `GET /community/online`, `POST /community/heartbeat` | U | `community_*`, `online_members`, check-ownership, moderate-content (run on the server before an insert) |
-| storage | `POST/DELETE /me/background`, `GET /assets/logo` | U / P | `backgrounds`, `logos` buckets |
 | ai | `POST /ai/{chat, journal-sentiment, mood-patterns, triggers, motivation, meditation, coping-strategies, recovery-goals, biometrics-analysis, transcribe, proactive-check}` | U | the AI Edge Functions |
 | push | `GET /push/vapid-key` (P), `POST/DELETE /push/subscriptions` (U), `POST /push/test` (U), `POST /push/supporter` (U) | P/U | get-vapid-key, send-push-notification, send-supporter-notification |
 | fitbit | `GET /fitbit/authorize`, `GET /fitbit/callback`, `POST /fitbit/sync`, `DELETE /fitbit` | U (callback checks a signed `state`) | fitbit-auth |
@@ -139,15 +136,14 @@ Response bodies keep the current column names, so `src/` components keep working
 
 ## §8 Notifications and scheduled jobs
 
-- `push.py` uses `pywebpush` with the existing `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT`, so current `push_subscriptions` keep working. A 404 or 410 from a push service deletes that subscription.
+- `push.py` uses `pywebpush` with a **new** VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). The backup has no push subscriptions, so nothing breaks. A 404 or 410 from a push service deletes that subscription.
 - Cron endpoints are idempotent: `notification_deliveries` records (user, kind, local date), so running a job twice sends nothing twice. Each one keeps the timezone logic of the function it replaces.
-- cron-job.org jobs:
+- **Schedule, decided in #9.** The live jobs run every minute, because the send functions match the user's chosen time to the exact minute (inventory §6). Calling the API every minute would also wake the Neon database every minute, so it never suspends and uses up the free plan's compute hours. Recommended instead: one `/cron/notifications` endpoint every 15 minutes that sends anything whose chosen time falls in the last 15 minutes, with `dedupe_key` stopping repeats. Reminders can then arrive up to 15 minutes after the chosen time.
+- cron-job.org jobs (with the recommendation):
 
   | Job | Schedule (UTC) | Endpoint |
   |---|---|---|
-  | daily reminder | `0 * * * *` | `/cron/daily-reminder` |
-  | weekly report | `0 10 * * *` | `/cron/weekly-report` |
-  | milestone alert | `0 6 * * *` | `/cron/milestone-alert` |
+  | daily reminder, weekly report, milestone alert | `*/15 * * * *` | `/cron/notifications` |
   | proactive check | `0 */4 * * *` | `/cron/proactive-check` |
   | cleanup | `30 3 * * *` | `/cron/cleanup` |
 
@@ -166,13 +162,9 @@ Response bodies keep the current column names, so `src/` components keep working
 2. `alembic upgrade head` on the Neon `dev` branch.
 3. `scripts/copy_supabase_data.py` (local restored DB → Neon):
    - `auth.users` → `users`: `id`, `email`, `encrypted_password` → `password_hash`, `email_confirmed_at`, `last_sign_in_at`, `created_at`. Users without a password are skipped and reported.
-   - Then every public table in FK order, with `SET session_replication_role = replica`, so triggers (streak, level, `updated_at`) don't fire again.
+   - Then every public table in FK order, with `SET session_replication_role = replica`, so the `updated_at` triggers don't change the copied values.
    - Row counts are compared per table, and the script fails on any mismatch.
-4. `scripts/copy_storage_to_r2.py`: the `backgrounds` and `logos` objects, then rewrite `profiles.background_image_url`.
-   - The database backup holds only the `storage.objects` rows, not the files themselves.
-   - If Supabase offers no download of the files, then:
-     - affected `background_image_url` values are set to NULL, so users see the default background and can upload again
-     - the logo is taken from the repo or the README assets
+4. Files: the 14 images from the storage download go into `public/illustrations/` and `public/logos/` (#7). `profiles.background_image_url` is set to NULL for the one profile that points at the missing `backgrounds` bucket.
 5. Rehearse end to end against `dev` with the frontend pointed at a preview API. Log in as a real migrated user.
 6. Cutover:
    - copy to Neon `main`
@@ -180,14 +172,14 @@ Response bodies keep the current column names, so `src/` components keep working
    - deploy both projects
    - point cron-job.org at production
    - add the new Fitbit redirect URI
-7. Delete the local restore and the backup file once Neon `main` is verified. They hold users' personal data. The `supabase/` folder stays in git.
+7. Delete the local restore and the backup (`../iam-sober-backup/`) once Neon `main` is verified. They hold users' personal data. The `supabase/` folder stays in git.
 
 ## §10 Frontend cutover order
 
 1. `apiClient.ts` + `AuthProvider`; Auth, AdminLogin, `useAdminAuth`, route guards (#4)
 2. Profile and settings, then recovery tables, goals and achievements, journal, supporters and biometrics, conversations (#5)
 3. Community + polling (#6)
-4. Background upload, logo (#7)
+4. `StorageImage` and the sidebar logo read from `public/` (#7)
 5. AI callers: Journal, AIInsightsCard, TriggerDetector, MotivationCard, GuidedMeditations, PersonalizedStrategies, AISuggestDialog, WearableData, useVoiceRecording, ProactiveIntervention, then AIAgent + ChatbotDrawer (#8)
 6. `usePushNotifications`, TestNotificationButton, AdminPanel push (#9)
 7. WearableData Fitbit flow (#10)
