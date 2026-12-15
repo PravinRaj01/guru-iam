@@ -112,11 +112,11 @@ All 22 have `verify_jwt = false` in `supabase/config.toml`. The ones that call `
 | send-milestone-alert | cron | VAPID_* | cron | #9 |
 | send-weekly-report | cron | VAPID_* | cron | #9 |
 
-Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`. `CEREBRAS_API_KEY` and `SARVAM_API_KEY` are not carried over: both providers now need payment, and the port drops them (plan §7). `FITBIT_CLIENT_ID` and `FITBIT_CLIENT_SECRET` depend on the Fitbit decision below. The Vault in the backup is encrypted with a key that isn't in the backup, so none of them can be recovered from it.
+Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`. `CEREBRAS_API_KEY` and `SARVAM_API_KEY` are not carried over: both providers now need payment, and the port drops them (plan §7). `FITBIT_CLIENT_ID` and `FITBIT_CLIENT_SECRET` are not carried over; the Google Health API replaces Fitbit and uses its own Google OAuth client (plan §8a). The Vault in the backup is encrypted with a key that isn't in the backup, so none of them can be recovered from it.
 
 The VAPID keys don't need recovering: `push_subscriptions` is empty in the backup, so a new key pair breaks nothing.
 
-**The Fitbit Web API was turned off on 2026-10-30.** Google ended support on 2026-09-30 and points developers to the Google Health API. `fitbit-auth` is the only writer of `biometric_logs`, so the wearable page, `analyze-biometrics`, the health cards and the biometric parts of chat and proactive checks have had no new data since then. #10 decides between removing the feature and moving it to the Google Health API.
+**The Fitbit Web API was turned off on 2026-10-30.** Google ended support on 2026-09-30 and points developers to the Google Health API. `fitbit-auth` is the only writer of `biometric_logs`, so the wearable page, `analyze-biometrics`, the health cards and the biometric parts of chat and proactive checks have had no new data since then. #10 moves it to the Google Health API (plan §8a).
 
 ## 6. Scheduled jobs (pg_cron → pg_net → Edge Function)
 

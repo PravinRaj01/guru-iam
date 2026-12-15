@@ -2,7 +2,7 @@
 
 ## Project overview
 
-iam-sober is an addiction-recovery PWA: daily check-ins, journal, goals, coping tools, achievements, a community feed, wearable (Fitbit) data, push notifications and a multi-provider AI agent.
+iam-sober is an addiction-recovery PWA: daily check-ins, journal, goals, coping tools, achievements, a community feed, wearable data (Fitbit and other devices through the Google Health API), push notifications and a multi-provider AI agent.
 
 - **Frontend:** React 18 + TypeScript + Vite, Tailwind + shadcn/ui, React Query, `vite-plugin-pwa`. Run with `bun run dev`.
 - **Backend today:** Supabase project `jivpbjhroujuoatdqtpx`. It handles Postgres, Auth, Storage, Realtime, 22 Deno Edge Functions and pg_cron.
