@@ -10,7 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, user_roles
@@ -21,6 +21,10 @@ from app.core.security import (
     new_refresh_token,
     verify_password,
 )
+from app.models.chat import ChatMessage
+from app.models.community import CommunityReaction
+from app.models.goals import GoalCompletion
+from app.models.notifications import NotificationDelivery
 from app.models.profile import Profile
 from app.models.users import RefreshToken, User
 from app.schemas.auth import (
@@ -195,3 +199,19 @@ async def logout(payload: RefreshRequest, db: DbSession) -> Response:
 async def me(current_user: CurrentUser, db: DbSession) -> UserRead:
     """The signed-in user and their roles. Replaces check-admin-status."""
     return await _user_read(db, current_user)
+
+
+# Tables whose user_id has no foreign key in the live schema, so deleting the
+# user doesn't cascade to them. Every other user-owned table cascades.
+_UNLINKED_MODELS = (ChatMessage, CommunityReaction, GoalCompletion, NotificationDelivery)
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(current_user: CurrentUser, db: DbSession) -> Response:
+    """Deletes the account and everything it owns. Before, "Delete account"
+    could only wipe the data rows; the Supabase login itself stayed."""
+    for model in _UNLINKED_MODELS:
+        await db.execute(delete(model).where(model.user_id == current_user.id))
+    await db.execute(delete(User).where(User.id == current_user.id))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
