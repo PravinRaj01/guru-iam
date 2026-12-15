@@ -1,0 +1,37 @@
+"""iam-sober API: the FastAPI backend that replaces Supabase.
+
+Run locally with `uvicorn main:app --reload` (docs at /docs). Routers are
+mounted under /api/v1 as each part of the migration adds them
+(MIGRATION_PLAN.md §6).
+"""
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+
+_IS_PRODUCTION = settings.environment == "production"
+
+# The interactive docs list every route and schema, so production hides them.
+app = FastAPI(
+    title="iam-sober API",
+    docs_url=None if _IS_PRODUCTION else "/docs",
+    redoc_url=None if _IS_PRODUCTION else "/redoc",
+    openapi_url=None if _IS_PRODUCTION else "/openapi.json",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    # None, not "": Starlette treats an empty pattern as matching every origin.
+    allow_origin_regex=settings.cors_origin_regex or None,
+    # Auth is a bearer token in a header, never a cookie.
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}

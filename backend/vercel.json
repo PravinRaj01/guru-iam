@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["sin1"],
+  "functions": {
+    "main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,scripts/**,alembic/**,.pytest_cache/**,.ruff_cache/**,**/__pycache__/**}"
+    }
+  }
+}

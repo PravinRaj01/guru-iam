@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.test
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.vercel/
+# Vercel CLI writes an OIDC token here
+.env.local

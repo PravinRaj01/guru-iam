@@ -1,0 +1,53 @@
+"""Every model, imported so `Base.metadata` is complete for Alembic."""
+
+from app.db.base import Base
+from app.models.ai import AIIntervention, AIObservabilityLog
+from app.models.chat import ChatMessage, Conversation
+from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
+from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
+from app.models.journal import JournalEntry
+from app.models.notifications import NotificationDelivery, PushSubscription
+from app.models.profile import OnlineMember, Profile
+from app.models.recovery import (
+    CheckIn,
+    CopingActivity,
+    Motivation,
+    Reflection,
+    Relapse,
+    Supporter,
+    Trigger,
+)
+from app.models.users import AppRole, RefreshToken, User, UserRole
+from app.models.wearables import BiometricLog
+
+__all__ = [
+    "Base",
+    "AIIntervention",
+    "AIObservabilityLog",
+    "Achievement",
+    "AppRole",
+    "BiometricLog",
+    "ChatMessage",
+    "CheckIn",
+    "CommunityComment",
+    "CommunityInteraction",
+    "CommunityReaction",
+    "Conversation",
+    "CopingActivity",
+    "Goal",
+    "GoalCompletion",
+    "JournalEntry",
+    "Motivation",
+    "NotificationDelivery",
+    "OnlineMember",
+    "Profile",
+    "PushSubscription",
+    "RefreshToken",
+    "Reflection",
+    "Relapse",
+    "Supporter",
+    "Trigger",
+    "User",
+    "UserAchievement",
+    "UserRole",
+]
