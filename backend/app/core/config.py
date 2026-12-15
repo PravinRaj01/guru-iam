@@ -53,6 +53,20 @@ class Settings(BaseSettings):
     # "production" hides /docs, /redoc and /openapi.json.
     environment: str = "development"
 
+    # Auth (MIGRATION_PLAN.md §4). JWT_SECRET signs access tokens; changing it
+    # signs everyone out within ACCESS_TOKEN_MINUTES (refresh tokens are
+    # stored hashed and keep working).
+    jwt_secret: str
+    access_token_minutes: int = 15
+    refresh_token_days: int = 30
+
+    # Login throttling, counted in Postgres because serverless instances
+    # share no memory: failed attempts per email, and all attempts per IP,
+    # within the window.
+    login_window_minutes: int = 15
+    login_max_failures_per_email: int = 5
+    login_max_attempts_per_ip: int = 20
+
     @field_validator("database_url", "database_url_direct")
     @classmethod
     def _normalize_db_url(cls, v: str) -> str:
