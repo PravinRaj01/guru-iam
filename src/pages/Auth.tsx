@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +10,7 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import StorageImage from "@/components/StorageImage";
 import { setSessionInfo } from "@/hooks/useSessionManager";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -26,7 +26,11 @@ const Auth = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Where RequireAuth was sending the visitor before it asked them to sign in.
+  const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t } = useLanguage();
+  const { signIn, signUp } = useAuth();
 
   const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -79,41 +83,19 @@ const Auth = () => {
 
     try {
       if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) {
-          if (error.message.includes("Invalid login credentials")) {
-            throw new Error("Invalid email or password");
-          }
-          throw error;
-        }
+        await signIn(email, password);
         setSessionInfo(rememberMe);
         toast({ title: "Welcome back!", description: "You have successfully signed in." });
-        navigate("/");
+        navigate(returnTo, { replace: true });
       } else {
-        const redirectUrl = `${window.location.origin}/onboarding`;
-        const { data, error } = await supabase.auth.signUp({
-          email, password,
-          options: {
-            emailRedirectTo: redirectUrl,
-            data: { pseudonym: pseudonym || "Anonymous" },
-          },
-        });
-        if (error) {
-          if (error.message.includes("already registered")) {
-            throw new Error("This email is already registered. Please sign in.");
-          }
-          throw error;
-        }
-        if (data?.session) {
-          setSessionInfo(true);
-          toast({ title: "Account created!", description: "Please complete the onboarding to personalize your experience." });
-          setTimeout(() => navigate("/onboarding"), 500);
-        } else {
-          toast({ title: "Check your email", description: "Please confirm your email address to continue." });
-        }
+        // The backend signs the new account in straight away (no confirmation email).
+        await signUp(email, password, pseudonym);
+        setSessionInfo(true);
+        toast({ title: "Account created!", description: "Please complete the onboarding to personalize your experience." });
+        setTimeout(() => navigate("/onboarding"), 500);
       }
-    } catch (error: any) {
-      toast({ title: "Authentication Error", description: error.message || "An error occurred during authentication", variant: "destructive" });
+    } catch (error: unknown) {
+      toast({ title: "Authentication Error", description: (error instanceof Error && error.message) || "An error occurred during authentication", variant: "destructive" });
     } finally {
       setLoading(false);
     }

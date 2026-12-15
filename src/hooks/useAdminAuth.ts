@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { onSessionChange } from "@/services/apiClient";
+import { fetchCurrentUser } from "@/services/authService";
 
 interface AdminAuthState {
   isAdmin: boolean;
@@ -7,11 +8,17 @@ interface AdminAuthState {
   error: string | null;
 }
 
+/** True when the server says the signed-in user has the admin role. */
+export const checkIsAdmin = async (): Promise<boolean> => {
+  const user = await fetchCurrentUser();
+  return !!user?.roles.includes("admin");
+};
+
 /**
  * Hook for server-side validated admin authentication.
- * 
- * SECURITY: This hook calls an edge function for server-side validation.
- * NEVER trust client-side storage (localStorage, sessionStorage) for admin checks.
+ *
+ * SECURITY: roles come from GET /auth/me on every check, never from the copy
+ * of the user kept in localStorage. The admin API routes check again anyway.
  */
 export function useAdminAuth(): AdminAuthState {
   const [state, setState] = useState<AdminAuthState>({
@@ -21,50 +28,30 @@ export function useAdminAuth(): AdminAuthState {
   });
 
   useEffect(() => {
+    let active = true;
+
     const checkAdminStatus = async () => {
       try {
-        setState(prev => ({ ...prev, isLoading: true, error: null }));
-
-        const { data: { session } } = await supabase.auth.getSession();
-        
-        if (!session) {
-          setState({ isAdmin: false, isLoading: false, error: null });
-          return;
-        }
-
-        // Call edge function for server-side validation
-        const response = await fetch(
-          `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/check-admin-status`,
-          {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${session.access_token}`,
-              "Content-Type": "application/json",
-            },
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to verify admin status");
-        }
-
-        const data = await response.json();
-        setState({ isAdmin: data.isAdmin, isLoading: false, error: null });
-      } catch (error: any) {
+        setState((prev) => ({ ...prev, isLoading: true, error: null }));
+        const isAdmin = await checkIsAdmin();
+        if (active) setState({ isAdmin, isLoading: false, error: null });
+      } catch (error: unknown) {
         console.error("Admin auth check failed:", error);
-        setState({ isAdmin: false, isLoading: false, error: error.message });
+        const message = error instanceof Error ? error.message : "Failed to verify admin status";
+        if (active) setState({ isAdmin: false, isLoading: false, error: message });
       }
     };
 
     checkAdminStatus();
 
-    // Re-check on auth state change
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+    // Re-check when someone signs in or out (in this tab or another one).
+    const unsubscribe = onSessionChange(() => {
       checkAdminStatus();
     });
 
     return () => {
-      subscription.unsubscribe();
+      active = false;
+      unsubscribe();
     };
   }, []);
 

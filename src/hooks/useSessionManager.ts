@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 
 const SESSION_KEY = "auth_session_info";
@@ -74,7 +74,7 @@ export const useSessionManager = () => {
     
     if (sessionInfo && isSessionExpired(sessionInfo)) {
       clearSessionInfo();
-      await supabase.auth.signOut();
+      await auth.signOut();
       
       toast({
         title: "Session expired",

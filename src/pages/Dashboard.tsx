@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { User } from "@supabase/supabase-js";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -31,7 +31,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import ProactiveIntervention from "@/components/ProactiveIntervention";
 
 const Dashboard = () => {
-  const [user, setUser] = useState<User | null>(null);
+  // RequireAuth (App.tsx) sends signed-out visitors to /auth.
+  const { user, signOut } = useAuth();
   const [chatbotState, setChatbotState] = useState<ChatbotState>('closed');
   const { backgroundImage, setBackgroundImage } = useBackground();
   const navigate = useNavigate();
@@ -104,27 +105,9 @@ const Dashboard = () => {
     enabled: !!user,
   });
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (!session?.user) {
-        navigate("/auth");
-      }
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user ?? null);
-      if (!session?.user) {
-        navigate("/auth");
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, [navigate]);
-
   const handleSignOut = async () => {
     clearSessionInfo();
-    await supabase.auth.signOut();
+    await signOut();
     toast({
       title: t("dashboard.signOut"),
       description: "You've been signed out successfully.",

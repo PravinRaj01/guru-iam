@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, TrendingUp } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
@@ -9,7 +10,7 @@ export const BiometricTrendsChart = () => {
   const { data: biometrics, isLoading } = useQuery({
     queryKey: ["biometric-trends"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
 
       const thirtyDaysAgo = subDays(new Date(), 30);
@@ -29,7 +30,7 @@ export const BiometricTrendsChart = () => {
   const { data: checkIns } = useQuery({
     queryKey: ["biometric-check-ins-correlation"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
 
       const thirtyDaysAgo = subDays(new Date(), 30);

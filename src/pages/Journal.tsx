@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,7 +45,7 @@ const Journal = () => {
   const { data: profile } = useQuery({
     queryKey: ["profile-addiction-journal"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const { data, error } = await supabase
@@ -61,7 +62,7 @@ const Journal = () => {
   const { data: entries, refetch } = useQuery({
     queryKey: ["journal-entries"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
@@ -78,7 +79,7 @@ const Journal = () => {
   // Real-time subscription for entries added via chatbot
   useEffect(() => {
     const setupSubscription = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return;
 
       const channel = supabase
@@ -116,7 +117,7 @@ const Journal = () => {
     setLoading(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       if (editingId) {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Bell, Loader2, CheckCircle2, XCircle, Timer, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -22,7 +23,7 @@ export const TestNotificationButton = () => {
   const sendTest = async (delaySeconds: number = 0) => {
     setStatus("sending");
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase.functions.invoke("send-push-notification", {

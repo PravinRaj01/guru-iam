@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { format, subDays, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfYear, endOfYear } from "date-fns";
 import { Chart } from "chart.js/auto";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useQuery } from "@tanstack/react-query";
 import { Brain, Calendar as CalendarIcon, Target, TrendingUp, CalendarDays, Filter } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -78,7 +79,7 @@ export function ProgressCharts() {
   const { data: checkIns } = useQuery({
     queryKey: ["insights-check-ins", dateRangeQuery.start, dateRangeQuery.end],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
@@ -97,7 +98,7 @@ export function ProgressCharts() {
   const { data: journalSentiments } = useQuery({
     queryKey: ["insights-sentiments", dateRangeQuery.start, dateRangeQuery.end],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
@@ -116,7 +117,7 @@ export function ProgressCharts() {
   const { data: goals } = useQuery({
     queryKey: ["insights-goals"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase

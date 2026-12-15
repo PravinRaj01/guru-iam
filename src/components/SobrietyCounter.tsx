@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, AlertCircle, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "./community/ShareMilestoneDialog";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { shareMilestone } from "@/utils/shareMilestone";
@@ -44,7 +45,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
 
       const milestones = [1, 7, 30, 90, 180, 365];
       if (days > 0 && milestones.includes(days)) {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await auth.getUser();
         if (user) {
           const { data: profile } = await supabase
             .from("profiles")
@@ -67,7 +68,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
   const handleRelapse = async () => {
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error: relapseError } = await supabase.from("relapses").insert({

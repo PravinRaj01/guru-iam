@@ -10,6 +10,7 @@ import { Trophy, Award, Target, BookOpen, Users, Wrench } from "lucide-react";
 import AchievementCard from "./AchievementCard";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 
 interface Achievement {
   id: string;
@@ -38,7 +39,7 @@ const AchievementsGrid = () => {
   const { data: achievements = [], isLoading } = useQuery({
     queryKey: ["achievements"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
 
       // Get all achievements and user's earned ones

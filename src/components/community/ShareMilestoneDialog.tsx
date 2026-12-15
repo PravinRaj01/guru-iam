@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Share2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 
 interface ShareMilestoneDialogProps {
@@ -42,7 +43,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase.from("community_interactions").insert({

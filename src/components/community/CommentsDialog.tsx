@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { User, Send, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
 
@@ -47,7 +48,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
   }, [open, interactionId]);
 
   const getCurrentUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await auth.getUser();
     setCurrentUserId(user?.id || null);
   };
 
@@ -94,7 +95,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
 
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) {
         toast({
           title: "Sign in required",

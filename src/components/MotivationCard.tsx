@@ -4,6 +4,7 @@ import { Lightbulb, RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { getAddictionContent } from "@/utils/addictionContent";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -13,7 +14,7 @@ const MotivationCard = () => {
   const { data: profile } = useQuery({
     queryKey: ["profile-addiction"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const { data, error } = await supabase

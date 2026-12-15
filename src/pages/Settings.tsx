@@ -3,6 +3,7 @@ import { TimePickerWheel } from "@/components/ui/time-picker-wheel";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -192,7 +193,7 @@ const Settings = () => {
   const { data: profile, refetch, isLoading, error } = useQuery({
     queryKey: ["settings-profile"],
     queryFn: async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      const { data: { user }, error: authError } = await auth.getUser();
       
       if (authError || !user) {
         navigate("/auth");
@@ -250,7 +251,7 @@ const Settings = () => {
   const handleUpdateProfile = async () => {
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -287,7 +288,7 @@ const Settings = () => {
   const handleSaveNotificationPrefs = async () => {
     setNotificationLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -331,7 +332,7 @@ const Settings = () => {
   };
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut();
+    await auth.signOut();
     navigate("/auth");
   };
 
@@ -380,7 +381,7 @@ const Settings = () => {
   const handleDeleteAccount = async () => {
     setDeleteLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       await Promise.all([
@@ -411,7 +412,7 @@ const Settings = () => {
         supabase.from("profiles").delete().eq("id", user.id),
       ]);
 
-      await supabase.auth.signOut();
+      await auth.signOut();
       
       toast({
         title: t("settings.deleteAccount"),

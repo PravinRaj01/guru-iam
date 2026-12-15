@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Trophy, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 
 interface CommunityMilestoneProps {
@@ -17,7 +18,7 @@ export function CommunityMilestone({ days, isAnonymous = false }: CommunityMiles
 
   const handleGiveSupport = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       await supabase.from("community_interactions").insert({

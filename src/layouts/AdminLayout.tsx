@@ -1,7 +1,9 @@
 import { ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AdminSidebar } from "@/components/AdminSidebar";
-import { supabase } from "@/integrations/supabase/client";
+import { getValidSession } from "@/services/apiClient";
+import { signOut } from "@/services/authService";
+import { checkIsAdmin } from "@/hooks/useAdminAuth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Shield, AlertCircle, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +15,7 @@ interface AdminLayoutProps {
 /**
  * Admin Layout - Protects admin routes
  * 
- * SECURITY: Uses server-side validation via edge function.
+ * SECURITY: Uses server-side validation (roles from GET /auth/me).
  * Any logged-in user (regular or admin) who tries to access /admin
  * will be signed out if they're not an admin, then redirected to /admin/login.
  */
@@ -30,7 +32,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         setIsLoading(true);
         setError(null);
 
-        const { data: { session } } = await supabase.auth.getSession();
+        const session = await getValidSession();
         
         // No session at all - redirect to admin login
         if (!session) {
@@ -38,39 +40,22 @@ export function AdminLayout({ children }: AdminLayoutProps) {
           return;
         }
 
-        // Has session - verify admin status via edge function
-        const response = await fetch(
-          `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/check-admin-status`,
-          {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${session.access_token}`,
-              "Content-Type": "application/json",
-            },
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to verify admin status");
-        }
-
-        const data = await response.json();
-        
-        if (!data.isAdmin) {
+        // Has session - verify admin status with the server (GET /auth/me)
+        if (!(await checkIsAdmin())) {
           // User is logged in but NOT an admin
           // Sign them out completely, then redirect to admin login
-          await supabase.auth.signOut();
+          await signOut();
           navigate("/admin/login", { replace: true });
           return;
         }
 
         // User is verified admin
         setIsAdmin(true);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Admin access check failed:", err);
-        setError(err.message || "Access verification failed");
+        setError(err instanceof Error && err.message ? err.message : "Access verification failed");
         // On error, sign out and redirect
-        await supabase.auth.signOut();
+        await signOut();
         navigate("/admin/login", { replace: true });
       } finally {
         setIsLoading(false);
@@ -82,7 +67,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
   // Handle logout
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     navigate("/admin/login", { replace: true });
   };
 

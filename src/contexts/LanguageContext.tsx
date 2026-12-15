@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import { translations, type Language, type TranslationKey } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 
 interface LanguageContextType {
   language: Language;
@@ -19,7 +20,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Sync from profile on mount
   useEffect(() => {
     const syncFromProfile = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return;
 
       const { data } = await supabase
@@ -43,7 +44,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("preferred_language", lang);
 
     // Sync to profile
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await auth.getUser();
     if (user) {
       await supabase
         .from("profiles")

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { auth } from "@/services/authService";
 import { useToast } from '@/hooks/use-toast';
 
 /**
@@ -248,7 +249,7 @@ export const usePushNotifications = () => {
 
       // 5. Save to Supabase
       console.log('[Push] Step 5: Saving subscription to database...');
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) {
         throw new Error('Not authenticated');
       }
@@ -323,7 +324,7 @@ export const usePushNotifications = () => {
         console.log('[Push] Browser subscription removed');
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (user) {
         await supabase
           .from('push_subscriptions')

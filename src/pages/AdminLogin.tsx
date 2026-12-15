@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { getValidSession } from "@/services/apiClient";
+import { signIn, signOut } from "@/services/authService";
+import { checkIsAdmin } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,7 +14,7 @@ import { Eye, EyeOff, Loader2, Shield, ArrowLeft } from "lucide-react";
  * Separate Admin Login Page
  * 
  * This is a dedicated login for administrators only.
- * After login, validates admin role via edge function before granting access.
+ * After login, validates the admin role with the server before granting access.
  * 
  * If someone is already logged in (regular user), they'll be signed out
  * before they can attempt admin login.
@@ -30,37 +32,22 @@ const AdminLogin = () => {
   useEffect(() => {
     const checkExistingSession = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
+        const session = await getValidSession();
         
         if (session) {
-          // Check if user is admin
-          const response = await fetch(
-            `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/check-admin-status`,
-            {
-              method: "POST",
-              headers: {
-                "Authorization": `Bearer ${session.access_token}`,
-                "Content-Type": "application/json",
-              },
-            }
-          );
-
-          if (response.ok) {
-            const data = await response.json();
-            if (data.isAdmin) {
-              // Already logged in as admin, go to admin panel
-              navigate("/admin", { replace: true });
-              return;
-            }
+          if (await checkIsAdmin()) {
+            // Already logged in as admin, go to admin panel
+            navigate("/admin", { replace: true });
+            return;
           }
 
           // Not an admin - sign them out so they can login as admin
-          await supabase.auth.signOut();
+          await signOut();
         }
       } catch (error) {
         console.error("Auth check error:", error);
         // On error, sign out to be safe
-        await supabase.auth.signOut();
+        await signOut();
       } finally {
         setCheckingAuth(false);
       }
@@ -74,43 +61,17 @@ const AdminLogin = () => {
     setLoading(true);
 
     try {
-      // Sign in
-      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+      // Sign in, then verify admin status with the server (GET /auth/me)
+      await signIn(email, password);
+      const isAdmin = await checkIsAdmin().catch(async (error) => {
+        // Couldn't verify: don't leave the session behind
+        await signOut();
+        throw error;
       });
 
-      if (authError) {
-        throw new Error(authError.message);
-      }
-
-      if (!authData.session) {
-        throw new Error("No session created");
-      }
-
-      // Verify admin status
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/check-admin-status`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${authData.session.access_token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        // Sign out if admin check fails
-        await supabase.auth.signOut();
-        throw new Error("Failed to verify admin status");
-      }
-
-      const data = await response.json();
-
-      if (!data.isAdmin) {
+      if (!isAdmin) {
         // Sign out non-admin users
-        await supabase.auth.signOut();
+        await signOut();
         toast({
           title: "Access Denied",
           description: "This login is for administrators only.",
@@ -125,10 +86,10 @@ const AdminLogin = () => {
       });
 
       navigate("/admin", { replace: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
       toast({
         title: "Login Failed",
-        description: error.message || "An error occurred during login",
+        description: (error instanceof Error && error.message) || "An error occurred during login",
         variant: "destructive",
       });
     } finally {

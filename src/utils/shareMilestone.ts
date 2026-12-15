@@ -1,8 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 
 export async function shareMilestone(days: number, isAnonymous: boolean = false) {
   try {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await auth.getUser();
     if (!user) throw new Error("Not authenticated");
 
     await supabase.from("community_interactions").insert({

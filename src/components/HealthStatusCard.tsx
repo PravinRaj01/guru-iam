@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Activity, Moon, Footprints, Heart, RefreshCw, Watch } from "lucide-react";
@@ -14,7 +15,7 @@ export const HealthStatusCard = () => {
   const { data: biometrics, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["health-status-biometrics"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const weekAgo = new Date();
