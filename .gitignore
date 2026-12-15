@@ -28,3 +28,6 @@ reference project/
 *.njsproj
 *.sln
 *.sw?
+
+# Local assistant instructions (not published)
+CLAUDE.md

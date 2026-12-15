@@ -2,7 +2,6 @@
 
 This document specifies the backend that replaces Supabase for iam-sober, and the order to move to it in. Read it with:
 - [`SUPABASE_MIGRATION_INVENTORY.md`](SUPABASE_MIGRATION_INVENTORY.md): what exists today and which files use it
-- [`CLAUDE.md`](CLAUDE.md): operating rules
 
 The approach follows gg-portfolio's migration (`../Porfolio Groups/gg-portfolio/MIGRATION_PLAN.md`). The main difference: iam-sober has **many end users**, so auth, per-user ownership and data copying matter much more here.
 
