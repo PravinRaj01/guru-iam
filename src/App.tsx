@@ -27,6 +27,8 @@ import { AdminLayout } from "./layouts/AdminLayout";
 import { ChatHeadProvider, useChatHead } from "@/contexts/ChatHeadContext";
 import FloatingChatHead from "@/components/chatbot/FloatingChatHead";
 import ChatbotDrawer from "@/components/chatbot/ChatbotDrawer";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { RequireAuth } from "@/components/RequireAuth";
 
 const AdminPanel = lazy(() => import("./pages/AdminPanel"));
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
@@ -111,6 +113,7 @@ const AppContent = () => {
       <Route path="/admin/users" element={<AdminLayout><Suspense fallback={<AdminLoader />}><UserStats /></Suspense></AdminLayout>} />
 
       <Route path="/*" element={
+        <RequireAuth>
         <ChatHeadProvider>
           <SidebarProvider>
             <div className="min-h-screen flex w-full min-w-0 bg-background relative overflow-x-hidden">
@@ -138,6 +141,7 @@ const AppContent = () => {
             </div>
           </SidebarProvider>
         </ChatHeadProvider>
+        </RequireAuth>
       } />
     </Routes>
   );
@@ -148,9 +152,11 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppContent />
+        </BrowserRouter>
+      </AuthProvider>
     </TooltipProvider>
   </QueryClientProvider>
 );
