@@ -20,20 +20,9 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
-# Objects the baseline creates with raw SQL, which the models don't describe.
-_SQL_ONLY_OBJECTS = {("view", "public_profiles")}
-
-
-def include_object(obj, name, type_, reflected, compare_to) -> bool:
-    if type_ == "table" and reflected and compare_to is None:
-        return ("view", name) not in _SQL_ONLY_OBJECTS
-    return True
-
-
 def _configure(**kwargs) -> None:
     context.configure(
         target_metadata=target_metadata,
-        include_object=include_object,
         compare_type=True,
         **kwargs,
     )
