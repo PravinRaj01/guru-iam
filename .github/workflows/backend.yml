@@ -20,7 +20,9 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_PASSWORD: postgres
+          # Throwaway container that only accepts local connections from this
+          # job, so it runs without a password.
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: iam_sober_test
         ports: ["5432:5432"]
         options: >-
@@ -29,8 +31,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # A throwaway CI database, not a secret.
-      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/iam_sober_test
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/iam_sober_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
