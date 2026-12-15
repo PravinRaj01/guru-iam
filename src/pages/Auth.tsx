@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +26,9 @@ const Auth = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Where RequireAuth was sending the visitor before it asked them to sign in.
+  const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t } = useLanguage();
   const { signIn, signUp } = useAuth();
 
@@ -83,7 +86,7 @@ const Auth = () => {
         await signIn(email, password);
         setSessionInfo(rememberMe);
         toast({ title: "Welcome back!", description: "You have successfully signed in." });
-        navigate("/");
+        navigate(returnTo, { replace: true });
       } else {
         // The backend signs the new account in straight away (no confirmation email).
         await signUp(email, password, pseudonym);
