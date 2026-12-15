@@ -29,8 +29,12 @@ from app.models.recovery import (
 )
 from app.models.wearables import BiometricLog
 from app.schemas.profile import NULLABLE_UPDATE_FIELDS, ProfileRead, ProfileUpdate
+from app.services.achievements import award_earned
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
+
+# Changing these can earn a streak or days-sober achievement.
+_AWARD_FIELDS = {"current_streak", "longest_streak", "sobriety_start_date"}
 
 # What "Reset account" clears, as reset-user-data did: every row the user
 # created, but not the account, its roles or its sessions.
@@ -86,6 +90,8 @@ async def update_my_profile(
     profile = await _own_profile(db, current_user)
     for field, value in changes.items():
         setattr(profile, field, value)
+    if changes.keys() & _AWARD_FIELDS:
+        await award_earned(db, current_user.id)
     await db.commit()
     await db.refresh(profile)
     return profile

@@ -1,0 +1,76 @@
+"""Awards achievements on the server (Part 3, #5).
+
+Before, the browser inserted `user_achievements` itself, and only for streak
+achievements, so any signed-in user could award themselves anything. Now
+`award_earned` runs inside the transaction of whatever write could earn one
+(a check-in, a completed goal, a profile streak or start date change) and
+inserts every catalogue entry whose requirements the user meets.
+
+Each catalogue row's `requirements` holds one rule:
+`check_ins`, `completed_goals`, `journal_entries`, `days_sober` or `streak`,
+all "at least N". Rows with any other rule are skipped. Awards are kept once
+earned, and the XP reward isn't added to the profile (it never was).
+"""
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.goals import Achievement, Goal, UserAchievement
+from app.models.journal import JournalEntry
+from app.models.profile import Profile
+from app.models.recovery import CheckIn
+
+
+async def _stats(db: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
+    async def count(model, *conditions) -> int:  # noqa: ANN001
+        query = select(func.count()).select_from(model).where(model.user_id == user_id, *conditions)
+        return (await db.scalar(query)) or 0
+
+    profile = await db.get(Profile, user_id)
+    days_sober = streak = 0
+    if profile is not None:
+        days_sober = (datetime.now(UTC) - profile.sobriety_start_date).days
+        streak = max(profile.current_streak or 0, profile.longest_streak or 0)
+
+    return {
+        "check_ins": await count(CheckIn),
+        "completed_goals": await count(Goal, Goal.completed.is_(True)),
+        "journal_entries": await count(JournalEntry),
+        "days_sober": days_sober,
+        "streak": streak,
+    }
+
+
+def _meets(requirements: dict, stats: dict[str, int]) -> bool:
+    rules = {k: v for k, v in requirements.items() if k in stats}
+    if not rules or len(rules) != len(requirements):
+        return False
+    return all(isinstance(v, int) and stats[k] >= v for k, v in rules.items())
+
+
+async def award_earned(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Inserts newly earned achievements and returns their ids. Doesn't
+    commit: the caller's transaction does, together with its own write."""
+    await db.flush()
+    earned = set(
+        await db.scalars(
+            select(UserAchievement.achievement_id).where(UserAchievement.user_id == user_id)
+        )
+    )
+    candidates = [a for a in await db.scalars(select(Achievement)) if a.id not in earned]
+    if not candidates:
+        return []
+
+    stats = await _stats(db, user_id)
+    new_ids = [a.id for a in candidates if _meets(a.requirements, stats)]
+    if new_ids:
+        await db.execute(
+            insert(UserAchievement)
+            .values([{"user_id": user_id, "achievement_id": a_id} for a_id in new_ids])
+            .on_conflict_do_nothing(index_elements=["user_id", "achievement_id"])
+        )
+    return new_ids

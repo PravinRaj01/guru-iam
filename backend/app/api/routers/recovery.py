@@ -22,6 +22,7 @@ from app.schemas.recovery import (
     RelapseCreate,
     RelapseRead,
 )
+from app.services.achievements import award_earned
 
 router = APIRouter(tags=["recovery"])
 
@@ -54,6 +55,7 @@ async def create_check_in(
 ) -> CheckIn:
     check_in = CheckIn(user_id=current_user.id, **payload.model_dump())
     db.add(check_in)
+    await award_earned(db, current_user.id)
     await db.commit()
     await db.refresh(check_in)
     return check_in
