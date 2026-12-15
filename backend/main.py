@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routers.auth import router as auth_router
 from app.api.routers.profiles import router as profiles_router
+from app.api.routers.recovery import router as recovery_router
 from app.core.config import settings
 
 _IS_PRODUCTION = settings.environment == "production"
@@ -35,6 +36,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(profiles_router, prefix="/api/v1")
+app.include_router(recovery_router, prefix="/api/v1")
 
 
 @app.get("/health")
