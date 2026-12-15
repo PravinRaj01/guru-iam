@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { createCheckIn } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile, updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
@@ -83,14 +84,11 @@ const CheckIn = () => {
       const totalXP = baseXP + streakBonus;
 
       // Insert check-in
-      const { error: checkInError } = await supabase.from("check_ins").insert({
-        user_id: user.id,
+      await createCheckIn({
         mood: selectedMood,
         urge_intensity: urgeIntensity[0],
         notes: notes.trim() || null,
       });
-
-      if (checkInError) throw checkInError;
 
       // Update profile with new XP and streak
       await updateMyProfile({

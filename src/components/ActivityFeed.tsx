@@ -3,6 +3,7 @@ import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users } fr
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { listCheckIns, listRelapses } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
@@ -50,12 +51,7 @@ const ActivityFeed = () => {
       }
 
       // Get recent check-ins
-      const { data: checkIns } = await supabase
-        .from("check_ins")
-        .select("created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const checkIns = await listCheckIns({ limit: 1 }).catch(() => null);
 
       if (checkIns && checkIns.length > 0) {
         activityList.push({
@@ -139,12 +135,7 @@ const ActivityFeed = () => {
       }
 
       // Get recent relapses
-      const { data: relapses } = await supabase
-        .from("relapses")
-        .select("relapse_date")
-        .eq("user_id", user.id)
-        .order("relapse_date", { ascending: false })
-        .limit(1);
+      const relapses = await listRelapses({ limit: 1 }).catch(() => null);
 
       if (relapses && relapses.length > 0) {
         activityList.push({

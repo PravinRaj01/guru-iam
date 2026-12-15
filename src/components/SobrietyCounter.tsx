@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Calendar, AlertCircle, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "./community/ShareMilestoneDialog";
-import { supabase } from "@/integrations/supabase/client";
+import { createRelapse } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile, updateMyProfile } from "@/services/profileService";
 import { useToast } from "@/hooks/use-toast";
@@ -68,11 +68,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { error: relapseError } = await supabase.from("relapses").insert({
-        user_id: user.id,
-        relapse_date: new Date().toISOString(),
-      });
-      if (relapseError) throw relapseError;
+      await createRelapse();
 
       await updateMyProfile({ sobriety_start_date: new Date().toISOString() });
 
