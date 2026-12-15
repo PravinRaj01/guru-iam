@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { completeGoalDay, createGoal, deleteGoal, listGoalCompletions, listGoals, undoGoalDay, updateGoal } from "@/services/goalsService";
 import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -54,14 +54,7 @@ const Goals = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("goals")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
+      return listGoals();
     },
   });
 
@@ -95,34 +88,26 @@ const Goals = () => {
         : null;
 
       if (editingId) {
-        const { error } = await supabase
-          .from("goals")
-          .update({
-            title: title.trim(),
-            description: description.trim() || null,
-            target_days: targetDays,
-            start_date: dateRange?.from?.toISOString(),
-            end_date: dateRange?.to?.toISOString(),
-          })
-          .eq("id", editingId);
-
-        if (error) throw error;
+        await updateGoal(editingId, {
+          title: title.trim(),
+          description: description.trim() || null,
+          target_days: targetDays,
+          start_date: dateRange?.from?.toISOString() ?? null,
+          end_date: dateRange?.to?.toISOString() ?? null,
+        });
 
         toast({
           title: t("common.success"),
           description: t("goals.update"),
         });
       } else {
-        const { error } = await supabase.from("goals").insert({
-          user_id: user.id,
+        await createGoal({
           title: title.trim(),
           description: description.trim() || null,
           target_days: targetDays,
           start_date: dateRange?.from?.toISOString(),
           end_date: dateRange?.to?.toISOString(),
         });
-
-        if (error) throw error;
 
         toast({
           title: t("common.success"),
@@ -160,9 +145,7 @@ const Goals = () => {
 
   const handleDelete = async (goalId: string) => {
     try {
-      const { error } = await supabase.from("goals").delete().eq("id", goalId);
-
-      if (error) throw error;
+      await deleteGoal(goalId);
 
       toast({
         title: t("common.success"),
@@ -181,12 +164,8 @@ const Goals = () => {
 
   const toggleComplete = async (goalId: string, currentStatus: boolean) => {
     try {
-      const { error } = await supabase
-        .from("goals")
-        .update({ completed: !currentStatus })
-        .eq("id", goalId);
-
-      if (error) throw error;
+      // Completing a goal can earn an achievement (awarded on the server).
+      await updateGoal(goalId, { completed: !currentStatus });
       refetch();
       toast({
         title: !currentStatus ? "🎉" : t("common.success"),
@@ -207,12 +186,7 @@ const Goals = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return {};
 
-      const { data, error } = await supabase
-        .from("goal_completions")
-        .select("goal_id, completion_date")
-        .eq("user_id", user.id);
-
-      if (error) throw error;
+      const data = await listGoalCompletions();
 
       const grouped: Record<string, string[]> = {};
       data?.forEach((completion: any) => {
@@ -248,23 +222,9 @@ const Goals = () => {
       const isCompleted = existingCompletions.includes(dateStr);
 
       if (isCompleted) {
-        const { error } = await supabase
-          .from("goal_completions")
-          .delete()
-          .eq("goal_id", goalId)
-          .eq("completion_date", dateStr);
-
-        if (error) throw error;
+        await undoGoalDay(goalId, dateStr);
       } else {
-        const { error } = await supabase
-          .from("goal_completions")
-          .insert({
-            goal_id: goalId,
-            user_id: user.id,
-            completion_date: dateStr,
-          });
-
-        if (error) throw error;
+        await completeGoalDay(goalId, dateStr);
       }
 
       queryClient.invalidateQueries({ queryKey: ["goal-completions"] });

@@ -3,6 +3,7 @@ import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users } fr
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { listGoals } from "@/services/goalsService";
 import { listCheckIns, listRelapses } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
@@ -84,12 +85,9 @@ const ActivityFeed = () => {
       }
 
       // Get recent goals progress
-      const { data: goals } = await supabase
-        .from("goals")
-        .select("created_at, completed")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const goals = await listGoals()
+        .then((all) => all.slice(0, 1))
+        .catch(() => null);
 
       // Get community interactions
       const { data: communityInteractions } = await supabase

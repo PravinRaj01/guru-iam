@@ -9,7 +9,7 @@ import {
 import { Trophy, Award, Target, BookOpen, Users, Wrench } from "lucide-react";
 import AchievementCard from "./AchievementCard";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { evaluateAchievements, listAchievements } from "@/services/goalsService";
 import { auth } from "@/services/authService";
 
 interface Achievement {
@@ -42,24 +42,10 @@ const AchievementsGrid = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return [];
 
-      // Get all achievements and user's earned ones
-      const { data: allAchievements } = await supabase
-        .from("achievements")
-        .select("*")
-        .order("xp_reward");
-
-      const { data: earnedAchievements } = await supabase
-        .from("user_achievements")
-        .select("achievement_id, earned_at")
-        .eq("user_id", user.id);
-
-      // Merge the data
-      return (allAchievements || []).map((achievement: Achievement) => ({
-        ...achievement,
-        earned_at: earnedAchievements?.find(
-          (earned) => earned.achievement_id === achievement.id
-        )?.earned_at,
-      }));
+      // Days sober grows without any write, so award what's due first.
+      await evaluateAchievements().catch(() => undefined);
+      // The catalogue, with earned_at filled in for the ones the user has.
+      return (await listAchievements()) as Achievement[];
     },
   });
 

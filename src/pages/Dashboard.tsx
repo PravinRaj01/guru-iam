@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { listGoals } from "@/services/goalsService";
 import { listCheckIns } from "@/services/recoveryService";
 import { getMyProfile } from "@/services/profileService";
 import { useAuth } from "@/contexts/AuthContext";
@@ -81,12 +81,7 @@ const Dashboard = () => {
     queryFn: async () => {
       if (!user) return { completed: 0, total: 0 };
       
-      const { data, error } = await supabase
-        .from("goals")
-        .select("id, completed")
-        .eq("user_id", user.id);
-
-      if (error) throw error;
+      const data = await listGoals();
       return {
         completed: data?.filter(g => g.completed).length || 0,
         total: data?.length || 0

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { createGoal } from "@/services/goalsService";
 import { auth } from "@/services/authService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -77,16 +78,13 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
       const endDate = new Date();
       endDate.setDate(endDate.getDate() + suggestion.target_days);
 
-      const { error } = await supabase.from("goals").insert({
-        user_id: user.id,
+      await createGoal({
         title: suggestion.title,
         description: suggestion.description,
         target_days: suggestion.target_days,
         start_date: startDate.toISOString(),
         end_date: endDate.toISOString(),
       });
-
-      if (error) throw error;
 
       toast({
         title: "Goal created!",
