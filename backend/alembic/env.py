@@ -20,6 +20,7 @@ if config.config_file_name is not None:
 
 target_metadata = Base.metadata
 
+
 def _configure(**kwargs) -> None:
     context.configure(
         target_metadata=target_metadata,
