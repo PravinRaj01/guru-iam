@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { createCheckIn } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile, updateMyProfile } from "@/services/profileService";
@@ -97,27 +96,6 @@ const CheckIn = () => {
           longest_streak: newLongestStreak,
           last_check_in: new Date().toISOString(),
         });
-
-      // Check for streak achievements
-      const streakMilestones = [3, 7, 30]; // Matches our achievement requirements
-      if (streakMilestones.includes(newCurrentStreak)) {
-        const { data: achievements } = await supabase
-          .from("achievements")
-          .select("id, requirements")
-          .eq("category", "streak");
-
-        const matchingAchievement = achievements?.find((a: any) => {
-          const reqs = a.requirements as any;
-          return reqs?.streak === newCurrentStreak;
-        });
-
-        if (matchingAchievement) {
-          await supabase.from("user_achievements").insert({
-            user_id: user.id,
-            achievement_id: matchingAchievement.id,
-          });
-        }
-      }
 
       toast({
         title: "Check-in saved!",
