@@ -63,6 +63,22 @@ class RefreshToken(UUIDPk, Base):
     created_at: Mapped[datetime] = created_at_required()
 
 
+class LoginAttempt(UUIDPk, Base):
+    """One row per login attempt, for throttling (app/services/login_throttle.py).
+    Not tied to a user: attempts on unknown emails count too."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (
+        Index("idx_login_attempts_email_created", "email", "created_at"),
+        Index("idx_login_attempts_ip_created", "ip", "created_at"),
+    )
+
+    email: Mapped[str] = mapped_column(CITEXT, nullable=False)
+    ip: Mapped[str] = mapped_column(Text, nullable=False)
+    succeeded: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = created_at_required()
+
+
 class UserRole(UUIDPk, Base):
     __tablename__ = "user_roles"
     __table_args__ = (
