@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { updateMyProfile } from "@/services/profileService";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface Profile {
@@ -61,12 +61,12 @@ export const useLevelUp = (profile: Profile | null | undefined) => {
         const { data: { user } } = await auth.getUser();
         if (!user) return;
 
-        const { error } = await supabase
-          .from("profiles")
-          .update({ level: calculatedLevel })
-          .eq("id", user.id);
+        const saved = await updateMyProfile({ level: calculatedLevel }).then(
+          () => true,
+          () => false,
+        );
 
-        if (!error) {
+        if (saved) {
           setOldLevel(level);
           setNewLevel(calculatedLevel);
           setShowLevelUp(true);

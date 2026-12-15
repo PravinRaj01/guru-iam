@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,13 +49,7 @@ const Journal = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("addiction_type")
-        .eq("id", user.id)
-        .single();
-
-      if (error) return null;
+      const data = await getMyProfile().catch(() => null);
       return data;
     },
   });

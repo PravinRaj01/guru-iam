@@ -4,6 +4,7 @@ import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -28,11 +29,7 @@ const ActivityFeed = () => {
       }> = [];
 
       // Get profile for milestone calculations
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("sobriety_start_date")
-        .eq("id", user.id)
-        .single();
+      const profile = await getMyProfile().catch(() => null);
 
       if (profile) {
         const daysSober = differenceInDays(new Date(), new Date(profile.sobriety_start_date));

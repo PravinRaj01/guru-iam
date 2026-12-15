@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { TimePickerWheel } from "@/components/ui/time-picker-wheel";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { deleteMyAccount, getMyProfile, resetMyData, updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -200,13 +200,7 @@ const Settings = () => {
         return null;
       }
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single();
-
-      if (error) throw error;
+      const data = await getMyProfile();
       
       if (data) {
         setPseudonym(data.pseudonym || "");
@@ -254,9 +248,7 @@ const Settings = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { error } = await supabase
-        .from("profiles")
-        .update({
+      await updateMyProfile({
           pseudonym: pseudonym.trim() || null,
           addiction_type: addictionType || null,
           privacy_settings: {
@@ -264,10 +256,7 @@ const Settings = () => {
             share_check_ins: shareCheckIns,
             share_milestones: shareMilestones,
           },
-        })
-        .eq("id", user.id);
-
-      if (error) throw error;
+        });
 
       toast({
         title: t("common.success"),
@@ -291,9 +280,7 @@ const Settings = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { error } = await supabase
-        .from("profiles")
-        .update({
+      await updateMyProfile({
           notification_preferences: {
             daily_reminder: dailyReminder,
             daily_reminder_time: dailyReminderTime,
@@ -310,10 +297,7 @@ const Settings = () => {
             quiet_hours_end: quietHoursEnd,
             chat_head_enabled: chatHeadEnabled,
           },
-        } as any)
-        .eq("id", user.id);
-
-      if (error) throw error;
+        });
 
       toast({
         title: t("common.success"),
@@ -339,23 +323,7 @@ const Settings = () => {
   const handleResetAccount = async () => {
     setResetLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("reset-user-data", {
-        body: {},
-      });
-
-      if (error) {
-        let message = error.message;
-        try {
-          const ctx = (error as any).context as Response | undefined;
-          if (ctx) {
-            const json = await ctx.json().catch(() => null);
-            if (json?.error) message = json.error;
-          }
-        } catch {
-          // ignore
-        }
-        throw new Error(message);
-      }
+      const data = await resetMyData();
 
       queryClient.invalidateQueries();
 
@@ -381,38 +349,8 @@ const Settings = () => {
   const handleDeleteAccount = async () => {
     setDeleteLoading(true);
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      await Promise.all([
-        supabase.from("community_comments").delete().eq("user_id", user.id),
-        supabase.from("community_reactions").delete().eq("user_id", user.id),
-        supabase.from("goal_completions").delete().eq("user_id", user.id),
-      ]);
-
-      await Promise.all([
-        supabase.from("check_ins").delete().eq("user_id", user.id),
-        supabase.from("journal_entries").delete().eq("user_id", user.id),
-        supabase.from("goals").delete().eq("user_id", user.id),
-        supabase.from("user_achievements").delete().eq("user_id", user.id),
-        supabase.from("coping_activities").delete().eq("user_id", user.id),
-        supabase.from("relapses").delete().eq("user_id", user.id),
-        supabase.from("triggers").delete().eq("user_id", user.id),
-        supabase.from("motivations").delete().eq("user_id", user.id),
-        supabase.from("reflections").delete().eq("user_id", user.id),
-        supabase.from("supporters").delete().eq("user_id", user.id),
-        supabase.from("community_interactions").delete().eq("user_id", user.id),
-        supabase.from("chat_messages").delete().eq("user_id", user.id),
-        supabase.from("conversations").delete().eq("user_id", user.id),
-        supabase.from("biometric_logs").delete().eq("user_id", user.id),
-        supabase.from("ai_interventions").delete().eq("user_id", user.id),
-        supabase.from("ai_observability_logs").delete().eq("user_id", user.id),
-        supabase.from("push_subscriptions").delete().eq("user_id", user.id),
-        supabase.from("online_members").delete().eq("user_id", user.id),
-        supabase.from("profiles").delete().eq("id", user.id),
-      ]);
-
-      await auth.signOut();
+      // Deletes the account itself, not only its data, then signs out locally.
+      await deleteMyAccount();
       
       toast({
         title: t("settings.deleteAccount"),

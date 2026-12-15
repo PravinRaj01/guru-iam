@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile, updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -37,11 +38,7 @@ const CheckIn = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
       
-      const { data } = await supabase
-        .from("profiles")
-        .select("current_streak, longest_streak")
-        .eq("id", user.id)
-        .single();
+      const data = await getMyProfile().catch(() => null);
       
       return data;
     },
@@ -56,11 +53,7 @@ const CheckIn = () => {
       if (!user) throw new Error("Not authenticated");
 
       // Start a transaction to handle check-in, XP, and achievements
-      const { data: profileData } = await supabase
-        .from("profiles")
-        .select("current_streak, longest_streak, last_check_in, xp")
-        .eq("id", user.id)
-        .single();
+      const profileData = await getMyProfile().catch(() => null);
 
       if (!profileData) throw new Error("Profile not found");
 
@@ -100,17 +93,12 @@ const CheckIn = () => {
       if (checkInError) throw checkInError;
 
       // Update profile with new XP and streak
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({
+      await updateMyProfile({
           xp: (profileData.xp || 0) + totalXP,
           current_streak: newCurrentStreak,
           longest_streak: newLongestStreak,
           last_check_in: new Date().toISOString(),
-        })
-        .eq("id", user.id);
-
-      if (profileError) throw profileError;
+        });
 
       // Check for streak achievements
       const streakMilestones = [3, 7, 30]; // Matches our achievement requirements

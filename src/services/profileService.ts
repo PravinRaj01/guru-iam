@@ -1,0 +1,40 @@
+// The signed-in user's profile, from /profiles/me. Field names are the
+// `profiles` columns, as the Supabase queries returned them.
+import { apiClient, clearSession } from "@/services/apiClient";
+
+export interface Profile {
+  id: string;
+  pseudonym: string | null;
+  sobriety_start_date: string;
+  created_at: string;
+  updated_at: string;
+  privacy_settings: Record<string, unknown> | null;
+  addiction_type: string | null;
+  background_image_url: string | null;
+  onboarding_completed: boolean | null;
+  xp: number | null;
+  level: number | null;
+  points: number | null;
+  current_streak: number | null;
+  longest_streak: number | null;
+  last_check_in: string | null;
+  notification_preferences: Record<string, unknown> | null;
+  preferred_language: string | null;
+}
+
+export type ProfileUpdate = Partial<Omit<Profile, "id" | "created_at" | "updated_at">>;
+
+export const getMyProfile = (): Promise<Profile> => apiClient.get<Profile>("/profiles/me");
+
+/** Changes only the fields given; returns the updated profile. */
+export const updateMyProfile = (changes: ProfileUpdate): Promise<Profile> =>
+  apiClient.patch<Profile>("/profiles/me", changes);
+
+/** Deletes everything the user recorded and sends them back to onboarding. */
+export const resetMyData = (): Promise<Profile> => apiClient.post<Profile>("/profiles/me/reset");
+
+/** Deletes the account and all its data, then signs out locally. */
+export const deleteMyAccount = async (): Promise<void> => {
+  await apiClient.delete("/auth/me");
+  clearSession();
+};

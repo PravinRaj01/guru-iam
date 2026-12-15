@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { getAddictionContent } from "@/utils/addictionContent";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -17,13 +18,7 @@ const MotivationCard = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("addiction_type")
-        .eq("id", user.id)
-        .single();
-
-      if (error) return null;
+      const data = await getMyProfile().catch(() => null);
       return data;
     },
   });
