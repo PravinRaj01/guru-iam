@@ -42,7 +42,7 @@ backend/
     api/deps.py               # get_db, get_current_user, require_user, require_admin, require_cron
     api/routers/*.py
     services/
-      llm_gateway.py          # Groq, Cerebras, Gemini, SEA-LION, Sarvam with fallback
+      llm_gateway.py          # Groq, Gemini, SEA-LION with fallback
       ai/*.py                 # one module per ported AI function; chat_agent/ for chat-with-ai
       push.py                 # pywebpush with a new VAPID key pair
       fitbit.py
@@ -129,10 +129,19 @@ Response bodies keep the current column names, so `src/` components keep working
 
 ## §7 AI port
 
-- `llm_gateway.py` extends gg-portfolio's `ai_gateway.py` to cover five OpenAI-compatible or Gemini providers. Model names are env vars. Each call records provider, model, latency, tokens and errors to `ai_observability_logs`; Opik tracing is optional (`OPIK_ENABLED`). A missing key gives a clean 503 instead of a crash.
+- `llm_gateway.py` extends gg-portfolio's `ai_gateway.py` to cover three providers: Groq, Gemini and SEA-LION. Cerebras (now needs a card) and Sarvam (paid credits only) are dropped; see the table below. Model names are env vars. Each call records provider, model, latency, tokens and errors to `ai_observability_logs`; Opik tracing is optional (`OPIK_ENABLED`). A missing key gives a clean 503 instead of a crash.
 - Small functions are ported one to one, keeping the same prompts and output shapes. `transcribe-audio` takes multipart audio and calls Groq Whisper.
-- `chat-with-ai` is ported on its own into `services/ai/chat_agent/`: intent router, language routing (SEA-LION, Sarvam), the 26 tools as Python functions over the user's own data (always scoped to `current_user`), crisis escalation (988 resources), and conversation persistence. Budget: under 60 s per request on Vercel; tool loops are capped.
+- `chat-with-ai` is ported on its own into `services/ai/chat_agent/`: intent router, language routing (SEA-LION for Malay and Tamil), the 26 tools as Python functions over the user's own data (always scoped to `current_user`), crisis escalation (988 resources), and conversation persistence. Budget: under 60 s per request on Vercel; tool loops are capped.
 - `proactive-check` (on demand) and the scheduled version share one service.
+
+| Call | Today | After the port |
+|---|---|---|
+| chat, English | Cerebras → Groq → Gemini | Groq (`llama-3.3-70b-versatile`, the same model Cerebras ran) → Gemini |
+| chat, Malay | SEA-LION → Cerebras → Groq | SEA-LION → Groq → Gemini |
+| chat, Tamil | Sarvam → SEA-LION → Cerebras → Groq | SEA-LION → Groq → Gemini |
+| generate-motivation, proactive-check(-scheduled) | Gemini → Cerebras → static text | Gemini → Groq → static text |
+
+Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-…`, `sarvam-…`); the admin AI pages must still show them.
 
 ## §8 Notifications and scheduled jobs
 

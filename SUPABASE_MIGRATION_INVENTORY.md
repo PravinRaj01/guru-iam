@@ -104,7 +104,7 @@ All 22 have `verify_jwt = false` in `supabase/config.toml`. The ones that call `
 | check-admin-status | hooks/useAdminAuth, layouts/AdminLayout, AdminLogin | — | yes | #4 |
 | check-ownership | community/MilestoneCard | — | yes | #6 |
 | reset-user-data | Settings | — | yes | #5 |
-| fitbit-auth | WearableData | FITBIT_CLIENT_ID, FITBIT_CLIENT_SECRET | yes | #10 |
+| fitbit-auth | WearableData | FITBIT_CLIENT_ID, FITBIT_CLIENT_SECRET | yes | #10 (the Fitbit Web API is shut down, see below) |
 | get-vapid-key | hooks/usePushNotifications | VAPID_PUBLIC_KEY | no (public key) | #9 |
 | send-push-notification | TestNotificationButton, AdminPanel | VAPID_* (via `_shared/web-push.ts`) | **no** | #9 |
 | send-supporter-notification | **nothing calls it** | VAPID_* | **no** | #9 / #13 |
@@ -112,9 +112,11 @@ All 22 have `verify_jwt = false` in `supabase/config.toml`. The ones that call `
 | send-milestone-alert | cron | VAPID_* | cron | #9 |
 | send-weekly-report | cron | VAPID_* | cron | #9 |
 
-Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`, `SARVAM_API_KEY`, `FITBIT_CLIENT_ID`, `FITBIT_CLIENT_SECRET`. The Vault in the backup is encrypted with a key that isn't in the backup, so none of them can be recovered from it.
+Secret names to collect for `backend/.env` (values are never committed): `GROQ_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY`. `CEREBRAS_API_KEY` and `SARVAM_API_KEY` are not carried over: both providers now need payment, and the port drops them (plan §7). `FITBIT_CLIENT_ID` and `FITBIT_CLIENT_SECRET` depend on the Fitbit decision below. The Vault in the backup is encrypted with a key that isn't in the backup, so none of them can be recovered from it.
 
 The VAPID keys don't need recovering: `push_subscriptions` is empty in the backup, so a new key pair breaks nothing.
+
+**The Fitbit Web API was turned off on 2026-10-30.** Google ended support on 2026-09-30 and points developers to the Google Health API. `fitbit-auth` is the only writer of `biometric_logs`, so the wearable page, `analyze-biometrics`, the health cards and the biometric parts of chat and proactive checks have had no new data since then. #10 decides between removing the feature and moving it to the Google Health API.
 
 ## 6. Scheduled jobs (pg_cron → pg_net → Edge Function)
 
