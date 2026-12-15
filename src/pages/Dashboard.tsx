@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { listCheckIns } from "@/services/recoveryService";
 import { getMyProfile } from "@/services/profileService";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -69,14 +70,8 @@ const Dashboard = () => {
       const weekAgo = new Date();
       weekAgo.setDate(weekAgo.getDate() - 7);
       
-      const { data, error } = await supabase
-        .from("check_ins")
-        .select("id")
-        .eq("user_id", user.id)
-        .gte("created_at", weekAgo.toISOString());
-
-      if (error) throw error;
-      return data?.length || 0;
+      const data = await listCheckIns({ since: weekAgo.toISOString() });
+      return data.length;
     },
     enabled: !!user,
   });

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { listCheckIns } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, TrendingUp } from "lucide-react";
@@ -35,15 +36,7 @@ export const BiometricTrendsChart = () => {
 
       const thirtyDaysAgo = subDays(new Date(), 30);
 
-      const { data, error } = await supabase
-        .from("check_ins")
-        .select("mood, urge_intensity, created_at")
-        .eq("user_id", user.id)
-        .gte("created_at", thirtyDaysAgo.toISOString())
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-      return data || [];
+      return listCheckIns({ since: thirtyDaysAgo.toISOString(), order: "asc" });
     },
   });
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { listCopingActivities } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -253,12 +254,7 @@ const AIObservability = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data: activities } = await supabase
-        .from("coping_activities")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("times_used", { ascending: false })
-        .limit(5);
+      const activities = await listCopingActivities({ limit: 5 }).catch(() => null);
 
       return activities || [];
     },
