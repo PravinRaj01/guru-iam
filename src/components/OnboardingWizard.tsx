@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -35,7 +36,7 @@ export const OnboardingWizard = () => {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) {
         toast({ title: "Please sign in first", description: "You need to be logged in to complete onboarding", variant: "destructive" });
         navigate("/auth");
@@ -52,7 +53,7 @@ export const OnboardingWizard = () => {
     }
     setLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session?.user) throw new Error("No active session. Please sign in again.");
       const { error } = await supabase.from("profiles").update({
         addiction_type: selectedAddiction,

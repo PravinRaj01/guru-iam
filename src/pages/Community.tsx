@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, RefreshCw, TrendingUp, Clock, User, Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { differenceInDays } from "date-fns";
 import MilestoneCard from "@/components/community/MilestoneCard";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
@@ -25,7 +26,7 @@ const Community = () => {
   const { data: profile } = useQuery({
     queryKey: ["profile-community"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const { data, error } = await supabase
@@ -49,7 +50,7 @@ const Community = () => {
   const { data: interactions, refetch } = useQuery({
     queryKey: ["community-interactions", activeTab, popularFilter],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       
       let query = supabase
         .from("community_interactions")
@@ -130,7 +131,7 @@ const Community = () => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
 
     const setupRealtime = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       
       channel = supabase
         .channel("community-realtime")

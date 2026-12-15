@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -174,7 +175,7 @@ const AIObservability = () => {
   const { data: logs, isLoading } = useQuery({
     queryKey: ["ai-observability-logs"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
       
       const { data, error } = await supabase
@@ -192,7 +193,7 @@ const AIObservability = () => {
   const { data: interventions } = useQuery({
     queryKey: ["ai-interventions-user"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
       
       const { data, error } = await supabase
@@ -211,7 +212,7 @@ const AIObservability = () => {
   const { data: aiStats } = useQuery({
     queryKey: ["ai-recovery-stats"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const weekAgo = subDays(new Date(), 7);
@@ -248,7 +249,7 @@ const AIObservability = () => {
   const { data: copingData } = useQuery({
     queryKey: ["coping-effectiveness"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const { data: activities } = await supabase
@@ -266,7 +267,7 @@ const AIObservability = () => {
   const { data: profile } = useQuery({
     queryKey: ["profile-insights"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
       const { data } = await supabase

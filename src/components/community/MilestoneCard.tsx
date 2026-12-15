@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -152,7 +153,7 @@ const MilestoneCard = ({
 
   const fetchReactions = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       
       const [lovesResult, commentsResult, myReactions] = await Promise.all([
         supabase
@@ -185,7 +186,7 @@ const MilestoneCard = ({
     
     setLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) {
         toast({
           title: "Sign in required",

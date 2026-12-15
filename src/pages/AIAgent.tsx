@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ const AIAgent = () => {
   // Initialize conversation - check for conversation param from deep link
   useEffect(() => {
     const initConversation = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) {
         navigate("/auth");
         return;
@@ -145,7 +146,7 @@ const AIAgent = () => {
   const { data: conversations } = useQuery({
     queryKey: ["conversations"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
@@ -162,7 +163,7 @@ const AIAgent = () => {
   const { data: messages, isLoading } = useQuery({
     queryKey: ["chat-messages", currentConversationId],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user || !currentConversationId) throw new Error("Not authenticated");
 
       const { data, error } = await supabase
@@ -184,7 +185,7 @@ const AIAgent = () => {
 
   const saveMessageMutation = useMutation({
     mutationFn: async ({ role, content }: { role: string; content: string }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user || !currentConversationId) throw new Error("Not authenticated");
 
       const { error } = await supabase.from("chat_messages").insert({
@@ -217,7 +218,7 @@ const AIAgent = () => {
     setStreamingMessage("");
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       const userMessage = {
@@ -239,7 +240,7 @@ const AIAgent = () => {
         content: m.content 
       }));
 
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       const response = await fetch(
         `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/chat-with-ai`,
         {
@@ -302,7 +303,7 @@ const AIAgent = () => {
   }, [input, streaming, currentConversationId, queryClient, saveMessageMutation, toast]);
 
   const handleNewConversation = useCallback(async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { user } } = await auth.getUser();
     if (!user) return;
 
     const { data: newConv } = await supabase

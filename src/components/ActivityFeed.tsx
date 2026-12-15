@@ -3,6 +3,7 @@ import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users } fr
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -12,7 +13,7 @@ const ActivityFeed = () => {
   const { data: activities, isLoading } = useQuery({
     queryKey: ["activity-feed"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return [];
 
       const activityList: Array<{

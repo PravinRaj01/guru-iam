@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StorageImage from "@/components/StorageImage";
 import { Bot } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -161,7 +162,7 @@ const ChatbotFullView = ({
                           onConversationTitleChange(conv.id, e.target.value);
                         }}
                         onBlur={async (e) => {
-                          const { data: { user } } = await supabase.auth.getUser();
+                          const { data: { user } } = await auth.getUser();
                           if (!user) return;
                           
                           await supabase

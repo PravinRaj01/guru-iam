@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { auth } from "@/services/authService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ export default function WearableData() {
   const { data: profile } = useQuery({
     queryKey: ["profile-wearable"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await auth.getUser();
       if (!user) return null;
       const { data } = await supabase
         .from("profiles")
@@ -61,7 +62,7 @@ export default function WearableData() {
 
   const submitMutation = useMutation({
     mutationFn: async (biometricData: any) => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const response = await fetch(
@@ -107,7 +108,7 @@ export default function WearableData() {
 
   const syncFitbitMutation = useMutation({
     mutationFn: async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const response = await fetch(
@@ -175,7 +176,7 @@ export default function WearableData() {
   // Handle Fitbit OAuth callback
   const fitbitCallbackMutation = useMutation({
     mutationFn: async (code: string) => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const callbackUrl = `${window.location.origin}/wearables`;
@@ -228,7 +229,7 @@ export default function WearableData() {
   const handleConnectFitbit = async () => {
     setConnecting(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const callbackUrl = `${window.location.origin}/wearables`;
@@ -265,7 +266,7 @@ export default function WearableData() {
   const handleDisconnectFitbit = async () => {
     setDisconnecting(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { session } } = await auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
       const response = await fetch(
