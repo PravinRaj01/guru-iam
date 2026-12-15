@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -55,12 +55,11 @@ export const OnboardingWizard = () => {
     try {
       const { data: { session } } = await auth.getSession();
       if (!session?.user) throw new Error("No active session. Please sign in again.");
-      const { error } = await supabase.from("profiles").update({
+      await updateMyProfile({
         addiction_type: selectedAddiction,
         sobriety_start_date: sobrietyDate.toISOString(),
         onboarding_completed: true,
-      }).eq("id", session.user.id);
-      if (error) throw error;
+      });
       toast({ title: "Welcome to I Am Sober!", description: "Your journey starts now. Stay strong!" });
       navigate("/");
     } catch (error) {

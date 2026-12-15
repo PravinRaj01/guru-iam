@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
 import { translations, type Language, type TranslationKey } from "@/i18n";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile, updateMyProfile } from "@/services/profileService";
 
 interface LanguageContextType {
   language: Language;
@@ -23,11 +23,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const { data: { user } } = await auth.getUser();
       if (!user) return;
 
-      const { data } = await supabase
-        .from("profiles")
-        .select("preferred_language")
-        .eq("id", user.id)
-        .single();
+      const data = await getMyProfile().catch(() => null);
 
       if (data?.preferred_language && ["en", "ms", "ta"].includes(data.preferred_language)) {
         const lang = data.preferred_language as Language;
@@ -46,10 +42,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     // Sync to profile
     const { data: { user } } = await auth.getUser();
     if (user) {
-      await supabase
-        .from("profiles")
-        .update({ preferred_language: lang } as any)
-        .eq("id", user.id);
+      await updateMyProfile({ preferred_language: lang }).catch(() => undefined);
     }
   }, []);
 

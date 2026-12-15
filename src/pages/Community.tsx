@@ -7,6 +7,7 @@ import { Plus, RefreshCw, TrendingUp, Clock, User, Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { differenceInDays } from "date-fns";
 import MilestoneCard from "@/components/community/MilestoneCard";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
@@ -29,13 +30,7 @@ const Community = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("sobriety_start_date")
-        .eq("id", user.id)
-        .single();
-
-      if (error) return null;
+      const data = await getMyProfile().catch(() => null);
       return data;
     },
   });

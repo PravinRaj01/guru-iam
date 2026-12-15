@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -270,11 +271,7 @@ const AIObservability = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", user.id)
-        .single();
+      const data = await getMyProfile().catch(() => null);
 
       return data;
     },

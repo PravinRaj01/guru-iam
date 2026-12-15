@@ -6,6 +6,7 @@ import { Calendar, AlertCircle, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "./community/ShareMilestoneDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile, updateMyProfile } from "@/services/profileService";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { shareMilestone } from "@/utils/shareMilestone";
@@ -47,11 +48,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
       if (days > 0 && milestones.includes(days)) {
         const { data: { user } } = await auth.getUser();
         if (user) {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("privacy_settings")
-            .eq("id", user.id)
-            .single();
+          const profile = await getMyProfile().catch(() => null);
 
           const privacySettings = profile?.privacy_settings as any;
           const shareAnonymously = !privacySettings?.share_milestones;
@@ -77,11 +74,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
       });
       if (relapseError) throw relapseError;
 
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ sobriety_start_date: new Date().toISOString() })
-        .eq("id", user.id);
-      if (profileError) throw profileError;
+      await updateMyProfile({ sobriety_start_date: new Date().toISOString() });
 
       toast({
         title: t("sobriety.recorded"),

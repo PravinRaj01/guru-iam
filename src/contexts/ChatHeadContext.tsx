@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
+import { getMyProfile } from "@/services/profileService";
 import { useQuery } from "@tanstack/react-query";
 
 interface ChatHeadPosition {
@@ -51,11 +51,7 @@ export const ChatHeadProvider = ({ children }: { children: ReactNode }) => {
       const { data: { user } } = await auth.getUser();
       if (!user) return null;
 
-      const { data } = await supabase
-        .from("profiles")
-        .select("notification_preferences")
-        .eq("id", user.id)
-        .single();
+      const data = await getMyProfile().catch(() => null);
 
       return data;
     },

@@ -1,0 +1,112 @@
+"""/profiles: the signed-in user's own profile (MIGRATION_PLAN.md §5, Part 3).
+
+Every route works on `current_user.id` only; there is no way to address
+another user's profile here. Replaces direct `supabase.from("profiles")`
+reads and writes and the reset-user-data Edge Function.
+"""
+
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import delete, select
+
+from app.api.deps import CurrentUser, DbSession
+from app.models.ai import AIIntervention, AIObservabilityLog
+from app.models.chat import ChatMessage, Conversation
+from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
+from app.models.goals import Goal, GoalCompletion, UserAchievement
+from app.models.journal import JournalEntry
+from app.models.notifications import PushSubscription
+from app.models.profile import OnlineMember, Profile
+from app.models.recovery import (
+    CheckIn,
+    CopingActivity,
+    Motivation,
+    Reflection,
+    Relapse,
+    Supporter,
+    Trigger,
+)
+from app.models.wearables import BiometricLog
+from app.schemas.profile import NULLABLE_UPDATE_FIELDS, ProfileRead, ProfileUpdate
+
+router = APIRouter(prefix="/profiles", tags=["profiles"])
+
+# What "Reset account" clears, as reset-user-data did: every row the user
+# created, but not the account, its roles or its sessions.
+RESET_MODELS = (
+    CommunityComment,
+    CommunityReaction,
+    GoalCompletion,
+    ChatMessage,
+    CheckIn,
+    JournalEntry,
+    Goal,
+    UserAchievement,
+    CopingActivity,
+    Relapse,
+    Trigger,
+    Motivation,
+    Reflection,
+    CommunityInteraction,
+    Conversation,
+    BiometricLog,
+    AIIntervention,
+    AIObservabilityLog,
+    Supporter,
+    PushSubscription,
+    OnlineMember,
+)
+
+
+async def _own_profile(db: DbSession, user: CurrentUser) -> Profile:
+    profile = await db.scalar(select(Profile).where(Profile.id == user.id))
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+    return profile
+
+
+@router.get("/me", response_model=ProfileRead)
+async def read_my_profile(current_user: CurrentUser, db: DbSession) -> Profile:
+    return await _own_profile(db, current_user)
+
+
+@router.patch("/me", response_model=ProfileRead)
+async def update_my_profile(
+    payload: ProfileUpdate, current_user: CurrentUser, db: DbSession
+) -> Profile:
+    changes = payload.model_dump(exclude_unset=True)
+    refused = [k for k, v in changes.items() if v is None and k not in NULLABLE_UPDATE_FIELDS]
+    if refused:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"These fields can't be empty: {', '.join(sorted(refused))}",
+        )
+
+    profile = await _own_profile(db, current_user)
+    for field, value in changes.items():
+        setattr(profile, field, value)
+    await db.commit()
+    await db.refresh(profile)
+    return profile
+
+
+@router.post("/me/reset", response_model=ProfileRead)
+async def reset_my_data(current_user: CurrentUser, db: DbSession) -> Profile:
+    """Deletes everything the user has recorded and starts their profile over
+    (back to onboarding). The account itself stays."""
+    profile = await _own_profile(db, current_user)
+    for model in RESET_MODELS:
+        await db.execute(delete(model).where(model.user_id == current_user.id))
+
+    profile.current_streak = 0
+    profile.longest_streak = 0
+    profile.xp = 0
+    profile.level = 1
+    profile.points = 0
+    profile.sobriety_start_date = datetime.now(UTC)
+    profile.last_check_in = None
+    profile.onboarding_completed = False
+    await db.commit()
+    await db.refresh(profile)
+    return profile
