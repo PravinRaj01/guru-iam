@@ -9,6 +9,7 @@ pydantic-settings, so the app itself runs against the test database too.
 """
 
 import os
+import secrets
 import subprocess
 import sys
 from collections.abc import AsyncIterator
@@ -35,8 +36,13 @@ if "neon.tech" in _TEST_DB_URL:
 os.environ["DATABASE_URL"] = _TEST_DB_URL
 os.environ["DATABASE_URL_DIRECT"] = _TEST_DB_URL
 os.environ.setdefault("DATABASE_SSL", "false")
+# A fresh signing key per run; tests never need a real one.
+os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
+
+import uuid  # noqa: E402
 
 import httpx  # noqa: E402
+from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 
@@ -79,3 +85,30 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+async def clear_login_attempts(engine: AsyncEngine) -> None:
+    """Every request in the suite comes from the same client IP, so leftover
+    attempts from earlier tests would trip the per-IP login limit."""
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM login_attempts"))
+
+
+def unique_email() -> str:
+    return f"user-{uuid.uuid4().hex[:12]}@example.com"
+
+
+async def signup(
+    client: httpx.AsyncClient, email: str | None = None, password: str = "correct-horse"
+) -> dict:
+    """Signs a new user up and returns the session response body."""
+    response = await client.post(
+        "/api/v1/auth/signup", json={"email": email or unique_email(), "password": password}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def bearer(session: dict) -> dict[str, str]:
+    return {"Authorization": f"Bearer {session['access_token']}"}

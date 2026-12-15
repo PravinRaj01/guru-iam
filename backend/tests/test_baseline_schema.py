@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.conftest import run_alembic
 
-# The 25 Supabase tables kept by the port (26 minus fitbit_tokens), plus the
-# two new auth tables.
+# At head: the 25 Supabase tables kept by the port (26 minus fitbit_tokens),
+# the two auth tables from the baseline, and login_attempts (0002).
 EXPECTED_TABLES = {
     "achievements", "ai_interventions", "ai_observability_logs", "biometric_logs",
     "chat_messages", "check_ins", "community_comments", "community_interactions",
@@ -18,7 +18,7 @@ EXPECTED_TABLES = {
     "goals", "journal_entries", "motivations", "notification_deliveries",
     "online_members", "profiles", "push_subscriptions", "reflections", "relapses",
     "supporters", "triggers", "user_achievements", "user_roles",
-    "users", "refresh_tokens",
+    "users", "refresh_tokens", "login_attempts",
 }  # fmt: skip
 
 
