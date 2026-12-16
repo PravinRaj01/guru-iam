@@ -773,14 +773,13 @@ async def complete(
         if entry.provider in rejected_providers:
             attempts.append(Attempt(entry.label, ErrorKind.AUTH, "key rejected earlier"))
             continue
+        # Cooldowns are per model: Groq's and Gemini's free limits are counted
+        # per model, so one model's 429 doesn't rule out its siblings.
         now = _clock()
         cooling = _cooldown_until.get(entry.label)
         if cooling and cooling[0] > now:
-            kind = (
-                ErrorKind.QUOTA_EXHAUSTED
-                if cooling[1] == ErrorKind.QUOTA_EXHAUSTED
-                else (ErrorKind.COOLING_DOWN)
-            )
+            quota = cooling[1] == ErrorKind.QUOTA_EXHAUSTED
+            kind = ErrorKind.QUOTA_EXHAUSTED if quota else ErrorKind.COOLING_DOWN
             attempts.append(Attempt(entry.label, kind, f"cooling down {cooling[0] - now:.0f}s"))
             continue
         left = deadline.remaining()
