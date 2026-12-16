@@ -378,6 +378,7 @@ These are defaults in `config.py`. The evals (§11) confirm them before #8 is cl
 | Tools, Malay/Tamil | `AI_CHAIN_TOOLS_REGIONAL` | `sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT` → `groq:openai/gpt-oss-120b` → `gemini:gemini-3.5-flash-lite` |
 | Chat, Malay/Tamil | `AI_CHAIN_CHAT_REGIONAL` | `sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT` → `sealion:aisingapore/Gemma-SEA-LION-v4-27B-IT` → `gemini:gemini-3.5-flash-lite` |
 | Small features | `AI_CHAIN_CONTENT` | `gemini:gemini-3.5-flash-lite` → `groq:openai/gpt-oss-20b` |
+| Journal text (sentiment, triggers) | `AI_CHAIN_JOURNAL` | `groq:openai/gpt-oss-20b` → `groq:openai/gpt-oss-120b` → `gemini:gemini-3.5-flash-lite` |
 | Moderation | `AI_CHAIN_MODERATION` | `groq:openai/gpt-oss-safeguard-20b` → `gemini:gemini-3.5-flash-lite` → allow (as today) |
 | Transcription | `AI_TRANSCRIBE_MODEL` | `groq` `whisper-large-v3-turbo` |
 
@@ -393,7 +394,10 @@ These are defaults in `config.py`. The evals (§11) confirm them before #8 is cl
 
 ## 8. The small features
 
-All are `require_user` and run on the `AI_CHAIN_CONTENT` chain unless noted. Prompts and
+All are `require_user` and run on the `AI_CHAIN_CONTENT` chain unless noted. Journal
+sentiment and trigger detection send journal text, so they run on `AI_CHAIN_JOURNAL`, which
+tries Groq first (decided 2026-12-16): Groq doesn't train on inputs, and in the live run it
+answered in under a second where Gemini took 1 to 6 s. Prompts and
 output shapes are ported as they are.
 
 | Route | Replaces | Caller | Changes |

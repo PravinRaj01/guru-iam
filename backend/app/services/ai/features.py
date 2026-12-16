@@ -51,6 +51,11 @@ def _content() -> list[llm_gateway.ChainEntry]:
     return llm_gateway.chain("content")
 
 
+def _journal() -> list[llm_gateway.ChainEntry]:
+    """For journal text: Groq first (AI_CHAIN_JOURNAL in config.py)."""
+    return llm_gateway.chain("journal")
+
+
 def _messages(system: str, user: str) -> list[dict[str, str]]:
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -84,7 +89,7 @@ async def journal_sentiment(text: str) -> Outcome[Sentiment]:
         raise ValueError("The entry has no text to analyse.")
     completion = await llm_gateway.complete(
         _messages(prompts.SENTIMENT, entry),
-        _content(),
+        _journal(),
         schema=Sentiment,
         max_tokens=300,
         temperature=0.1,
@@ -166,7 +171,7 @@ async def detect_triggers(text: str) -> Outcome[dict[str, Any]]:
         raise ValueError("There's no text to analyse.")
     completion = await llm_gateway.complete(
         _messages(prompts.TRIGGERS, entry),
-        _content(),
+        _journal(),
         schema=TriggerReply,
         max_tokens=400,
         temperature=0.2,

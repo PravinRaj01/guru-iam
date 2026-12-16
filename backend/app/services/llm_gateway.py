@@ -236,6 +236,7 @@ CHAIN_NAMES = (
     "tools_regional",
     "chat_regional",
     "content",
+    "journal",
     "moderation",
 )
 
