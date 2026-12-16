@@ -476,12 +476,61 @@ output shapes are ported as they are.
 | `POST /ai/recovery-goals {user_prompt}` | suggest-recovery-goals | AISuggestDialog | Keeps its hard-coded suggestions as the last fallback. |
 | `POST /ai/biometrics-analysis {log_id?}` | analyze-biometrics | WearableData "Log & Analyze" | Brings back the analysis that #25 removed. Reads the user's own logs, not a client-sent payload. |
 | `POST /ai/transcribe` (multipart, ≤ 4 MB) | transcribe-audio | useVoiceRecording | Multipart instead of base64 JSON. Vercel's body limit is 4.5 MB, and base64 adds a third. |
-| `GET /ai/proactive-check`, `PATCH /ai/interventions/{id}` | proactive-check | ProactiveIntervention | The service is shared with #9's cron. Acknowledging an intervention goes through the API. |
+| `POST /ai/proactive-check`, `PATCH /ai/interventions/{id}` | proactive-check | ProactiveIntervention | The service is shared with #9's cron. Acknowledging an intervention goes through the API. POST, not GET, because it can save a row and call a model (§8.1). |
 
 - **Moderation** (comment on #8): `moderation_problem()` keeps the regex rules first, then
   asks the moderation chain with the same policy text. If the model call fails it allows
   the content, as the Edge Function did. Results are cached by text hash per instance, so
   edits don't pay twice.
+
+### 8.1 As built: the proactive check (PR 4, 2026-12-17)
+
+`app/services/ai/proactive.py` merges the two Edge Functions' signals, so the dashboard
+and #9's cron see the same ones:
+
+| Signal | Severity, weight | When |
+|---|---|---|
+| `missed_check_ins` | medium, 0.3 | no check-in in 2 days |
+| `chat_inactivity` | medium, 0.25 | no message to the coach in 3 days |
+| `journal_inactivity` | low, 0.2 | no journal entry in 3 days |
+| `declining_mood` | high, 0.4 | the last 3 check-ins this week average 2 or less |
+| `high_urges` / `moderate_urges` | high 0.5 / medium 0.25 | urges over 2 days average 7+ / 5+ |
+| `high_stress` / `poor_sleep` | high 0.4 / medium 0.3 | readings over 2 days: stress 8+ / under 5 h sleep |
+| `recent_relapse` | high, 0.35 | a relapse in 30 days |
+| `multiple_relapses` | critical, 0.5 | 2 or more relapses in 90 days |
+| `journal_sentiment_decline` | medium, 0.25 | 2 of the last 3 entries negative |
+| `milestone_approaching` | low, 0.15 | 2 days before to 1 day after 7, 14, 30, 60, 90, 180 or 365 days |
+
+A check-in opens when the score (the weights, capped at 1) reaches 0.4 or any signal is
+high or critical. What changed from the Edge Functions, and why:
+
+- **Inactivity counts only once the account is older than the window.** A new account
+  scored 0.75 on its first visit and got a check-in for "missing" days it never had.
+- **Coach and journal inactivity, and a milestone, can't open a check-in alone.** Together
+  they score 0.45, so anyone who checked in daily but never chatted or journaled got one.
+- **The most serious signal leads** (severity, then weight), not the first one found. It
+  sets `trigger_type` and the prompt's focus.
+- **Journal sentiment is read as stored** (`label == "negative"`, plus the old `overall`).
+  The scheduled function looked for `overall` and `score < 0.3`, which today's rows don't have.
+- **A missing stress or sleep value isn't a 0.** A stress-only reading used to count as
+  0 hours of sleep.
+- **A cooldown on demand too:** at least an hour, 6 hours for the "medium" frequency
+  setting and 24 for "low". A critical signal or a score of 0.7+ skips the frequency
+  cooldown but not the hour. The old route made a new check-in, and a model call, 5 minutes
+  after the last one was dismissed. The cooldown also caps model calls at one an hour per
+  user, so the route has no separate hourly limit.
+- **The settings are honoured:** `proactive_enabled: false` means no dialog at all.
+- **One check at a time per user** (a transaction-scoped advisory lock), so two open tabs
+  can't both make one.
+- **The message** runs on the content chain in the user's preferred language, as plain
+  text (markdown is stripped, the dialog shows text), with the old fixed message when no
+  model answers. The log row keeps signal names and the message length, not the message.
+- **No push from the on-demand route.** Push, quiet hours and timezones belong to #9's
+  cron, which calls the same service.
+
+The dialog gains the `write_journal` action the server already suggested (it showed
+nothing before), buttons named for what they open, a line saying what to do, and a close
+button: the app's shared dialog has none.
 
 ## 9. Observability and limits
 
