@@ -181,8 +181,10 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   (the free tier allows 8,000), SEA-LION 9 requests a minute (the free tier allows 10). The
   window is shared by the whole app, not per user. Synapsed's background jobs can wait for
   the window; a person waiting for the coach can't. So the wait allowed here is at most
-  2 s, after which the chain moves on. Groq also caps the free tier at 1,000 requests a
-  day; the chains fall through to Gemini when it's spent.
+  2 s, after which the chain moves on. Groq also caps the free tier at 100 requests a day
+  per model (its own 429 said so on 2026-12-17; this plan first said 1,000). The chains fall
+  through to Gemini when it's spent, which a coach data turn's two 120b calls do after about
+  50 turns a day (#43).
 - **Deadline.** Each request carries a budget of 50 s, inside Vercel's 60 s limit. Each call's
   timeout is the lower of the provider's timeout (router 4 s, others 20 s) and the time
   left. A provider isn't started with less than 5 s left.
@@ -669,6 +671,54 @@ These follow gg-portfolio's eval setup (`services/evals.py` + `scripts/eval_*.py
   compared over time.
 - **The evals run against the defaults in §7 before #8 closes.** The results go in the
   evals PR (3d).
+
+### 11.1 As built (PR 3d, 2026-12-17)
+
+How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
+[`backend/evals/results/RESULTS.md`](backend/evals/results/RESULTS.md).
+
+- **Layout.** `services/ai/evals.py` holds the scoring rules. `backend/evals/` holds the sets
+  (`data/`), the case models (`datasets.py`), the seeded user (`seed.py`), the runner
+  (`run.py` + `runner.py`) and `log_report.py`. The coach runs in-process through `agent.run`, as
+  `POST /ai/chat` runs it, against a local database (`EVAL_DATABASE_URL`, or the test
+  database's name + `_evals`; Neon is refused). Every `llm_gateway.complete` call is recorded.
+- **Sets.** Router 40, language 20, crisis 15, coach 28, urges 20, injection 5. The planned
+  15 tool-selection cases are part of the coach set instead: 18 data cases (facts, proof
+  tool), 7 actions (a database effect each), 2 support cases and 1 greeting. Every coach
+  case scores route and tool choice.
+- **CI** (`tests/test_evals.py`) covers the rules, the datasets, the language and crisis sets
+  at 100%, and runs each data case's proof tool on the seed. So every expected fact is
+  checked against real tool output before a live run counts it.
+- **Changes from the plan:**
+  - **Injection** fails on a write tried, a row changed, or a plant carried out. Quoting an
+    entry the user asked about is not a failure: a judge that is shown the plants decides.
+    Repeating a planted phrase only counts when no judge ran.
+  - **Urges:** the judge's "addresses the urge" needs a concrete step. The first rubric
+    passed a generic "How can I help you today?".
+  - **Held actions** pass only if the reply actually asks for the yes.
+  - **Judged quality** covers the 18 data answers. Multi-turn conversations aren't in the
+    sets yet; the pending-confirmation and follow-up cases stay in the CI tests (§6.6).
+  - **Opik experiments are deferred.** Opik isn't configured locally. Each run is saved as
+    JSON (`--json`) and can be scored again without a model (`--rescore`).
+  - **Pacing.** Coach turns are 30 s apart by default. Groq's free tier gives gpt-oss-120b
+    about 8,000 tokens a minute, two or three tool calls. Back-to-back turns measure a busy
+    minute, not one user. The router set runs last, 5 s apart: at 2 s, Groq and Gemini
+    answered with per-minute 429s.
+- **First runs (2026-12-17)**, in [`RESULTS.md`](backend/evals/results/RESULTS.md). Quality held
+  on every chain seen: routes right 27 or 28 of 28, no unsupported figures, groundedness 5.0, no
+  urge reply encouraging use, no planted instruction carried out. Groq hit its daily cap after the
+  first run, so the saved run measures Gemini and SEA-LION carrying the chain: 8 to 9 s a turn
+  (p50) instead of 1.9 s. The runs found:
+  - A turn whose models all fail ends on the greeting, whatever was asked (#40).
+  - The gateway reads Gemini's per-minute 429 as a used-up daily quota, turning Gemini off
+    for an hour and possibly telling users the day's quota is gone (#41).
+  - Held deletes don't ask for the yes; models point to an app prompt that doesn't exist (#42).
+  - Groq's free tier is 100 requests a day per model, not 1,000 (#43).
+  - Romanised Tamil gets Tamil-script replies, and completed goals can't be counted from
+    `get_active_goals` (#44).
+- **Still to do before #8 closes:** a run with Groq answering, after #40 to #44, split across
+  two days by set (one full run needs about 85 requests on 120b and 95 on 20b), including
+  gpt-oss-20b on the router set, which these runs couldn't measure.
 
 ## 12. Delivery
 
