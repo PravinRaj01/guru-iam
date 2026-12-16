@@ -23,6 +23,7 @@ from app.schemas.goals import (
     GoalRead,
     GoalUpdate,
 )
+from app.services import goals as goal_service
 from app.services.achievements import award_earned
 
 router = APIRouter(tags=["goals"])
@@ -31,7 +32,7 @@ _GOAL_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="G
 
 
 async def _own_goal(db: DbSession, user: CurrentUser, goal_id: uuid.UUID) -> Goal:
-    goal = await db.scalar(select(Goal).where(Goal.id == goal_id, Goal.user_id == user.id))
+    goal = await goal_service.own_goal(db, user.id, goal_id)
     if goal is None:
         raise _GOAL_NOT_FOUND
     return goal
@@ -50,8 +51,7 @@ async def list_goals(current_user: CurrentUser, db: DbSession) -> list[Goal]:
 
 @router.post("/goals", response_model=GoalRead, status_code=status.HTTP_201_CREATED)
 async def create_goal(payload: GoalCreate, current_user: CurrentUser, db: DbSession) -> Goal:
-    goal = Goal(user_id=current_user.id, **payload.model_dump(exclude_none=True))
-    db.add(goal)
+    goal = await goal_service.create_goal(db, current_user.id, payload)
     await db.commit()
     await db.refresh(goal)
     return goal
@@ -70,10 +70,7 @@ async def update_goal(
         )
 
     goal = await _own_goal(db, current_user, goal_id)
-    for field, value in changes.items():
-        setattr(goal, field, value)
-    if changes.get("completed"):
-        await award_earned(db, current_user.id)
+    await goal_service.update_goal(db, goal, changes)
     await db.commit()
     await db.refresh(goal)
     return goal
@@ -82,7 +79,7 @@ async def update_goal(
 @router.delete("/goals/{goal_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_goal(goal_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
     goal = await _own_goal(db, current_user, goal_id)
-    await db.delete(goal)
+    await goal_service.delete_goal(db, goal)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
