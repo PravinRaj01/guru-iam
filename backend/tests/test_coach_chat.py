@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.services.ai import agent
 from tests.ai_fakes import FakeAI, chat, error
 from tests.conftest import bearer, signup
 
@@ -288,6 +289,29 @@ async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI
     assert "pending_action" not in second["message"]["metadata"]
     # No router call: only the reply was worded by a model.
     assert [label for label, _ in fake_ai.calls[calls_before:]] == [GROQ20]
+
+
+async def test_a_confirmed_action_that_fails_changes_nothing(
+    client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), chat("Sorry, that didn't work."))
+    fake_ai.reply(GROQ120, tools(call("delete_goal", {"goal_title": "Run 5k"})), chat("Sure?"))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+    await say(client, me, conversation, "Delete my Run 5k goal")
+
+    async def broken(ctx: object, pending: object) -> dict[str, object]:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(agent.actions, "apply_pending", broken)
+    response = await say(client, me, conversation, "yes")
+
+    assert response.status_code == 200
+    assert response.json()["response"] == "Sorry, that didn't work."
+    assert agent.CONFIRM_FAILED in bodies(fake_ai, GROQ20)[-1]["messages"][0]["content"]
+    assert "pending_action" not in response.json()["message"]["metadata"]
+    assert "Run 5k" in await goals(client, me)
+    assert len(await messages(client, me, conversation)) == 4  # both turns of both requests
 
 
 async def test_anything_but_yes_drops_the_pending_action(

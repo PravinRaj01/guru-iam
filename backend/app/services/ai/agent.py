@@ -14,6 +14,7 @@ commits: the route saves everything in one transaction.
 """
 
 import json
+import logging
 import uuid
 from dataclasses import dataclass, field
 from typing import Any
@@ -31,6 +32,8 @@ from app.services.ai.tools.base import ToolContext
 from app.services.ai.tools.registry import TOOLS, ToolRunner, ToolUse, tools_for
 from app.services.llm_gateway import AINotConfigured, AllProvidersFailed, Completion, Deadline
 
+logger = logging.getLogger(__name__)
+
 MAX_STEPS = 4
 MESSAGE_CHARS = 2000
 HISTORY_MESSAGES = 10
@@ -42,6 +45,7 @@ FINAL_NOTE = (
     "That's all the looking up for this answer. Reply to the user now, using only the "
     "results above."
 )
+CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
 
 
 @dataclass
@@ -285,8 +289,12 @@ async def _confirmed(
 ) -> ChatTurn:
     """Runs the confirmed action; the model only words the reply, and a fixed
     reply stands in when no model answers."""
-    async with ctx.db.begin_nested():
-        result = await actions.apply_pending(ctx, pending)
+    try:
+        async with ctx.db.begin_nested():
+            result = await actions.apply_pending(ctx, pending)
+    except Exception:  # as the tool runner does: the savepoint undid it, the reply says so
+        logger.exception("Confirmed action %s failed", pending.get("tool"))
+        result = {"done": False, "note": CONFIRM_FAILED}
     name = str(pending.get("tool"))
     turn = ChatTurn(
         reply="",
