@@ -252,7 +252,7 @@ Tokens are encrypted at rest (`fitbit_tokens` stored them in plain text). `fitbi
    - `auth.users` → `users`: `id`, `email`, `encrypted_password` → `password_hash`, `email_confirmed_at`, `last_sign_in_at`, `created_at`. Users without a password are skipped and reported.
    - Then every public table in FK order, with `SET session_replication_role = replica`, so the `updated_at` triggers don't change the copied values.
    - Row counts are compared per table, and the script fails on any mismatch.
-4. Files: the 14 images from the storage download go into `public/illustrations/` and `public/logos/` (#7). `profiles.background_image_url` is set to NULL for the one profile that points at the missing `backgrounds` bucket.
+4. Files: already done in #7. The three images the app uses are in `public/` as WebP (`logos/logo.webp`, `illustrations/8.webp`, `illustrations/11.webp`); the other eleven are unused and not copied. `profiles.background_image_url` is set to NULL for the one profile that points at the missing `backgrounds` bucket.
 5. Rehearse end to end against `dev` with the frontend pointed at a preview API. Log in as a real migrated user.
 6. Cutover:
    - copy to Neon `main`

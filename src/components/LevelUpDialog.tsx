@@ -18,7 +18,7 @@ const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps
           <div className="flex justify-center">
             <StorageImage
               bucket="illustrations"
-              path="11.png"
+              path="11.webp"
               alt="Level up celebration"
               className="h-40 w-auto rounded-lg opacity-90 drop-shadow-2xl animate-scale-in"
             />

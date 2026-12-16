@@ -284,7 +284,7 @@ const Journal = () => {
             <div className="mb-6">
               <StorageImage
                 bucket="illustrations"
-                path="8.png"
+                path="8.webp"
                 alt="Start your recovery journal"
                 className="mx-auto h-48 w-auto rounded-lg opacity-90 drop-shadow-lg transition-all duration-300 hover:opacity-100 hover:scale-105"
               />
