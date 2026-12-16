@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { transcribeAudio } from '@/services/aiService';
 import { useToast } from '@/hooks/use-toast';
 
 export const useVoiceRecording = (onTranscription: (text: string) => void) => {
@@ -62,29 +62,10 @@ export const useVoiceRecording = (onTranscription: (text: string) => void) => {
   const processAudio = async (audioBlob: Blob) => {
     setIsProcessing(true);
     try {
-      // Convert blob to base64
-      const arrayBuffer = await audioBlob.arrayBuffer();
-      const uint8Array = new Uint8Array(arrayBuffer);
-      let binary = '';
-      const chunkSize = 0x8000;
-      
-      for (let i = 0; i < uint8Array.length; i += chunkSize) {
-        const chunk = uint8Array.subarray(i, Math.min(i + chunkSize, uint8Array.length));
-        binary += String.fromCharCode.apply(null, Array.from(chunk));
-      }
-      
-      const base64Audio = btoa(binary);
-      
-      // Call transcription edge function using supabase client
-      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-        body: { audio: base64Audio },
-      });
-
-      if (error) {
-        throw new Error(error.message || 'Failed to transcribe audio');
-      }
-      
-      if (data?.text) {
+      // Sent as the recorded file (multipart), not base64: smaller, and within
+      // the API's 4 MB limit for about 4 minutes of speech.
+      const data = await transcribeAudio(audioBlob);
+      if (data.text) {
         onTranscription(data.text);
       } else {
         toast({

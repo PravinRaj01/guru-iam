@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Lightbulb, RefreshCw, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { supabase } from "@/integrations/supabase/client";
+import { getMotivation } from "@/services/aiService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { getAddictionContent } from "@/utils/addictionContent";
@@ -27,19 +27,11 @@ const MotivationCard = () => {
     queryKey: ["ai-motivation", profile?.addiction_type],
     queryFn: async () => {
       try {
-        const { data, error } = await supabase.functions.invoke("generate-motivation", {
-          body: { timestamp: Date.now() }
-        });
-        
-        if (error) {
-          console.error("Generate motivation error:", error);
-          throw error;
-        }
-        
+        const data = await getMotivation();
         return {
           message: data.message,
           timestamp: new Date().toISOString(),
-          fromAI: true,
+          fromAI: data.from_ai,
         };
       } catch (error: any) {
         console.error("AI motivation failed, using fallback:", error);
@@ -52,6 +44,9 @@ const MotivationCard = () => {
         };
       }
     },
+    // Wait for the profile: the key changes when it arrives, and each fetch is
+    // a model call.
+    enabled: profile !== undefined,
     retry: 1,
     gcTime: 0,
     staleTime: 0,

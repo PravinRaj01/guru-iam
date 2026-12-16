@@ -63,8 +63,9 @@ class FakeAI(httpx.AsyncBaseTransport):
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
     def reply(self, label: str, *replies: Any) -> "FakeAI":
-        """Queues replies for `provider:model`: a response body (dict), an
-        httpx.Response, or an exception to raise. The last one repeats."""
+        """Queues replies for `provider:model` (`groq:audio` for transcription):
+        a response body (dict), an httpx.Response, or an exception to raise.
+        The last one repeats."""
         self.scripts[label] = list(replies)
         return self
 
@@ -83,8 +84,12 @@ class FakeAI(httpx.AsyncBaseTransport):
                 body = {"data": [{"id": m} for m in listing or []]}
             return httpx.Response(200, json=body)
 
-        body = json.loads(request.content)
-        label = f"{provider}:{body['model']}"
+        await request.aread()
+        if request.url.path.endswith("/audio/transcriptions"):
+            label, body = f"{provider}:audio", {"bytes": len(request.content)}
+        else:
+            body = json.loads(request.content)
+            label = f"{provider}:{body['model']}"
         self.calls.append((label, body))
         queue = self.scripts.get(label)
         if not queue:

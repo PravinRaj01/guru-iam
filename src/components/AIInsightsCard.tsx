@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BarChart2, TrendingUp, TrendingDown, Minus, RefreshCw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getMoodPatterns } from "@/services/aiService";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 export const WeeklyPatternsCard = () => {
@@ -11,12 +11,7 @@ export const WeeklyPatternsCard = () => {
 
   const { data: insights, refetch, isLoading } = useQuery({
     queryKey: ["mood-patterns"],
-    queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("detect-mood-patterns");
-      
-      if (error) throw error;
-      return data;
-    },
+    queryFn: getMoodPatterns,
     retry: false,
   });
 

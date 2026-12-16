@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { analyzeJournalSentiment } from "@/services/aiService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import {
@@ -158,22 +158,8 @@ const Journal = () => {
       const entry = entries?.find(e => e.id === entryId);
       if (!entry) return;
 
-      const { data, error } = await supabase.functions.invoke("analyze-journal-sentiment", {
-        body: { text: entry.content, entryId },
-      });
-
-      if (error) {
-        console.error("Sentiment analysis error:", error);
-        
-        // Provide specific error messages
-        if (error.message?.includes("429")) {
-          throw new Error("Rate limit reached. Please try again in a minute.");
-        } else if (error.message?.includes("402")) {
-          throw new Error("AI credits depleted. Please add credits in Settings.");
-        }
-        
-        throw error;
-      }
+      // The server reads the entry itself; on failure its message says why.
+      const data = await analyzeJournalSentiment(entry.id);
 
       toast({
         title: "Sentiment analyzed",

@@ -3,7 +3,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, Shield, Brain, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getAddictionContent } from "@/utils/addictionContent";
-import { supabase } from "@/integrations/supabase/client";
+import { detectTriggers } from "@/services/aiService";
 
 interface TriggerDetectorProps {
   content: string;
@@ -51,16 +51,8 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
     const detectAiTriggers = async () => {
       setLoading(true);
       try {
-        const { data, error } = await supabase.functions.invoke("detect-triggers", {
-          body: { text: content },
-        });
-
-        if (error) {
-          console.error("AI trigger detection error:", error);
-          return;
-        }
-
-        if (data?.trigger) {
+        const data = await detectTriggers(content);
+        if (data.trigger) {
           setAiTrigger(data.trigger);
           setAiStrategies(data.copingStrategies || []);
         } else {

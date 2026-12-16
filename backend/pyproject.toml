@@ -14,6 +14,7 @@ dependencies = [
     "httpx>=0.27",
     "pwdlib[argon2,bcrypt]>=0.2",
     "pyjwt>=2.9",
+    "python-multipart>=0.0.18",  # multipart uploads (voice transcription)
 ]
 
 [project.optional-dependencies]

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PlayCircle, PauseCircle, Heart, Loader2, Info, Play, Pause, RotateCcw, Forward } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { generateMeditation } from "@/services/aiService";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
@@ -129,15 +129,11 @@ export function GuidedMeditations() {
     setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.functions.invoke('generate-meditation', {
-        body: {
-          title: meditation.title,
-          description: meditation.description,
-          duration: meditation.duration,
-        },
+      const data = await generateMeditation({
+        title: meditation.title,
+        description: meditation.description,
+        duration: meditation.duration,
       });
-
-      if (error) throw error;
 
       setMeditationScript(data.script);
       setIsPlaying(true);
