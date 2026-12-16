@@ -58,6 +58,12 @@ also the repair.
 - **Chat actions that open a page.** gg-portfolio's chatbot can answer with a validated
   `navigate` action ("show me my goals" opens Goals). That fits Part 11 (feature and page
   connectivity) better than this port; `chat_stream.py` is the pattern to use then.
+- **Voice check-in** (follow-up issue). pivotin-'s check-in agent turns a dictated week into
+  structured data, with strict "use only what was said, never invent" rules. iam-sober
+  already records and transcribes voice, so "tell me how today went" could become a check-in
+  proposal: mood, urge intensity, triggers, notes. The user reviews it before anything is
+  saved, as paun does with scanned receipts. It's a new feature, so it gets its own issue
+  after the port.
 
 ## 3. The layers
 
@@ -117,6 +123,8 @@ backend/app/services/
   tracing.py               Opik traces over REST, copied from gg-portfolio (§9)
     features.py            the small AI features (§8)
     proactive.py           risk signals + message; shared with the #9 cron
+    own_model.py           BYOM: ContextVar, address check + pinning, encrypted key (§6a)
+    own_model_setup.py     BYOM connection test (§6a)
     evals.py               pure scoring for the live evals (§11)
   checkins.py, goals.py, journal.py   write logic moved out of the routers (§6.3)
 backend/app/api/routers/ai.py      every /ai/* route
@@ -140,11 +148,33 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
 - **Per-provider settings**, copied from Synapsed: SEA-LION gets
   `chat_template_kwargs.enable_thinking=false`, and Groq's gpt-oss models get
   `reasoning_effort=low`. JSON mode is sent only where the provider honours it.
-- **Fall back** on a 429, a 5xx, a timeout, a connection error, an empty reply, or a reply
-  cut off at `max_tokens`. **Don't fall back** on a 400 caused by the request itself;
-  that's a bug.
+- **Every failure gets a named kind** (Bill-a's `ProviderErrorKind`). The kind decides what
+  happens next:
+
+  | Kind | Seen as | Then |
+  |---|---|---|
+  | `rate-limit` | 429 | cool down that provider; next entry |
+  | `quota-exhausted` | 429 saying the daily quota is spent (pivotin-'s `QuotaExhaustedError`) | cool down for an hour, not 30 s; next entry |
+  | `overloaded`, `server`, `timeout`, `network` | 503, other 5xx, no answer | next entry |
+  | `bad-output` | empty, cut off, or not the JSON asked for after one repair try (below) | next entry |
+  | `auth` | 401/403 | skip that provider's other models too; logged as a config error |
+  | `model-gone` | 404 or "model not found / decommissioned" | next entry; **logged as a config error every time**, so a retired model can't fail silently again |
+  | `bad-request` | 400/422 caused by our request | don't fall back; it's a bug |
+  | `blocked` | the provider's safety filter | next entry; logged |
+
 - **Cooldown.** After a 429, that provider is skipped for its `retry-after`, or 30 s. This is
   per serverless instance, so it's best effort.
+- **JSON replies are validated, then repaired once** (pivotin-'s `runAgent`). A feature that
+  wants JSON passes a Pydantic model. A reply that fails gets one retry on the same provider,
+  with the validation error in the prompt; a second failure counts as `bad-output`.
+  Validation checks meaning as well as shape (Bill-a's `validatePlan`): a sentiment label
+  from the allowed set, a mood from 1 to 5, at least one strategy, goal suggestions with
+  their required fields. Cleanable slips are repaired in code and recorded; anything that
+  means the model misread the task is rejected so the chain moves on.
+- **Model health check.** `GET /admin/ai/health` asks each provider's free `/models` list
+  whether every model named in the chains still exists. It costs no tokens, and shows per
+  entry: ok, no key, or model gone. #9's daily cron runs the same check and logs a config
+  error. This would have caught the retired Llama router.
 - **Budget.** Synapsed's sliding one-minute window, per provider: Groq 7,000 tokens a minute
   (the free tier allows 8,000), SEA-LION 9 requests a minute (the free tier allows 10). The
   window is shared by the whole app, not per user. Synapsed's background jobs can wait for
@@ -162,7 +192,12 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   - `AINotConfigured`: no configured provider in the chain. The route returns 503,
     "AI isn't set up on this server".
   - `AllProvidersFailed`: the small features return 503, "AI is busy, try again in a
-    minute"; chat gives the static reply (§3).
+    minute"; chat gives the static reply (§3). When every failure was
+    `quota-exhausted`, the message says the free AI quota for today is used up and
+    resets within a day; retrying won't help.
+- **Own model hook.** Before using any chain, the gateway checks the request's own-model
+  ContextVar (§6a). When it's set, that endpoint is the whole chain. Built into PR 1,
+  so BYOM needs no gateway changes later.
 
 ## 6. The coach
 
@@ -259,6 +294,69 @@ asks the model to confirm first; the server makes sure it can't skip that step.
 
   The numbers are re-checked when this ships.
 
+## 6a. Bring your own model (BYOM)
+
+This follows Synapsed's "own model" feature (`ai_pipeline/own_model.py`,
+`own_model_setup.py`, `app/api/workspace_models.py`, `AiModelsCard.tsx`), set per user instead
+of per workspace. It's the answer for anyone who doesn't want recovery messages sent to the
+shared free tiers (§9a, gap 3).
+
+**What it does**
+- In Settings, a user can point all of their AI at their own OpenAI-compatible endpoint:
+  base URL, API key, a chat model, and optionally a transcription model.
+- Presets fill in the base URL for Groq, Gemini, OpenRouter and OpenAI. The user brings the
+  key and picks the model.
+- **While it's on, their AI goes there and nowhere else:**
+  - the coach, router included
+  - the small features (§8)
+  - the proactive check, including #9's scheduled one
+  - transcription, if a transcription model is set; without one, voice input says to add
+    one or switch back
+
+  There is **no fallback to the shared providers**: that's the point. If their model fails,
+  the user sees why ("Your model didn't answer: HTTP 401. Check Settings → AI model").
+- **Not affected:**
+  - Layer 0 crisis detection, which uses no model
+  - moderation of community posts: posts are public, and moderation is the app's policy,
+    so it stays on the app's own chain
+
+**Connection test before saving**, ported from Synapsed's `run_checks`:
+
+| Check | Required |
+|---|---|
+| The address is https and resolves only to public addresses | yes |
+| Answers a question | yes |
+| Answers in JSON (with JSON mode, or without when the server refuses it) | yes |
+| Calls a tool (the `get_weather` probe) | yes; the coach needs tools |
+| Transcribes a second of silence | only if a transcription model is set |
+
+The test results are shown line by line, in plain words. Saving runs the test again on the
+server.
+
+**Security**, as in Synapsed:
+- **The address is checked before every call, not only on save:** https only, no
+  credentials in the URL, every resolved address public. That blocks localhost, private
+  networks and cloud metadata.
+- **The connection goes to the address that was checked** (Synapsed #343). TLS and the Host
+  header still use the name. This stops DNS rebinding.
+- **The key is encrypted at rest** with Fernet (`AI_KEYS_SECRET`), and never returned to the
+  browser. The UI shows only its last four characters. Switching back to the shared models
+  deletes the key.
+- **Logs** record `model_used = own:<model>`, never the address or the key.
+
+**Storage:** a new table, `user_ai_models`: `user_id` (primary key), `base_url`,
+`api_key_encrypted`, `key_hint`, `chat_model`, `transcribe_model`, `json_mode`, `enabled`,
+`checked_at`, `updated_at`. One migration; a cross-user test as for every table.
+
+**Key storage: server or browser?** Bill-a and paun keep the user's key only in the browser
+(paun lets the user choose "this device" or "this session") and send it with each request.
+That stores nothing on our side. It can't work for the scheduled proactive check, though,
+which runs with no browser open. The plan stores the key encrypted on the server, as
+Synapsed does; with a browser-only key, scheduled AI would skip BYOM users.
+
+**Screen:** a Settings card in Synapsed's three-step form (endpoint → models → test,
+"Step N of 3" with a progress bar). It goes through the `ux-laws` skill.
+
 ## 7. Models (checked live 2026-12-16)
 
 These are defaults in `config.py`. The evals (§11) confirm them before #8 is closed.
@@ -317,6 +415,10 @@ output shapes are ported as they are.
     A successful fallback isn't an error, so it stays out of `error_message`, which the
     Error Logs page reads. `error_message` is only set when the request itself failed.
   - `tool_results` keeps arguments and short results, never full journal text
+  - a new `router_heuristic` column (same migration) records what the keyword heuristic
+    would have chosen. Rows where it disagrees with the model are candidate eval cases: the
+    "labelled decisions from live use" that Synapsed's blueprint waits for, and Bill-a's
+    cross-check of the AI against plain rules, used here to grow the router set.
 - **Opik traces** (optional; on when `OPIK_ENABLED=true` and `OPIK_API_KEY` is set, with `OPIK_WORKSPACE` and `OPIK_PROJECT_NAME=iam-sober`) use gg-portfolio's `tracing.py`
   as it is:
   - REST over httpx, no SDK; the SDK is about 245 MB and its background thread doesn't
@@ -382,6 +484,15 @@ messages about addiction and mental health.
    - put Gemini last in every chain
    - use a paid Gemini key for this app
 
+   Whichever is chosen, BYOM (§6a) gives anyone who wants it a way to keep their data off
+   the shared free tiers.
+
+**Telling users**, as Bill-a's opt-in "Cloud Enhance" does ("the photo leaves the device"):
+- **A short "AI and privacy" note in Settings,** next to the BYOM card. It lists which
+  providers the shared models use and what each feature sends.
+- **The voice button says the recording is sent to Groq to be transcribed,** or to the
+  user's own model when BYOM is on.
+
 ## 10. Frontend changes
 
 - `src/services/aiService.ts` holds one function per route. They return today's shapes,
@@ -444,6 +555,16 @@ These follow gg-portfolio's eval setup (`services/evals.py` + `scripts/eval_*.py
   matters here.
 - **Judged sets:** about 20 coach conversations, scored by a model through our own
   gateway for relevance and for groundedness beyond numbers.
+- **Every set can target any endpoint,** a BYOM one included (`--endpoint`, `--model`, with
+  the key read from the environment). That makes the same scripts the bake-off for
+  choosing defaults (Bill-a's `model-bakeoff`), and a way to check a self-hosted model
+  before recommending it.
+- **Reliability numbers per chain entry,** from the log rather than a separate run:
+  - how often each fails, by kind (§5)
+  - how often a JSON reply needed its repair retry
+  - how often the router and the heuristic disagree
+- **Router disagreements become new cases.** Disagreement rows (§9) are reviewed, labelled
+  and added to the router set before each model change.
 - **Findings are written up** in `backend/evals/results/RESULTS.md`, saying what each run
   changed in the app (Synapsed's `results/RESULTS.md`).
 - **When Opik is on,** each run is recorded as an Opik dataset + experiment, so runs can be
@@ -453,10 +574,15 @@ These follow gg-portfolio's eval setup (`services/evals.py` + `scripts/eval_*.py
 
 ## 12. Delivery
 
-One issue (#8), split into four PRs. Each leaves the app working.
+One issue (#8), split into five PRs. Each leaves the app working.
 
-1. **Gateway and moderation.** `llm_gateway.py`, `observability.py`, `tracing.py`, `scrub.py`, the `fallback_from` migration, the AI
-   settings, and the moderation model layer. Backend only.
+1. **Gateway and moderation.** Backend only:
+   - `llm_gateway.py` with the error kinds, JSON repair and own-model hook
+   - `observability.py`, `tracing.py`, `scrub.py`
+   - the migration adding `fallback_from` and `router_heuristic`
+   - the AI settings
+   - the model health check
+   - the moderation model layer
 2. **Small features.** The §8 routes, `aiService.ts`, and the ten callers. "Log & Analyze"
    works again.
 3. **The coach.**
@@ -467,8 +593,14 @@ One issue (#8), split into four PRs. Each leaves the app working.
    - the README's AI section gets corrected (no Cerebras or Sarvam; current models)
 4. **Proactive check.** The shared service, the on-demand route, intervention
    acknowledgement, and the dashboard card.
+5. **Bring your own model (§6a).**
+   - the `user_ai_models` table and routes
+   - the connection test
+   - the Settings card and the "AI and privacy" note
+   - the voice-button disclosure
+   - the evals run once against a BYOM endpoint
 
-Screens that change (the chat surfaces, Wearables, the dashboard card) go through the
+Screens that change (the chat surfaces, Wearables, the dashboard card, the BYOM card) go through the
 `ux-laws` skill and get checked in light, dark and at phone width.
 
 ## 13. Borrowed from
@@ -490,3 +622,18 @@ Screens that change (the chat surfaces, Wearables, the dashboard card) go throug
 | Synapsed `app/core/pii_shield.py`, `name_models.py` | considered, not used: local name-detection models don't fit a Vercel function (§9a, gap 1) |
 | Bill-a `lib/ai/providers/cascade.ts` | an attempts record that can say why a provider was skipped; never throw past the last tier |
 | Bill-a `lib/ai/intentRouter.ts` | a deterministic step before the model, and asking instead of guessing when a reference is ambiguous |
+| Bill-a `lib/ai/providers/types.ts` | the named error kinds, `model-gone` and `auth` especially (§5) |
+| Bill-a `lib/ai/validatePlan.ts` | validate meaning, not only shape; repair cleanable slips, reject misreadings so the chain moves on |
+| Bill-a `lib/ai/crosscheck.test.ts` | comparing the AI's answer with plain rules: used for router disagreement logging (§9) |
+| Bill-a `providers/enhance.ts`, `app/dev/model-bakeoff` | telling the user when their data leaves for a provider; a bake-off with any key |
+| Synapsed `own_model.py`, `own_model_setup.py`, `workspace_models.py`, `AiModelsCard.tsx` | BYOM: no fallback to shared models, address checks on every call, address pinning, Fernet-encrypted key, the connection test, the three-step card (§6a) |
+| pivotin- `lib/llm/agent.ts` | schema-validated JSON with one repair retry |
+| pivotin- `lib/llm/provider.ts` | a daily-quota error that says retrying won't help |
+| pivotin- `app/api/checkin/route.ts` | "only what was said" prompt rules; the voice check-in follow-up (§2) |
+| paun `src/lib/gemini-key.ts`, `scan-review` | "this device / this session" key storage (considered for BYOM, §6a); the user reviews AI output before it's saved |
+
+**Looked at, nothing to bring:**
+- HospitalCanvas: a local Ollama client and RAG, older than the providers layer above
+- Comico: image generation
+- food-wheeler: local decision models, which Synapsed already evaluated and dropped
+- kannaadi, Shakespeare, customer-churn-predictor, waka-readme: no LLM code
