@@ -1,21 +1,21 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  addMessage,
   clearMessages,
   createConversation,
   deleteConversation,
   listConversations,
   listMessages,
+  type Conversation,
 } from "@/services/chatService";
 import { auth } from "@/services/authService";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { useCoachChat } from "@/hooks/useCoachChat";
 import ChatbotMiniView from "./ChatbotMiniView";
 import ChatbotFullView from "./ChatbotFullView";
 
@@ -30,13 +30,12 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [streamingMessage, setStreamingMessage] = useState("");
+  const streamingMessage = ""; // the coach answers in one piece; no streaming yet
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { state: sidebarState } = useSidebar();
   const isMobile = useIsMobile();
-  const { language } = useLanguage();
   const sidebarWidth = sidebarState === "collapsed" ? "left-16" : "left-60";
 
   // Fetch or create default conversation
@@ -85,7 +84,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   });
 
   const handleConversationTitleChange = (convId: string, newTitle: string) => {
-    queryClient.setQueryData(['conversations'], (oldData: any[] | undefined) => {
+    queryClient.setQueryData<Conversation[]>(['conversations'], (oldData) => {
       if (!oldData) return [];
       return oldData.map(conv => 
         conv.id === convId ? { ...conv, title: newTitle } : conv
@@ -93,117 +92,25 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
     });
   };
 
-  const saveMessageMutation = useMutation({
-    mutationFn: async ({ role, content }: { role: "user" | "assistant"; content: string }) => {
-      if (!currentConversationId) throw new Error("No conversation selected");
-      // The server also moves the conversation to the top of the list.
-      await addMessage(currentConversationId, { role, content });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
-      queryClient.invalidateQueries({ queryKey: ["conversations"] });
-    },
-  });
+  const sendToCoach = useCoachChat();
 
   const handleSend = async (message?: string) => {
     const messageToSend = message || input.trim();
     if (!messageToSend || streaming || !currentConversationId) return;
 
-    const userInput = messageToSend;
     setInput("");
     setStreaming(true);
-    setStreamingMessage("");
-
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      // Immediately add user message to UI
-      const userMessage = {
-        id: `temp-user-${Date.now()}`,
-        role: "user",
-        content: userInput,
-        created_at: new Date().toISOString(),
-        conversation_id: currentConversationId,
-        user_id: user.id,
-      };
-
-      // Get current messages BEFORE adding optimistic update
-      const currentMessages = queryClient.getQueryData<any[]>(["chat-messages", currentConversationId]) || [];
-      
-      queryClient.setQueryData(["chat-messages", currentConversationId], [...currentMessages, userMessage]);
-
-      // Save user message to DB
-      await saveMessageMutation.mutateAsync({ role: "user", content: userInput });
-
-      // Build conversation history from EXISTING messages (not including the one we just added)
-      const conversationHistory = currentMessages.map(m => ({ 
-        role: m.role, 
-        content: m.content 
-      }));
-
-      const { data: { session } } = await auth.getSession();
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/chat-with-ai`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session?.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: userInput,
-            conversationHistory: conversationHistory,
-            preferred_language: language,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        if (response.status === 429) {
-          throw new Error("Rate limits exceeded. Please try again later.");
-        }
-        if (response.status === 402) {
-          throw new Error("AI usage limit reached. Please add credits to continue.");
-        }
-        throw new Error(errorData.error || "Failed to get AI response");
-      }
-
-      // Parse JSON response
-      const data = await response.json();
-      const aiResponse = data.response || data.choices?.[0]?.message?.content || "";
-      const toolsUsed = data.tools_used || [];
-      
-      if (aiResponse) {
-        // Save assistant message with metadata
-        await addMessage(currentConversationId, {
-          role: "assistant",
-          content: aiResponse,
-          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms },
-        });
-        
-        // Refresh messages from DB to ensure sync
-        queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
-        
-        // Also invalidate goals/check-ins if tools were used
-        if (toolsUsed.length > 0) {
-          queryClient.invalidateQueries({ queryKey: ["goals"] });
-          queryClient.invalidateQueries({ queryKey: ["check-ins"] });
-          queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
-        }
-      }
-    } catch (error: any) {
+      await sendToCoach(currentConversationId, messageToSend);
+    } catch (error) {
+      setInput(messageToSend); // nothing was saved: give the text back to retry
       toast({
-        title: "Error",
-        description: error.message,
+        title: "Message not sent",
+        description: `${(error as Error).message} Your message is still in the box.`,
         variant: "destructive",
       });
-      // Refresh messages on error to restore correct state
-      queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
     } finally {
       setStreaming(false);
-      setStreamingMessage("");
     }
   };
 
