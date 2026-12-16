@@ -348,11 +348,10 @@ server.
 `api_key_encrypted`, `key_hint`, `chat_model`, `transcribe_model`, `json_mode`, `enabled`,
 `checked_at`, `updated_at`. One migration; a cross-user test as for every table.
 
-**Key storage: server or browser?** Bill-a and paun keep the user's key only in the browser
-(paun lets the user choose "this device" or "this session") and send it with each request.
-That stores nothing on our side. It can't work for the scheduled proactive check, though,
-which runs with no browser open. The plan stores the key encrypted on the server, as
-Synapsed does; with a browser-only key, scheduled AI would skip BYOM users.
+**Key storage: on the server, encrypted** (decided 2026-12-16). Bill-a and paun keep the
+user's key only in the browser and send it with each request, which stores nothing on our
+side. That can't work for the scheduled proactive check, which runs with no browser open.
+So the key is stored encrypted on the server, as Synapsed does.
 
 **Screen:** a Settings card in Synapsed's three-step form (endpoint → models → test,
 "Step N of 3" with a progress bar). It goes through the `ux-laws` skill.
@@ -477,19 +476,20 @@ messages about addiction and mental health.
    don't fit a Vercel function, and adding a separate service for them is out of scope.
 2. **Raw audio goes to Groq Whisper.** Speech can't be scrubbed before it's transcribed.
 3. **Free tiers may keep or learn from prompts.** Google's terms for the unpaid Gemini API
-   let it use submitted content to improve its products. This needs your decision before
-   real users' data goes through it; checked against the current terms of all three
-   providers in PR 1. The options:
-   - accept it, and say so in the app's privacy note
-   - put Gemini last in every chain
-   - use a paid Gemini key for this app
+   let it use submitted content to improve its products.
 
-   Whichever is chosen, BYOM (§6a) gives anyone who wants it a way to keep their data off
-   the shared free tiers.
+   **Decided 2026-12-16:** the shared models stay on the free tiers, in the chain order of
+   §7. This is said plainly in the "AI and privacy" note, in the style of Synapsed's
+   "honest gaps". PR 1 checks all three providers' current terms, and the note quotes what
+   each one says. BYOM (§6a) is there for anyone who wants their data off the shared free
+   tiers.
 
 **Telling users**, as Bill-a's opt-in "Cloud Enhance" does ("the photo leaves the device"):
 - **A short "AI and privacy" note in Settings,** next to the BYOM card. It lists which
-  providers the shared models use and what each feature sends.
+  providers the shared models use and what each feature sends. It also states the gaps
+  above in plain words: names in free text aren't removed, voice recordings go to Groq,
+  and the free tiers' own terms apply (with what each provider's terms say). It ends by
+  pointing to BYOM.
 - **The voice button says the recording is sent to Groq to be transcribed,** or to the
   user's own model when BYOM is on.
 
