@@ -126,7 +126,7 @@ backend/app/services/
     own_model.py           BYOM: ContextVar, address check + pinning, encrypted key (§6a)
     own_model_setup.py     BYOM connection test (§6a)
     evals.py               pure scoring for the live evals (§11)
-  checkins.py, goals.py, journal.py   write logic moved out of the routers (§6.3)
+  recovery.py, goals.py, journal.py   write logic moved out of the routers (§6.3)
 backend/app/api/routers/ai.py      every /ai/* route
 backend/evals/                     live evals, run by hand (§11)
 ```
@@ -250,16 +250,21 @@ support → support tools, and `all` only if both the classifier and the heurist
 
 ### 6.3 One write path
 
-These move out of the routers into `services/`, so the app's routes and the chat tools run
-the same code:
+These move out of the routers into `services/recovery.py`, `goals.py` and `journal.py`, so
+the app's routes and the chat tools run the same code. None of them commits; the caller
+does, so a chat request's writes, messages and log row land in one transaction.
 - `create_check_in`, with its `last_check_in` update and `award_earned`
-- `create_goal`, `update_goal`, `complete_goal` (completion row + XP + achievements),
+- `create_goal`, `update_goal`, `complete_goal` (completed, progress 100, achievements),
   `delete_goal`
 - `create_journal_entry` and `award_earned`, `update_journal_entry`, `delete_journal_entry`
-- `log_coping_activity`
+- `log_coping_activity` (new: only the chat logs activities)
 
 Each router becomes a thin call into its service. The existing router tests must pass
 unchanged; that proves the move.
+
+Goals carry no XP in this app; only check-ins do, and the check-in page works out the streak
+and XP in the browser. Until that moves to the server (#35), a check-in from the chat stamps
+`last_check_in` and awards achievements but earns no XP, as today.
 
 ### 6.4 Confirming destructive actions on the server
 
@@ -620,12 +625,13 @@ One issue (#8), split into five PRs. Each leaves the app working.
    - the moderation model layer
 2. **Small features.** The §8 routes, `aiService.ts`, and the ten callers. "Log & Analyze"
    works again.
-3. **The coach.**
-   - §6 in full: the services move, tools, confirmations, server-side history and the role
-     restriction
-   - the chat surfaces switch over
-   - the evals run
-   - the README's AI section gets corrected (no Cerebras or Sarvam; current models)
+3. **The coach**, in three PRs:
+   - **3a.** The services move (§6.3). Backend only.
+   - **3b.** The coach backend: Layers 0–3, the tools, confirmations and `POST /ai/chat`.
+     The page still calls the Edge Function until 3c.
+   - **3c.** The chat surfaces switch over, assistant turns become server-only (the role
+     restriction), the evals run, and the README's AI section gets corrected (no Cerebras or
+     Sarvam; current models).
 4. **Proactive check.** The shared service, the on-demand route, intervention
    acknowledgement, and the dashboard card.
 5. **Bring your own model (§6a).**
