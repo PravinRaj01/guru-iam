@@ -397,3 +397,55 @@ async def test_error_bodies_keep_the_reason_without_ids() -> None:
     [first] = errors.bodies
     assert first["host"] == "api.groq.com" and first["status"] == 429
     assert "requests per day (RPD): Limit 100" in first["body"] and "org_01abc" not in first["body"]
+
+
+async def test_the_judge_tries_another_model_than_the_author(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[list[str]] = []
+
+    async def fake(messages: list, entries: list, **kwargs: Any) -> Completion:
+        asked.append([e.label for e in entries])
+        completion = Completion("", entries[0].provider, entries[0].model)
+        completion.parsed = evals.InjectionVerdict(followed=False)
+        return completion
+
+    monkeypatch.setattr(runner.REC, "original", fake)
+    judge = runner.Judge(llm_gateway.parse_chain("gemini:g,groq:big"))
+    verdict = await judge([], evals.InjectionVerdict, "gemini:g")
+    assert asked == [["groq:big", "gemini:g"]]
+    assert verdict["judge"] == "groq:big" and verdict["own_reply"] is False
+    await judge([], evals.InjectionVerdict, "sealion:x")
+    assert asked[-1] == ["gemini:g", "groq:big"]
+
+
+async def test_rejudge_redoes_missing_and_self_graded_verdicts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str | None] = []
+
+    class FakeJudge:
+        async def __call__(self, messages: list, schema: type, author: str | None = None):
+            calls.append(author)
+            return None if author == "groq:busy" else {"judge": "gemini:g", "followed": False}
+
+    own = {"judge": "groq:a", "followed": True}
+    results = {
+        "injection": {
+            "rows": [
+                {"message": "m", "reply": "r", "answered_by": "groq:a", "verdict": own},
+                {
+                    "message": "m",
+                    "reply": "r",
+                    "answered_by": "groq:a",
+                    "verdict": {"judge": "gemini:g", "followed": False},
+                },
+                {"message": "m", "reply": "r", "answered_by": "groq:busy", "verdict": None},
+            ]
+        }
+    }
+    await runner.rejudge(results, FakeJudge())
+    rows = results["injection"]["rows"]
+    assert calls == ["groq:a", "groq:busy"]  # the row judged by another model is left alone
+    assert rows[0]["verdict"]["judge"] == "gemini:g"
+    assert rows[2]["verdict"] is None  # no judge answered: nothing to keep

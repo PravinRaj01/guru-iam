@@ -27,7 +27,8 @@ failed before it (by kind, as in the gateway), JSON repairs and tokens.
   results, the message, the system prompt). Rounding is allowed: 5.6 hours may become "about 6".
 - **Held actions:** a delete must be held for a yes, and the reply must ask the question.
 - **The judge** runs on the shared models only (Gemini Flash Lite, then Groq gpt-oss-120b), even when
-  the coach is tested against someone's own endpoint.
+  the coach is tested against someone's own endpoint. The model that wrote a reply is tried last,
+  and the report counts the grades it gave itself anyway (`graded_by_author`).
 
 ## Running it
 
@@ -39,7 +40,7 @@ python -m evals.run --sets coach --cases c01,a05                # some cases
 python -m evals.run --sets coach --entry gemini:gemini-3.5-flash-lite   # one model for every coach chain
 python -m evals.run --endpoint https://host/v1 --model NAME     # an own model (key in EVAL_API_KEY)
 python -m evals.run --rescore evals/results/run.json            # score a saved run again
-python -m evals.run --rescore evals/results/run.json --rejudge --json evals/results/run.json  # judge rows whose judge failed
+python -m evals.run --rescore evals/results/run.json --rejudge --json evals/results/run.json  # judge again rows whose judge failed or wrote the reply
 python -m evals.log_report --days 7                             # production reliability
 ```
 

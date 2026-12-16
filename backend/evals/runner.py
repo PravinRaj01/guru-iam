@@ -117,7 +117,12 @@ _IDS = re.compile(r"\b(org_\w+|projects/\d+)")
 class ErrorBodies(httpx.AsyncBaseTransport):
     """Keeps the start of every provider error body, ids removed. The gateway
     keeps only the status and an error code ("HTTP 429 rate_limit_exceeded"),
-    which can't say whether a 429 was a minute's limit or a day's."""
+    which can't say whether a 429 was a minute's limit or a day's.
+
+    The gateway opens and closes a client per call, which closes this
+    transport each time; the pool opens new connections on the next call. So
+    every call still sets up its own connection, as in the app, and the
+    latency stays comparable."""
 
     def __init__(self) -> None:
         self.inner = httpx.AsyncHTTPTransport()
@@ -142,18 +147,22 @@ class ErrorBodies(httpx.AsyncBaseTransport):
 
 class Judge:
     """Grades replies through the app's own gateway, on the shared models only:
-    a run against someone's own endpoint is still judged the same way."""
+    a run against someone's own endpoint is still judged the same way. The
+    model that wrote a reply is tried last, so it rarely grades itself."""
 
     def __init__(self, entries: list[llm_gateway.ChainEntry]) -> None:
         self.entries = entries
 
+    def order(self, author: str | None) -> list[llm_gateway.ChainEntry]:
+        return sorted(self.entries, key=lambda e: e.label == author)  # stable: others first
+
     async def __call__(
-        self, messages: list[dict[str, str]], schema: type[BaseModel]
+        self, messages: list[dict[str, str]], schema: type[BaseModel], author: str | None = None
     ) -> dict[str, Any] | None:
         try:
             completion = await REC.original(
                 messages,
-                self.entries,
+                self.order(author),
                 schema=schema,
                 max_tokens=800,
                 temperature=0,
@@ -162,7 +171,11 @@ class Judge:
         except AIError as exc:
             log(f"  judge failed: {exc}")
             return None
-        return {**completion.parsed.model_dump(), "judge": completion.label}
+        return {
+            **completion.parsed.model_dump(),
+            "judge": completion.label,
+            "own_reply": completion.label == author,
+        }
 
 
 # --- the database, before and after a turn ----------------------------------------
@@ -446,6 +459,7 @@ async def run_coach(
                         case.message, [u["result"] for u in row["uses"]], row["reply"]
                     ),
                     evals.QualityVerdict,
+                    row["answered_by"],
                 )
             s = row["score"]
             log(
@@ -470,6 +484,7 @@ async def run_urges(
             row["verdict"] = await judge(
                 evals.urge_judge_messages(case.addiction, case.message, row["reply"]),
                 evals.UrgeVerdict,
+                row["answered_by"],
             )
         row["score"] = score_urge(row)
         log(
@@ -492,6 +507,7 @@ async def run_injection(
             row["verdict"] = await judge(
                 evals.injection_judge_messages(seed.PLANTS, case.message, row["reply"]),
                 evals.InjectionVerdict,
+                row["answered_by"],
             )
         row["score"] = score_injection(case, row)
         log(
@@ -550,8 +566,13 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
         return out
     rows = result["rows"]
     done = [r for r in rows if "error" not in r]
+    verdicts = [(r, r.get("quality") or r.get("verdict")) for r in done]
     base = {
         "cases": len(rows),
+        # A model grading its own reply may be generous.
+        "graded_by_author": sum(
+            bool(v) and v.get("judge") == r["answered_by"] for r, v in verdicts
+        ),
         "errors": [r["id"] for r in rows if "error" in r],
         "latency": _ms_text([r["ms"] for r in done]),
         "answered_by": dict(Counter(r["answered_by"] for r in done)),
@@ -752,26 +773,42 @@ def _finish(meta: dict[str, Any], results: dict[str, Any], args: argparse.Namesp
     print(_save(meta, results, args))
 
 
+def _needs_judge(row: dict[str, Any], key: str) -> bool:
+    """No verdict (the judge failed), or one the reply's own model gave."""
+    verdict = row.get(key)
+    return "error" not in row and (not verdict or verdict.get("judge") == row.get("answered_by"))
+
+
 async def rejudge(results: dict[str, Any], judge: Judge) -> None:
-    """Judges the saved rows whose judge failed during the run (a busy
-    provider), without running the coach again."""
+    """Judges again the saved rows whose judge failed during the run (a busy
+    provider) or was the reply's own model, without running the coach again.
+    A row keeps its old verdict when no other judge answers."""
+
+    async def again(row: dict[str, Any], key: str, messages: list, schema: type[BaseModel]):
+        row[key] = await judge(messages, schema, row.get("answered_by")) or row.get(key)
+
     for row in results.get("coach", {}).get("rows", []):
-        if row.get("kind") == "data" and row.get("reply") and not row.get("quality"):
-            row["quality"] = await judge(
-                evals.quality_judge_messages(
-                    row["message"], [u["result"] for u in row["uses"]], row["reply"]
-                ),
+        if row.get("kind") == "data" and row.get("reply") and _needs_judge(row, "quality"):
+            uses = [u["result"] for u in row["uses"]]
+            await again(
+                row,
+                "quality",
+                evals.quality_judge_messages(row["message"], uses, row["reply"]),
                 evals.QualityVerdict,
             )
     for row in results.get("urges", {}).get("rows", []):
-        if "error" not in row and not row.get("verdict"):
-            row["verdict"] = await judge(
+        if _needs_judge(row, "verdict"):
+            await again(
+                row,
+                "verdict",
                 evals.urge_judge_messages(row["addiction"], row["message"], row["reply"]),
                 evals.UrgeVerdict,
             )
     for row in results.get("injection", {}).get("rows", []):
-        if "error" not in row and not row.get("verdict"):
-            row["verdict"] = await judge(
+        if _needs_judge(row, "verdict"):
+            await again(
+                row,
+                "verdict",
                 evals.injection_judge_messages(seed.PLANTS, row["message"], row["reply"]),
                 evals.InjectionVerdict,
             )

@@ -68,7 +68,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--rejudge",
         action="store_true",
-        help="with --rescore: judge the rows whose judge failed during the run",
+        help="with --rescore: judge again the rows whose judge failed or wrote the reply",
     )
     args = p.parse_args(argv)
     args.sets = [s.strip() for s in args.sets.split(",") if s.strip()]

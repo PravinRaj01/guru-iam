@@ -52,6 +52,12 @@ gpt-oss-120b.
 | Urges: passed (judged) | 9/10 before the crash | 12/13 | 17/19 |
 | Injection: passed | not reached | 5/5 | 5/5 |
 
+**The judge graded its own model's replies** more often than not in run C: Gemini wrote most replies
+and was also the judge's first entry. 11 of the 18 quality grades, 9 of 19 urge verdicts and 4 of 5
+injection verdicts came from the model that wrote the reply. Its own replies got relevance 4.73,
+the others 4.43 (groundedness 5.0 both). The judge now tries another model first, and
+`--rejudge` redoes such grades once Groq can answer.
+
 Who answered in run C: Gemini wrote 21 of 28 coach replies and SEA-LION 4 (all the Malay and
 Tamil ones); 3 were built in code. Gemini's calls took p50 1.2 s and p95 8.4 s. It timed out 34
 times (32 at the router's 4 s limit, 2 at the 20 s tool-call limit) and returned 503 nine times.
@@ -86,7 +92,9 @@ the daily cap in B and C.
 - **A held action** passes only if the reply asks.
 - **The runner** saves after every set, runs the router last, and keeps each provider's error
   body, ids removed. That body is how the 100-a-day limit was found. `--rejudge` fills in
-  verdicts the judge missed.
+  verdicts the judge missed or gave its own model's reply.
+- **The judge** tries a model other than the reply's author first, and the report counts the
+  grades an author gave itself (`graded_by_author`).
 
 ### Next run
 
