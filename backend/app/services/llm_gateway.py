@@ -412,6 +412,17 @@ def _error_code(body: Any) -> str:
     return ""
 
 
+def _http_detail(response: httpx.Response) -> str:
+    """ "HTTP 429 rate_limit_exceeded": the status and the provider's short error
+    code, when it adds something."""
+    try:
+        code = _error_code(response.json())
+    except ValueError:
+        code = ""
+    status = str(response.status_code)
+    return f"HTTP {status}" + (f" {code}" if code and code != status else "")
+
+
 def classify_http_error(status: int, text: str) -> ErrorKind:
     lower = text.lower()
     if status == 429:
@@ -625,11 +636,7 @@ async def _call(
     if response.status_code != 200:
         text = response.text
         kind = classify_http_error(response.status_code, text)
-        try:
-            code = _error_code(response.json())
-        except ValueError:
-            code = ""
-        detail = f"HTTP {response.status_code}" + (f" {code}" if code else "")
+        detail = _http_detail(response)
         span.end(metadata={"status_code": response.status_code, "kind": str(kind)})
         raise _Failure(kind, detail, _retry_after(response))
 
@@ -844,6 +851,76 @@ async def complete(
         return result
 
     raise AllProvidersFailed(attempts)
+
+
+# --- transcription ---------------------------------------------------------
+
+
+@dataclass
+class Transcription:
+    text: str
+    model: str
+    latency_ms: int
+
+    @property
+    def label(self) -> str:
+        return f"groq:{self.model}"
+
+
+async def transcribe(
+    audio: bytes, filename: str, content_type: str, *, time_limit: float = 30.0
+) -> Transcription:
+    """Speech to text with Groq Whisper (AI_TRANSCRIBE_MODEL). Audio can't be
+    scrubbed before it's transcribed (AI_PLAN.md §9a): the voice button says so.
+    Raises AINotConfigured or AllProvidersFailed."""
+    spec = PROVIDERS["groq"]
+    if not spec.api_key:
+        raise AINotConfigured("Voice transcription isn't set up on this server.")
+    model = settings.ai_transcribe_model
+    label = f"groq:{model}"
+    span = tracing.current_trace().span(
+        "transcribe", type="llm", input={"bytes": len(audio), "content_type": content_type}
+    )
+    span.set(model=model, provider="groq")
+    started = _clock()
+
+    def failed(kind: ErrorKind, detail: str) -> AllProvidersFailed:
+        attempt = Attempt(label, kind, detail, int((_clock() - started) * 1000))
+        if kind in CONFIG_ERRORS:
+            logger.error("AI config error: %s", attempt)
+        else:
+            logger.warning("AI provider failed: %s", attempt)
+        return AllProvidersFailed([attempt])
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(time_limit, connect=10.0), transport=_transport
+        ) as client:
+            response = await client.post(
+                f"{spec.base_url}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {spec.api_key}"},
+                data={"model": model, "response_format": "json"},
+                files={"file": (filename, audio, content_type)},
+            )
+    except httpx.TimeoutException as exc:
+        span.fail(exc).end()
+        raise failed(ErrorKind.TIMEOUT, f"no answer in {time_limit:.0f}s") from None
+    except httpx.HTTPError as exc:
+        span.fail(exc).end()
+        raise failed(ErrorKind.NETWORK, type(exc).__name__) from None
+
+    if response.status_code != 200:
+        kind = classify_http_error(response.status_code, response.text)
+        span.end(metadata={"status_code": response.status_code, "kind": str(kind)})
+        raise failed(kind, _http_detail(response))
+    try:
+        text = str(response.json().get("text") or "").strip()
+    except (ValueError, AttributeError):
+        span.end(metadata={"kind": "bad-output"})
+        raise failed(ErrorKind.BAD_OUTPUT, "unreadable response") from None
+    latency_ms = int((_clock() - started) * 1000)
+    span.end(output={"text": text} if tracing.include_text() else {"chars": len(text)})
+    return Transcription(text, model, latency_ms)
 
 
 # --- model health (AI_PLAN.md §5) -------------------------------------------
