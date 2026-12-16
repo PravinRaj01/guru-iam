@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { createBiometricLog, listBiometricLogs, type BiometricReading } from "@/services/wearablesService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -48,41 +48,22 @@ export default function WearableData() {
   const { data: recentLogs } = useQuery({
     queryKey: ["biometric-logs"],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("biometric_logs")
-        .select("*")
-        .order("logged_at", { ascending: false })
-        .limit(7);
-      return data || [];
+      return listBiometricLogs({ limit: 7 }).catch(() => []);
     },
   });
 
   const submitMutation = useMutation({
-    mutationFn: async (biometricData: any) => {
-      const { data: { session } } = await auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/analyze-biometrics`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ biometricData }),
-        }
-      );
-
-      if (!response.ok) throw new Error("Failed to analyze biometrics");
-      return response.json();
-    },
-    onSuccess: (data) => {
-      setAnalysis(data.analysis);
+    // Saves the reading. The AI analysis of it ran in a Supabase Edge
+    // Function and returns with the AI port (#8).
+    mutationFn: (reading: BiometricReading) => createBiometricLog(reading),
+    onSuccess: () => {
+      setAnalysis(null); // an earlier reading's analysis no longer applies
       queryClient.invalidateQueries({ queryKey: ["biometric-logs"] });
+      queryClient.invalidateQueries({ queryKey: ["health-status-biometrics"] });
+      queryClient.invalidateQueries({ queryKey: ["biometric-trends"] });
       toast({
-        title: "Data analyzed!",
-        description: "Your health metrics have been recorded and analyzed.",
+        title: "Reading saved",
+        description: "Your health metrics have been recorded.",
       });
       setFormData({
         heart_rate: "",
@@ -94,10 +75,10 @@ export default function WearableData() {
         notes: "",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: "Failed to save biometric data.",
+        title: "Couldn't save the reading",
+        description: error.message || "Failed to save biometric data.",
         variant: "destructive",
       });
     },
@@ -166,7 +147,6 @@ export default function WearableData() {
       hrv: formData.hrv ? parseInt(formData.hrv) : null,
       blood_oxygen: formData.blood_oxygen ? parseFloat(formData.blood_oxygen) : null,
       notes: formData.notes || null,
-      source: "manual",
     });
   };
 
