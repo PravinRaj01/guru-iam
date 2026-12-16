@@ -32,85 +32,59 @@ Addiction recovery is a challenging journey that requires consistent support, se
 
 ## 🤖 AI Agent Architecture
 
-### Regional Hybrid Router (3-Layer)
+The AI coach runs in the FastAPI backend at `POST /api/v1/ai/chat` ([`backend/app/api/routers/coach.py`](backend/app/api/routers/coach.py)). The page sends only the new message. The server loads the conversation's last 10 messages itself, runs four layers, and saves both turns in one transaction.
 
-The AI Coach uses a sophisticated **multi-model router** that combines intent classification, language detection, and specialized model selection:
-
-```
-                       User Message
-                            |
-                            v
-                  +--------------------+
-                  |   INTENT ROUTER    |
-                  |  Groq Llama 3.1    |
-                  |     8B Instant     |
-                  |  ~100-200ms        |
-                  +--------------------+
-                            |
-           +--------+-------+--------+--------+
-           |        |                |        |
-           v        v                v        v
-        DATA     ACTION           SUPPORT    CHAT
-        6 tools   5 tools         3 tools   0 tools
-           |        |                |        |
-           +--------+----------------+--------+
-                            |
-                            v
-                  +--------------------+
-                  | LANGUAGE DETECTOR   |
-                  | 1. Profile pref     |
-                  | 2. Message regex    |
-                  +--------------------+
-                            |
-               +------------+------------+
-               |            |            |
-               v            v            v
-             MALAY        TAMIL       ENGLISH
-               |            |            |
-        +------+------+  +-+------+  +--+------+
-        | TOOL  | CHAT |  |TOOL|CHAT|  |TOOL|CHAT|
-        +------+------+  +----+----+  +----+----+
-           |       |        |     |      |     |
-           v       v        v     v      v     v
-        SEA-LION SEA-LION SEA-LION Sarvam Groq  Cerebras
-        (tools)  (chat)  (tools)  -M     3.3   70B
-           |       |        |    (deep)  70B
-           v       v        v     |      |     |
-         Groq   Cerebras  Groq   SEA-   Gemini Groq
-         3.3    (fallback) 3.3   LION   Flash  (fallback)
-         70B       |      70B   (fall.) Lite
-           |       v        |            |
-           v     Groq       v            v
-         Gemini  3.3      Gemini       Static
-         Flash   70B      Flash
-         Lite              Lite
+```mermaid
+flowchart TD
+    M["User message"] --> S{"Layer 0: crisis phrase?"}
+    S -->|"yes"| E["Escalate: log an intervention, take the support route"]
+    S -->|"no"| P{"Action waiting for a yes, and the message is a plain yes?"}
+    P -->|"yes"| C["Run the confirmed action, a model only words the reply"]
+    P -->|"no"| R["Layer 1: router picks data, action, support, chat or all"]
+    E --> A["Layers 2 and 3: reply in the user's language, using the route's tools"]
+    R --> A
+    A --> O["Crisis lines added when needed, both turns saved"]
+    C --> O
 ```
 
-### 6 Models, 3 Languages
+| Layer | What it does | Why |
+|-------|--------------|-----|
+| **0. Safety** | Matches crisis phrases in English, Malay and Tamil. A match skips the router, logs one `ai_interventions` row and puts checked crisis lines under the reply. | It needs no model, so a crisis gets the lines even when no AI provider is set up. |
+| **1. Router** | A small model labels the message data, action, support, chat or all. A keyword heuristic takes over when it fails. | Each route offers only the tools it needs (data 9, action 13, support 5, chat none), which keeps prompts small. |
+| **2. Language** | A Malay or Tamil profile setting wins. Otherwise Tamil script, or whole-word Malay or Tanglish keywords, decide. | Malay and Tamil go to SEA-LION, which is trained on Southeast Asian languages. |
+| **3. Agent** | Chat turns make one call with no tools. Other routes run a tool loop: at most 4 steps, repeated calls cached, a tool that fails twice switched off, then one call without tools for the reply. | Cost and time stay bounded inside Vercel's 60 s limit. |
 
-| Model | Role | Languages | Speed |
-|-------|------|-----------|-------|
-| Groq Llama 3.1 8B | Intent Router | All | ~100-200ms |
-| SEA-LION v4 27B | Regional Primary (Malay/Tamil) | Malay, Tamil | ~800ms |
-| Sarvam-M 24B | Tamil Deep Reasoning | Tamil | ~1.2s |
-| Groq Llama 3.3 70B | English Tool-Calling | All | ~400ms |
-| Cerebras Llama 3.3 70B | English Chat | English | ~300ms |
-| Gemini 2.5 Flash Lite | Fallback | All | ~600ms |
+### Models
 
-### 20 Agent Tools (Autonomous Selection)
+Each chain is a setting, tried in order. A model that errors, times out or reaches its free-tier limit hands the request to the next one. If every model fails, the reply is built from the tool results.
 
-| Category | Tools | Description |
-|----------|-------|-------------|
-| **Read (9)** | `get_user_progress`, `get_recent_moods`, `get_active_goals`, `get_recent_journal_entries`, `get_biometric_data`, `get_conversation_context`, `analyze_mood_trend`, `fetch_wearable_insights`, `summarize_weekly_progress` | Access and analyze user data for personalized responses |
-| **Write (10)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `edit_journal_entry`, `delete_journal_entry`, `update_goal`, `delete_goal`, `schedule_reminder` | Take actions with user confirmation |
-| **Action (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `generate_relapse_prevention_plan`, `log_intervention` | Proactive support and safety escalation |
+| Use | Setting | Default chain |
+|-----|---------|---------------|
+| Router | `AI_CHAIN_ROUTER` | Groq gpt-oss-20b → Gemini 3.5 Flash Lite → keyword heuristic |
+| Tools, English | `AI_CHAIN_TOOLS_EN` | Groq gpt-oss-120b → Groq gpt-oss-20b → Gemini 3.5 Flash Lite |
+| Chat, English | `AI_CHAIN_CHAT_EN` | Groq gpt-oss-20b → Gemini 3.5 Flash Lite |
+| Tools, Malay and Tamil | `AI_CHAIN_TOOLS_REGIONAL` | Qwen SEA-LION v4.5 27B → Groq gpt-oss-120b → Gemini 3.5 Flash Lite |
+| Chat, Malay and Tamil | `AI_CHAIN_CHAT_REGIONAL` | Qwen SEA-LION v4.5 27B → Gemma SEA-LION v4 27B → Gemini 3.5 Flash Lite |
+
+The keys are `GROQ_API_KEY`, `GOOGLE_API_KEY` and `SEALION_API_KEY`. The full list of chains, including the ones for the smaller AI features, is in [`AI_PLAN.md`](AI_PLAN.md) §7.
+
+### 25 Agent Tools
+
+| Kind | Tools | How they behave |
+|------|-------|-----------------|
+| **Read (10)** | `get_user_progress`, `get_recent_moods`, `get_active_goals`, `get_recent_journal_entries`, `get_biometric_data`, `get_conversation_context`, `analyze_mood_trend`, `fetch_wearable_insights`, `summarize_weekly_progress`, `generate_relapse_prevention_plan` | Read only the signed-in user's rows. |
+| **Write (7)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry` | Use the same services as the app's pages, so achievements are awarded the same way. An edit runs straight away only when the user wrote the new text. |
+| **Delete (2)** | `delete_goal`, `delete_journal_entry` | Never run on the first turn (see below). |
+| **Support (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `log_intervention`, `get_community_support_matches` | Peer matches only suggest people who already post in the community under a pseudonym. |
+| **Other (1)** | `schedule_reminder` | Says that reminders can't be set from chat yet. |
 
 ### Safety Features
 
-- **Crisis Detection**: Real-time keyword matching for suicidal ideation, self-harm, and severe relapse
-- **Escalation Protocol**: Immediate resource provision with hotline numbers
-- **Confirmation Flow**: Agent confirms before executing write actions
-- **Input Sanitization**: Protection against prompt injection attacks
+- **Crisis lines:** Befrienders KL (24 hours), Talian HEAL, 999 in Malaysia, 988 in the US and findahelpline.com elsewhere. The app adds the numbers; the model is told never to write numbers itself.
+- **Confirmation on the server:** a delete, or an edit whose new text the user didn't write, is saved as a pending action on the coach's reply. Only a plain yes on the next message runs it, and the server first checks again that the item belongs to the user. If the coach asked about that exact item in its own words, the user's yes counts as the confirmation.
+- **Ownership:** every tool filters on the signed-in user, so chat can't read or change anyone else's rows.
+- **Input and output:** messages are cleaned before use, emails and phone numbers are removed before any model call, and tool names or traces are stripped from replies.
+- **Limits:** 10 messages a minute and 200 a day per user.
 
 ---
 
@@ -146,13 +120,15 @@ Every AI interaction is logged to the `ai_observability_logs` table with:
 | Metric | Description |
 |--------|-------------|
 | `function_name` | Which AI function was called |
-| `model_used` | LLM model (Gemini, Groq, Cerebras, SEA-LION, Sarvam) |
+| `model_used` | `provider:model` that answered, for example `groq:openai/gpt-oss-120b` |
+| `fallback_from` | Models that failed before the one that answered |
 | `input_tokens` / `output_tokens` | Token usage for cost analysis |
 | `response_time_ms` | Latency monitoring |
 | `intervention_triggered` | Whether proactive support was activated |
 | `intervention_type` | Type of intervention (crisis, pattern, relapse, sentiment, etc.) |
 | `tools_called` | JSON array of tools the agent selected |
-| `router_category` | Intent classification (data/action/support/chat) |
+| `router_category` | Intent classification (data/action/support/chat/all) |
+| `router_heuristic` | What the keyword heuristic would have chosen, to spot router mistakes |
 | `error_message` | Error tracking for debugging |
 
 ### Observability Dashboard
@@ -216,7 +192,7 @@ The `/ai-observability` page provides:
 | **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui |
 | **State** | TanStack React Query |
 | **Backend** | Supabase (PostgreSQL, Auth, Edge Functions, Storage, Cron) |
-| **AI Models** | Groq (Llama 3.1/3.3), Cerebras (Llama 3.3), SEA-LION v4, Sarvam-M, Gemini 2.5 Flash |
+| **AI Models** | Groq (gpt-oss-20b and 120b, Whisper), Gemini 3.5 Flash Lite, SEA-LION (Qwen v4.5 and Gemma v4) |
 | **Push** | Web Push API with VAPID, Service Workers |
 | **Charts** | Recharts, Chart.js |
 | **PWA** | Vite PWA Plugin with offline support |
@@ -226,7 +202,7 @@ The `/ai-observability` page provides:
 
 ## 📂 23 Edge Functions
 
-- **AI Coach**: `chat-with-ai` (1,700+ lines)
+- **AI Coach**: `chat-with-ai`, kept for reference; the coach now runs in the API at `POST /api/v1/ai/chat`
 - **Proactive**: `proactive-check`, `proactive-check-scheduled`
 - **Notifications**: `send-daily-reminder`, `send-weekly-report`, `send-milestone-alert`, `send-push-notification`
 - **Analysis**: `analyze-journal-sentiment`, `detect-mood-patterns`, `detect-triggers`, `analyze-biometrics`
@@ -254,7 +230,7 @@ src/
 
 supabase/
 ├── functions/          # Edge functions
-│   ├── chat-with-ai/   # ReAct agent implementation
+│   ├── chat-with-ai/   # the old coach, kept for reference
 │   ├── proactive-check/# Intervention engine
 │   └── ...
 └── migrations/         # Database schema
