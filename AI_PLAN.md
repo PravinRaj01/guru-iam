@@ -1,0 +1,382 @@
+# AI plan (Part 6, #8)
+
+How the AI features move from the Supabase Edge Functions to FastAPI. This expands
+[`MIGRATION_PLAN.md`](MIGRATION_PLAN.md) §7. The aim is to keep the coach's layered
+router (README, "Regional Hybrid Router") and make every layer testable on its own.
+
+Model availability below was checked against each provider's live model list on
+2026-12-16.
+
+## 1. Where things stand
+
+| Area | Today | Problem |
+|---|---|---|
+| Intent router | Groq `llama-3.1-8b-instant` | **Groq no longer serves this model.** Every call fails, so every message goes to the slow "all 26 tools" path. |
+| Tool calling, English | Groq `llama-3.3-70b-versatile` | **Also retired on Groq.** English tool calls fall through to Gemini. |
+| English chat | Cerebras → Groq → Gemini | Cerebras now needs a card, and the Groq model is gone. Only Gemini answers. |
+| Tamil chat | Sarvam → SEA-LION → … | Sarvam needs paid credits. |
+| Gemini | `gemini-2.5-flash-lite` through its own `generateContent` dialect | Still listed, but 3.x Flash Lite is the current tier. A second request format to maintain. |
+| Auth | `verify_jwt = false` on all 22 functions | Anyone can call the paid AI endpoints. `analyze-journal-sentiment` writes a sentiment to any `entryId` it's given. |
+| Chat history | The browser sends `conversationHistory` and saves the assistant's reply itself | A client can forge earlier assistant turns, and the model treats them as its own. |
+| Edits and deletes from chat | Prompt says "ask first"; `fuzzyMatchTitle` picks a title | With no match, `fuzzyMatchTitle` returns **the first item**. "Delete my entry about work" can delete a different entry. |
+| Writes from chat | `complete_goal`, `create_check_in` and `create_journal_entry` write rows directly | They skip the achievement awards that the API routes give (`services/achievements.py`). |
+| Peer matches | `get_community_support_matches` selects other users' `id` and `addiction_type` | Other people's data goes to the model and can end up in the reply. |
+| Crisis keywords | The list includes "relapse" and "give up" | Talking about a past relapse is treated as a suicide crisis. |
+| Crisis resources | US 988 only | The app speaks Malay and Tamil. Malaysian lines are missing. |
+| `schedule_reminder` | Replies "Reminder noted" | Saves nothing. The user is never reminded. |
+| `translate_response` | Returns an instruction string | Does nothing; Layer 2 already picks the language. |
+
+So the coach in production today runs mostly on Gemini, with no working router. The port is
+also the repair.
+
+## 2. Goals and non-goals
+
+**Goals**
+- Keep the README's three layers (intent → language → model) and their behaviour, with
+  current models.
+- Every AI route requires a signed-in user and only touches that user's rows.
+- Each layer is a separate module with its own tests. Pick a model by changing an env var,
+  not code.
+- Writes from chat go through the same service functions as the app's own routes, so
+  XP, achievements and validation are identical.
+- Destructive actions from chat are confirmed by the server, not by the prompt.
+- A missing key gives a clean 503. A provider outage falls back, then degrades to a
+  static reply. It never gives a 500.
+- Every request writes one `ai_observability_logs` row, so the admin AI pages keep working,
+  old `cerebras-…` and `sarvam-…` rows included.
+
+**Not in this part**
+- **Streaming.** Today's chat returns one JSON reply, and replies are capped at about
+  150 words. Streaming would need the tool loop to finish before the first token anyway.
+  If it's still wanted after the port, it gets its own issue; gg-portfolio's
+  `open_stream` is the pattern to use.
+- **Scheduled proactive checks and push.** These belong to #9. This part builds the shared
+  proactive-check service and the on-demand route; #9 adds the cron caller.
+- **The Opik SDK.** "Opik" in this app is the admin dashboard style, built on
+  `ai_observability_logs`. gg-portfolio's `tracing.py` can be added later behind
+  `OPIK_ENABLED` if wanted.
+
+## 3. The layers
+
+```
+POST /ai/chat {conversation_id, message}
+        │
+        ▼
+ Layer 0  SAFETY GATE            services/ai/safety.py        deterministic, never skipped
+   sanitize input · per-user rate limit · crisis detection (en/ms/ta)
+   crisis → route = support, escalate_crisis runs server-side, resources added to the reply
+        │
+        ▼
+ Layer 1  INTENT ROUTER          services/ai/router.py
+   pending confirmation? → answer it without a model (§6.4)
+   else LLM classifier → data | action | support | chat   (cheap fast model, 4 s budget)
+   classifier fails → keyword heuristic (not "all 26 tools")
+        │
+        ▼
+ Layer 2  LANGUAGE DETECTOR      services/ai/language.py      deterministic
+   profile preference → Tamil script → Malay keywords → Tanglish keywords → en
+        │
+        ▼
+ Layer 3  MODEL SELECTION + AGENT   services/ai/agent.py + llm_gateway.py
+   chain = AI_CHAIN_{TOOLS|CHAT}_{EN|REGIONAL}   e.g. SEA-LION → Groq → Gemini
+   tool routes: ReAct loop over the route's tool subset (max 4 steps)
+   chat route: one call, no tools
+        │
+        ▼
+ POST-PROCESS                    services/ai/output.py
+   strip tool-name leaks · static reply from tool results if every model failed
+   save user + assistant messages · write the observability row · return
+```
+
+The order is the same as today's function. What changes is that Layers 0–2 make no
+provider call except the classifier, so most of the logic is testable without a network.
+
+## 4. Module layout
+
+```
+backend/app/services/
+  llm_gateway.py           providers, chains, fallback, cooldown, deadline (§5)
+  ai/
+    safety.py              Layer 0: sanitize, crisis keywords, crisis resources
+    router.py              Layer 1: classifier prompt, heuristic fallback
+    language.py            Layer 2: detect_language, prompt additions
+    prompts.py             coach system prompt; one prompt per small feature (ported as-is)
+    agent.py               Layer 3: run_chat(), tool loop (Synapsed chat_agent pattern)
+    tools/
+      registry.py          name → schema + handler + kind (read / write / destructive)
+      data.py              the read tools
+      actions.py           the write tools, calling app services
+      support.py           coping, action plan, crisis, intervention, peer matches
+    confirm.py             pending destructive actions (§6.4)
+    output.py              sanitize output, fallback text
+    observability.py       one ai_observability_logs row per request; rate-limit counts
+    features.py            the small AI features (§8)
+    proactive.py           risk signals + message; shared with the #9 cron
+  checkins.py, goals.py, journal.py   write logic moved out of the routers (§6.3)
+backend/app/api/routers/ai.py      every /ai/* route
+backend/evals/                     live evals, run by hand (§11)
+```
+
+## 5. LLM gateway
+
+This combines gg-portfolio's `ai_gateway.py` (async httpx, OpenAI-compatible calls, error
+mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply fallback,
+`failed_before`).
+
+- **One dialect.** Groq, Gemini (`/v1beta/openai`) and SEA-LION all accept OpenAI chat
+  completions with `tools`. The separate Gemini `generateContent` code goes away. Gemini
+  refuses a tool call in history without its `thought_signature`; Synapsed's
+  `_for_provider` handles that, and is copied.
+- **Chains are config.** Each chain is a comma-separated env var of `provider:model`
+  entries, for example `AI_CHAIN_TOOLS_EN=groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite`.
+  A free model can be renamed or retired without a code change (that's how today's
+  router broke).
+- **Per-provider settings**, copied from Synapsed: SEA-LION gets
+  `chat_template_kwargs.enable_thinking=false`, and Groq's gpt-oss models get
+  `reasoning_effort=low`. JSON mode is sent only where the provider honours it.
+- **Fall back** on a 429, a 5xx, a timeout, a connection error, an empty reply, or a reply
+  cut off at `max_tokens`. **Don't fall back** on a 400 caused by the request itself;
+  that's a bug.
+- **Cooldown.** After a 429, that provider is skipped for its `retry-after`, or 30 s. This is
+  per serverless instance, so it's best effort.
+- **Deadline.** Each request carries a budget of 50 s, inside Vercel's 60 s limit. Each call's
+  timeout is the lower of the provider's timeout (router 4 s, others 20 s) and the time
+  left. A provider isn't started with less than 5 s left.
+- **Result.** `Completion(text, tool_calls, provider, model, tokens, latency_ms, failed_before)`.
+- **Errors.**
+  - `AINotConfigured`: no configured provider in the chain. The route returns 503,
+    "AI isn't set up on this server".
+  - `AllProvidersFailed`: the small features return 503, "AI is busy, try again in a
+    minute"; chat gives the static reply (§3).
+
+## 6. The coach
+
+### 6.1 Request and response
+
+```
+POST /ai/chat   (require_user)
+  { "conversation_id": uuid, "message": str (1–2000) }
+→ { "response", "tools_used", "response_time_ms", "agent_metrics": {…as today…},
+    "message": ChatMessageRead }        # the saved assistant row
+```
+
+- **The server reads the history itself:** the last 10 messages of that conversation,
+  owner-checked (404 otherwise). It never takes history from the client.
+- **The user message and the reply are saved in one transaction**, after the model
+  answers. If the model call fails, nothing is saved and the client shows its error.
+- **`POST /conversations/{id}/messages` is restricted to `role: "user"`.** Assistant turns
+  can only come from the server.
+- **`preferred_language`** is read from the profile. The frontend's language setting already
+  writes to it.
+- **The response keeps today's keys,** so `AIAgent.tsx` and `ChatbotDrawer.tsx` only change
+  the URL and body, and stop calling `addMessage` for both turns.
+
+### 6.2 Tools
+
+The catalogue keeps today's names and arguments, so the prompts and the README stay true.
+Routes get the same subsets as today: data → read tools, action → write tools,
+support → support tools, and `all` only if both the classifier and the heuristic fail.
+
+| Kind | Tools | Rules |
+|---|---|---|
+| read | get_user_progress, get_recent_moods, get_active_goals, get_recent_journal_entries, get_biometric_data, get_conversation_context, analyze_mood_trend, fetch_wearable_insights, summarize_weekly_progress, generate_relapse_prevention_plan | Return only the fields the reply needs. Each result is capped at 4,000 characters and sent to the model as data, not instructions. |
+| write | create_goal, create_check_in, create_journal_entry, complete_goal, log_coping_activity, update_goal, edit_journal_entry | Call the shared services (§6.3). A bad argument goes back to the model as an error it can fix. |
+| destructive | delete_journal_entry, delete_goal | Never run straight away (§6.4). |
+| support | suggest_coping_activity, create_action_plan, escalate_crisis, log_intervention, get_community_support_matches | `escalate_crisis` also runs from Layer 0 without the model. Peer matches return only pseudonym, level and streak; never ids or addiction types. |
+| changed | schedule_reminder | Kept, so the model has an honest answer: it says reminders can't be set from chat and points to the reminder settings. Real reminders, if wanted, are a new issue after #9. |
+| dropped | translate_response | No-op; Layer 2 does this. |
+
+- **Every handler gets `(db, user)` from the request.** No tool takes a user id as an argument.
+- **Finding items by title** (`complete_goal`, `update_goal`, `edit_…`, `delete_…`) uses a
+  score. An exact or clearly best match runs. A tie, or no match, goes back to the model as
+  "which one did you mean: A, B, C?" It never falls back to the first item.
+- **The tool loop** follows Synapsed's `chat_agent.run()`:
+  - at most 4 steps, then one final call without tools
+  - repeated calls are answered from a cache
+  - a tool that errors twice is switched off for the rest of the request
+  - data and action routes use `tool_choice: required` on the first step, as today
+
+### 6.3 One write path
+
+These move out of the routers into `services/`, so the app's routes and the chat tools run
+the same code:
+- `create_check_in`, with its `last_check_in` update and `award_earned`
+- `create_goal`, `update_goal`, `complete_goal` (completion row + XP + achievements),
+  `delete_goal`
+- `create_journal_entry` and `award_earned`, `update_journal_entry`, `delete_journal_entry`
+- `log_coping_activity`
+
+Each router becomes a thin call into its service. The existing router tests must pass
+unchanged; that proves the move.
+
+### 6.4 Confirming destructive actions on the server
+
+1. The model calls `delete_goal("Run 5k")`. The tool resolves the title to one row. It
+   doesn't delete. It stores a **pending action** in the assistant message's `metadata`
+   (`{"pending_action": {"tool", "target_id", "target_title"}}`) and returns
+   "ask the user to confirm deleting 'Run 5k'".
+2. The reply asks the user to confirm.
+3. On the next message, Layer 1 first checks the last assistant message for a pending
+   action:
+   - **An affirmative reply** (en "yes / ok / sure / go ahead / do it", ms
+     "ya / ye / boleh / betul", ta "ஆம் / aamam / sari") runs the action deterministically,
+     re-checking ownership. The model then only words the confirmation.
+   - **Anything else** drops the pending action and routes normally.
+4. A pending action applies only to the very next message in the same conversation.
+
+Edits work the same way when the model hasn't been given the new text. The prompt still
+asks the model to confirm first; the server makes sure it can't skip that step.
+
+### 6.5 Crisis handling
+
+- **Keyword lists** in English, Malay and Tamil (script and romanised). "relapse" and
+  "give up" are removed; a relapse mention routes to support, not crisis.
+- **On a crisis match,** whatever the router says:
+  - the route becomes `support`
+  - `escalate_crisis` runs server-side and writes `ai_interventions` + the log row with
+    `intervention_type = crisis_response`
+  - the reply always ends with the resources block, added after the model, so a model
+    failure can't drop it
+- **Resources**, until profiles have a country:
+  - **Malaysia:** Befrienders KL 03-7627 2929 (24 h); Talian HEAL 15555 (Health
+    Ministry, 8 am–midnight); emergency 999
+  - **International:** 988 (US); findahelpline.com for other countries
+
+  The numbers are re-checked when this ships.
+
+## 7. Models (checked live 2026-12-16)
+
+These are defaults in `config.py`. The evals (§11) confirm them before #8 is closed.
+
+| Use | Env var | Default chain |
+|---|---|---|
+| Intent router | `AI_CHAIN_ROUTER` | `groq:openai/gpt-oss-20b` → `gemini:gemini-3.5-flash-lite` → keyword heuristic |
+| Tools, English | `AI_CHAIN_TOOLS_EN` | `groq:openai/gpt-oss-120b` → `groq:openai/gpt-oss-20b` → `gemini:gemini-3.5-flash-lite` |
+| Chat, English | `AI_CHAIN_CHAT_EN` | `groq:openai/gpt-oss-20b` → `gemini:gemini-3.5-flash-lite` |
+| Tools, Malay/Tamil | `AI_CHAIN_TOOLS_REGIONAL` | `sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT` → `groq:openai/gpt-oss-120b` → `gemini:gemini-3.5-flash-lite` |
+| Chat, Malay/Tamil | `AI_CHAIN_CHAT_REGIONAL` | `sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT` → `sealion:aisingapore/Gemma-SEA-LION-v4-27B-IT` → `gemini:gemini-3.5-flash-lite` |
+| Small features | `AI_CHAIN_CONTENT` | `gemini:gemini-3.5-flash-lite` → `groq:openai/gpt-oss-20b` |
+| Moderation | `AI_CHAIN_MODERATION` | `groq:openai/gpt-oss-safeguard-20b` → `gemini:gemini-3.5-flash-lite` → allow (as today) |
+| Transcription | `AI_TRANSCRIBE_MODEL` | `groq` `whisper-large-v3-turbo` |
+
+- **Keys:** `GROQ_API_KEY`, `GOOGLE_API_KEY` and `SEALION_API_KEY`, all already in
+  `backend/.env`.
+- **SEA-LION's free tier allows about 10 requests a minute for the whole app,** not per
+  user. The chain falls through to Groq and Gemini when it's exhausted.
+- **If Qwen SEA-LION fails the tool-calling eval,** the regional tools chain starts with Groq,
+  and SEA-LION stays on chat only.
+- **`model_used`** in the log becomes `provider:model`, for example
+  `groq:openai/gpt-oss-120b`. The admin pages display the string as-is, so old rows still
+  show.
+
+## 8. The small features
+
+All are `require_user` and run on the `AI_CHAIN_CONTENT` chain unless noted. Prompts and
+output shapes are ported as they are.
+
+| Route | Replaces | Caller | Changes |
+|---|---|---|---|
+| `POST /ai/journal-sentiment {entry_id}` | analyze-journal-sentiment | Journal.tsx | The server reads the entry (owner only) and writes `sentiment`. The client no longer sends the text. |
+| `GET /ai/mood-patterns` | detect-mood-patterns | AIInsightsCard | No model today; plain statistics over the user's check-ins. |
+| `POST /ai/triggers {text}` | detect-triggers | TriggerDetector | none |
+| `GET /ai/motivation` | generate-motivation | MotivationCard, AIStatusIndicator | Static text if every provider fails, as today. |
+| `POST /ai/meditation {title, description, duration}` | generate-meditation | GuidedMeditations | none |
+| `POST /ai/coping-strategies {situation}` | suggest-coping-strategies | PersonalizedStrategies | none |
+| `POST /ai/recovery-goals {user_prompt}` | suggest-recovery-goals | AISuggestDialog | Keeps its hard-coded suggestions as the last fallback. |
+| `POST /ai/biometrics-analysis {log_id?}` | analyze-biometrics | WearableData "Log & Analyze" | Brings back the analysis that #25 removed. Reads the user's own logs, not a client-sent payload. |
+| `POST /ai/transcribe` (multipart, ≤ 4 MB) | transcribe-audio | useVoiceRecording | Multipart instead of base64 JSON. Vercel's body limit is 4.5 MB, and base64 adds a third. |
+| `GET /ai/proactive-check`, `PATCH /ai/interventions/{id}` | proactive-check | ProactiveIntervention | The service is shared with #9's cron. Acknowledging an intervention goes through the API. |
+
+- **Moderation** (comment on #8): `moderation_problem()` keeps the regex rules first, then
+  asks the moderation chain with the same policy text. If the model call fails it allows
+  the content, as the Edge Function did. Results are cached by text hash per instance, so
+  edits don't pay twice.
+
+## 9. Observability and limits
+
+- **One `ai_observability_logs` row per request,** with the same columns as today:
+  - `function_name`, `model_used`, `router_category`, `tools_called`,
+    `response_time_ms`, tokens
+  - `error_message` lists the failed attempts (`groq:openai/gpt-oss-120b HTTP 429; …`),
+    so the Error Logs page shows fallbacks
+  - `tool_results` keeps arguments and short results, never full journal text
+- **Per-user rate limits** are counted from that table, because serverless instances share no
+  memory:
+  - chat: 10 a minute and 200 a day
+  - small features: 30 an hour
+  - over the limit: 429 "The AI coach is taking a breather…"
+
+  These protect the free tiers now that the routes need sign-in but anyone can sign up.
+- **Input** is sanitised as today: strip role markers and template tokens, and cap the length.
+  Tool results are wrapped as data, and the system prompt says text inside them is never an
+  instruction.
+
+## 10. Frontend changes
+
+- `src/services/aiService.ts` holds one function per route. They return today's shapes,
+  so the components keep working.
+- **The chat surfaces** (`AIAgent.tsx`, `ChatbotDrawer.tsx`, `ChatbotFullView.tsx`) call
+  `/ai/chat` with the conversation id. They stop saving messages themselves, and keep the
+  optimistic user bubble. After a reply with `tools_used`, they refresh goals, check-ins and
+  journal, as today.
+- **The ten feature callers in §8** switch from `supabase.functions.invoke` to the service.
+- Afterwards, `grep -r "functions.invoke\|functions/v1" src` lists only push (#9) and
+  wearables (#10).
+
+## 11. Testing and evals
+
+**CI (no network)**
+- A fake transport stands in for the providers, to test:
+  - fallback on 429, 5xx, timeout, empty and cut-off replies
+  - cooldown and the deadline
+  - 503 when nothing is configured
+- Layer tests:
+  - Layer 0: crisis words in three languages, and "I relapsed last month" is not a crisis
+  - Layer 2: language detection
+  - Layer 1: the heuristic fallback, and the pending-confirmation short-circuit
+- Tools:
+  - every tool against a seeded database
+  - **user A's chat can't read, change or delete user B's rows**
+  - ties ask instead of guessing
+  - a destructive tool never deletes on the first turn
+- Routes: 401 without a token, 404 for another user's conversation or entry, the rate
+  limit's 429, and one log row per request.
+- The moved services: the existing router tests run unchanged.
+
+**Live evals (`backend/evals/`, run by hand, not in CI)**
+
+These follow Synapsed's `evals/` and Bill-a's bake-off.
+- About 40 router cases (en/ms/ta), 20 language cases, 15 crisis cases, and 15
+  tool-selection cases.
+- The script reports accuracy and p50/p95 latency per chain entry.
+- They're run against the defaults in §7 before #8 closes. The results go in the PR.
+
+## 12. Delivery
+
+One issue (#8), split into four PRs. Each leaves the app working.
+
+1. **Gateway and moderation.** `llm_gateway.py`, `observability.py`, the AI settings, and
+   the moderation model layer. Backend only.
+2. **Small features.** The §8 routes, `aiService.ts`, and the ten callers. "Log & Analyze"
+   works again.
+3. **The coach.**
+   - §6 in full: the services move, tools, confirmations, server-side history and the role
+     restriction
+   - the chat surfaces switch over
+   - the evals run
+   - the README's AI section gets corrected (no Cerebras or Sarvam; current models)
+4. **Proactive check.** The shared service, the on-demand route, intervention
+   acknowledgement, and the dashboard card.
+
+Screens that change (the chat surfaces, Wearables, the dashboard card) go through the
+`ux-laws` skill and get checked in light, dark and at phone width.
+
+## 13. Borrowed from
+
+| From | What |
+|---|---|
+| gg-portfolio `services/ai_gateway.py` | async httpx client, OpenAI-compatible calls, error → HTTP mapping, 55 s timeout reasoning |
+| Synapsed `ai_pipeline/providers.py` | named chains from env, 429 cooldown, empty-reply fallback, `failed_before`, Gemini tool-call signatures, per-provider extra body |
+| Synapsed `ai_pipeline/chat_agent.py` | bounded tool loop, call cache, per-tool error limit, final call without tools |
+| Bill-a `lib/ai/providers/cascade.ts` | an attempts record that can say why a provider was skipped; never throw past the last tier |
+| Bill-a `lib/ai/intentRouter.ts` | a deterministic step before the model, and asking instead of guessing when a reference is ambiguous |

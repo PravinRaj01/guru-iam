@@ -131,6 +131,8 @@ Response bodies keep the current column names, so `src/` components keep working
 
 ## §7 AI port
 
+**The full design is in [`AI_PLAN.md`](AI_PLAN.md).** It replaces the details below where they differ: the Groq Llama models named here were retired, and the defaults are now gpt-oss on Groq, Qwen SEA-LION and Gemini 3.5 Flash Lite.
+
 - `llm_gateway.py` extends gg-portfolio's `ai_gateway.py` to cover three providers: Groq, Gemini and SEA-LION. Cerebras (now needs a card) and Sarvam (paid credits only) are dropped; see the table below. Model names are env vars. Each call records provider, model, latency, tokens and errors to `ai_observability_logs`; Opik tracing is optional (`OPIK_ENABLED`). A missing key gives a clean 503 instead of a crash.
 - Small functions are ported one to one, keeping the same prompts and output shapes. `transcribe-audio` takes multipart audio and calls Groq Whisper.
 - `chat-with-ai` is ported on its own into `services/ai/chat_agent/`: intent router, language routing (SEA-LION for Malay and Tamil), the 26 tools as Python functions over the user's own data (always scoped to `current_user`), crisis escalation (988 resources), and conversation persistence. Budget: under 60 s per request on Vercel; tool loops are capped.
