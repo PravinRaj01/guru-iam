@@ -202,6 +202,8 @@ class ProviderSpec:
     json_object: bool  # honours response_format {"type": "json_object"}
     rpm: int | None
     tpm: int | None
+    # Whether the free limits above count per model (Groq) or for the whole key.
+    budget_per_model: bool = False
 
     @property
     def api_key(self) -> str:
@@ -211,7 +213,14 @@ class ProviderSpec:
 PROVIDERS: dict[str, ProviderSpec] = {
     # Free tier: 8,000 tokens/min and 1,000 requests/day per model.
     "groq": ProviderSpec(
-        "groq", "https://api.groq.com/openai/v1", "groq_api_key", _groq_extra, True, None, 7000
+        "groq",
+        "https://api.groq.com/openai/v1",
+        "groq_api_key",
+        _groq_extra,
+        True,
+        None,
+        7000,
+        budget_per_model=True,
     ),
     # No published free limits: rely on 429s.
     "gemini": ProviderSpec(
@@ -333,11 +342,12 @@ def set_transport(transport: httpx.AsyncBaseTransport | None) -> None:
     _transport = transport
 
 
-def _budget(provider: str) -> Budget:
-    budget = _budgets.get(provider)
+def _budget(entry: ChainEntry) -> Budget:
+    spec = PROVIDERS[entry.provider]
+    key = entry.label if spec.budget_per_model else entry.provider
+    budget = _budgets.get(key)
     if budget is None:
-        spec = PROVIDERS[provider]
-        budget = _budgets[provider] = Budget(spec.rpm, spec.tpm, clock=lambda: _clock())
+        budget = _budgets[key] = Budget(spec.rpm, spec.tpm, clock=lambda: _clock())
     return budget
 
 
@@ -439,6 +449,10 @@ def classify_http_error(status: int, text: str) -> ErrorKind:
     if status in (401, 403):
         return ErrorKind.MODEL_GONE if any(h in lower for h in _MODEL_HINTS) else ErrorKind.AUTH
     if status in (400, 422):
+        if "tool_use_failed" in lower:
+            # Groq: the model wrote a tool call that doesn't parse, or called a
+            # tool when none was offered. The model's fault, so try the next one.
+            return ErrorKind.BAD_OUTPUT
         if "model" in lower and any(h in lower for h in _MODEL_HINTS):
             return ErrorKind.MODEL_GONE
         if any(h in lower for h in _BLOCK_HINTS):
@@ -537,11 +551,14 @@ def _validate(text: str, schema: type[BaseModel]) -> BaseModel:
         raise ValueError(problems[:400]) from None
 
 
-def _estimate_tokens(messages: list[dict[str, Any]], max_tokens: int) -> int:
+def _estimate_tokens(
+    messages: list[dict[str, Any]], max_tokens: int, tools: list[dict[str, Any]] | None = None
+) -> int:
     chars = sum(
         len(m.get("content") or "") if isinstance(m.get("content"), str) else 200 for m in messages
     )
     chars += sum(len(json.dumps(m.get("tool_calls") or "")) for m in messages)
+    chars += len(json.dumps(tools)) if tools else 0  # the definitions count as prompt tokens
     return chars // 3 + min(max_tokens, COMPLETION_TOKEN_GUESS)
 
 
@@ -794,8 +811,8 @@ async def complete(
         if left < min(MIN_START_SECONDS, time_limit):
             attempts.append(Attempt(entry.label, ErrorKind.NO_TIME, f"{max(left, 0):.1f}s left"))
             continue
-        estimate = _estimate_tokens(messages, max_tokens)
-        budget = _budget(entry.provider)
+        estimate = _estimate_tokens(messages, max_tokens, tools)
+        budget = _budget(entry)
         wait = budget.wait_needed(estimate)
         max_wait = min(settings.ai_max_budget_wait_seconds, left - MIN_START_SECONDS)
         if wait > max(max_wait, 0):

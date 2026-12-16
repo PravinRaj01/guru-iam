@@ -291,6 +291,31 @@ async def test_sealion_requests_per_minute_budget(fake_ai: FakeAI) -> None:
     assert (await gw.complete(USER, chain)).label == SEALION
 
 
+async def test_groq_budget_is_counted_per_model(fake_ai: FakeAI) -> None:
+    # Groq's free tokens-per-minute are per model: a spent 120b leaves 20b free.
+    fake_ai.reply(GROQ_BIG, chat("big", prompt_tokens=6500, completion_tokens=100))
+    fake_ai.reply(GROQ_SMALL, chat("small")).reply(GEMINI, chat("gemini"))
+    chain = entries(GROQ_BIG, GROQ_SMALL, GEMINI)
+    assert (await gw.complete(USER, chain)).label == GROQ_BIG
+    second = await gw.complete(USER, chain)
+    assert second.label == GROQ_SMALL
+    assert second.failed_before[0].kind == ErrorKind.BUDGET
+
+
+async def test_tool_definitions_count_towards_the_estimate() -> None:
+    tools = [{"type": "function", "function": {"name": "x" * 3000}}]
+    assert gw._estimate_tokens(USER, 0, tools) > gw._estimate_tokens(USER, 0) + 900
+
+
+async def test_groq_tool_use_failed_moves_down_the_chain(fake_ai: FakeAI) -> None:
+    # gpt-oss sometimes calls a tool when none is offered; Groq answers 400.
+    body = {"error": {"code": "tool_use_failed", "message": "Failed to call a function."}}
+    fake_ai.reply(GROQ_SMALL, error(400, body)).reply(GEMINI, chat("gemini"))
+    result = await gw.complete(USER, entries(GROQ_SMALL, GEMINI))
+    assert result.label == GEMINI
+    assert result.failed_before[0].kind == ErrorKind.BAD_OUTPUT
+
+
 async def test_short_budget_wait_is_taken(fake_ai: FakeAI) -> None:
     fake_ai.reply(SEALION, chat())
     chain = entries(SEALION)
