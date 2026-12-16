@@ -1,33 +1,17 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Award, TrendingUp } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { getCommunityStats } from "@/services/communityService";
 
 const CommunityStats = () => {
   const { data: stats } = useQuery({
     queryKey: ["community-stats"],
     queryFn: async () => {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-
-      const [interactionsResult, profilesResult, reactionsResult] = await Promise.all([
-        supabase
-          .from("community_interactions")
-          .select("id", { count: "exact" })
-          .gte("created_at", weekAgo.toISOString()),
-        supabase
-          .from("profiles")
-          .select("id", { count: "exact" }),
-        supabase
-          .from("community_reactions")
-          .select("id", { count: "exact" })
-          .gte("created_at", weekAgo.toISOString())
-      ]);
-
+      const stats = await getCommunityStats();
       return {
-        milestonesThisWeek: interactionsResult.count || 0,
-        totalMembers: profilesResult.count || 0,
-        lovesGiven: reactionsResult.count || 0,
+        milestonesThisWeek: stats.milestones_this_week,
+        totalMembers: stats.total_members,
+        lovesGiven: stats.loves_this_week,
       };
     },
   });

@@ -7,7 +7,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Users, Award, Heart } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { getCommunityStats } from "@/services/communityService";
 
 interface CommunityStatsDialogProps {
   open: boolean;
@@ -18,35 +18,13 @@ const CommunityStatsDialog = ({ open, onClose }: CommunityStatsDialogProps) => {
   const { data: stats } = useQuery({
     queryKey: ["community-stats-detailed"],
     queryFn: async () => {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      const fiveMinutesAgo = new Date();
-      fiveMinutesAgo.setMinutes(fiveMinutesAgo.getMinutes() - 5);
-
-      const [membersResult, milestonesResult, reactionsResult, commentsResult, onlineMembersResult] = await Promise.all([
-        supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase
-          .from("community_interactions")
-          .select("id", { count: "exact", head: true })
-          .eq("type", "milestone")
-          .gte("created_at", weekAgo.toISOString()),
-        supabase
-          .from("community_reactions")
-          .select("id", { count: "exact", head: true })
-          .gte("created_at", weekAgo.toISOString()),
-        supabase
-          .from("community_comments")
-          .select("id", { count: "exact", head: true })
-          .gte("created_at", weekAgo.toISOString()),
-        supabase.rpc("count_online_members"),
-      ]);
-
+      const stats = await getCommunityStats();
       return {
-        totalMembers: membersResult.count || 0,
-        milestonesThisWeek: milestonesResult.count || 0,
-        lovesThisWeek: reactionsResult.count || 0,
-        commentsThisWeek: commentsResult.count || 0,
-        onlineMembers: onlineMembersResult.data || 0,
+        totalMembers: stats.total_members,
+        milestonesThisWeek: stats.milestones_this_week,
+        lovesThisWeek: stats.loves_this_week,
+        commentsThisWeek: stats.comments_this_week,
+        onlineMembers: stats.online_members,
       };
     },
     enabled: open,

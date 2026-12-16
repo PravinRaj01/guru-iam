@@ -1,12 +1,13 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Share2, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { auth } from "@/services/authService";
+import { ApiError } from "@/services/apiClient";
+import { createPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 
 interface ShareMilestoneDialogProps {
@@ -21,6 +22,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
   const [anonymous, setAnonymous] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const maxChars = 280;
   const remainingChars = maxChars - message.length;
@@ -28,32 +30,12 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
   const handleShare = async () => {
     setLoading(true);
     try {
-      // Moderate content first
-      const moderationResponse = await supabase.functions.invoke('moderate-content', {
-        body: { content: message, type: 'milestone' }
-      });
-
-      if (moderationResponse.data?.appropriate === false) {
-        toast({
-          title: "Content not allowed",
-          description: moderationResponse.data.reason || "Please keep messages supportive and constructive",
-          variant: "destructive",
-        });
-        setLoading(false);
-        return;
-      }
-
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const { error } = await supabase.from("community_interactions").insert({
-        user_id: user.id,
+      // The server moderates the post and refuses it with a 422.
+      await createPost({
         type: "milestone",
         message: message.trim() || `${daysSober} days sober!`,
         anonymous,
       });
-
-      if (error) throw error;
 
       toast({
         title: "Milestone shared! 🎉",
@@ -61,11 +43,15 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
       });
 
       setMessage("");
+      // Show the new post now on the Community page and the dashboard card.
+      queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
+      queryClient.invalidateQueries({ queryKey: ["recent-community"] });
       onShared?.();
       onClose();
     } catch (error: any) {
+      const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: "Failed to share",
+        title: refused ? "Content not allowed" : "Failed to share",
         description: error.message,
         variant: "destructive",
       });

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Plus, RefreshCw, TrendingUp, Clock, User, Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { COMMUNITY_POLL_MS, listPosts, sendHeartbeat } from "@/services/communityService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { differenceInDays } from "date-fns";
@@ -45,115 +45,37 @@ const Community = () => {
   const { data: interactions, refetch } = useQuery({
     queryKey: ["community-interactions", activeTab, popularFilter],
     queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      
-      let query = supabase
-        .from("community_interactions")
-        .select(`
-          id,
-          message,
-          anonymous,
-          created_at,
-          type,
-          public_profiles(pseudonym, level, xp)
-        `)
-        .eq("type", "milestone");
-
-      if (activeTab === "my-posts" && user) {
-        query = query.eq("user_id", user.id);
+      const options: Parameters<typeof listPosts>[0] = { type: "milestone", limit: 20 };
+      if (activeTab === "my-posts") {
+        options.mine = true;
       } else if (activeTab === "week") {
         const weekAgo = new Date();
         weekAgo.setDate(weekAgo.getDate() - 7);
-        query = query.gte("created_at", weekAgo.toISOString());
+        options.since = weekAgo.toISOString();
+      } else if (activeTab === "most-supported") {
+        options.sort = popularFilter === "likes" ? "loves" : "comments";
       }
-
-      if (activeTab === "most-supported") {
-        query = query.order("created_at", { ascending: false }).limit(50);
-      } else {
-        query = query.order("created_at", { ascending: false }).limit(20);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      if (activeTab === "most-supported" && data) {
-        const interactionIds = data.map(d => d.id);
-        
-        if (popularFilter === "likes") {
-          const lovesResult = await supabase
-            .from("community_reactions")
-            .select("interaction_id")
-            .in("interaction_id", interactionIds);
-
-          const likeCounts = new Map<string, number>();
-          lovesResult.data?.forEach(r => {
-            likeCounts.set(r.interaction_id, (likeCounts.get(r.interaction_id) || 0) + 1);
-          });
-
-          return data
-            .sort((a, b) => {
-              const countA = likeCounts.get(a.id) || 0;
-              const countB = likeCounts.get(b.id) || 0;
-              return countB - countA;
-            })
-            .slice(0, 20);
-        } else {
-          const commentsResult = await supabase
-            .from("community_comments")
-            .select("interaction_id")
-            .in("interaction_id", interactionIds);
-
-          const commentCounts = new Map<string, number>();
-          commentsResult.data?.forEach(c => {
-            commentCounts.set(c.interaction_id, (commentCounts.get(c.interaction_id) || 0) + 1);
-          });
-
-          return data
-            .sort((a, b) => {
-              const countA = commentCounts.get(a.id) || 0;
-              const countB = commentCounts.get(b.id) || 0;
-              return countB - countA;
-            })
-            .slice(0, 20);
-        }
-      }
-
-      return data;
+      return listPosts(options);
     },
+    // Replaces Supabase Realtime: new posts, loves and comments from others
+    // show up within one interval. React Query pauses it in background tabs
+    // and refetches when the tab regains focus.
+    refetchInterval: COMMUNITY_POLL_MS,
   });
 
+  // "Online now" in the stats counts members seen in the last five minutes.
   useEffect(() => {
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-
-    const setupRealtime = async () => {
-      const { data: { user } } = await auth.getUser();
-      
-      channel = supabase
-        .channel("community-realtime")
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "community_interactions" }, () => { refetch(); })
-        .on("postgres_changes", { event: "DELETE", schema: "public", table: "community_interactions" }, () => { refetch(); })
-        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "community_interactions" }, () => { refetch(); })
-        .on("presence", { event: "sync" }, () => {})
-        .on("presence", { event: "join" }, () => {})
-        .on("presence", { event: "leave" }, () => {})
-        .subscribe(async (status) => {
-          if (status === "SUBSCRIBED" && user) {
-            await channel?.track({
-              user_id: user.id,
-              online_at: new Date().toISOString(),
-            });
-          }
-        });
+    const beat = () => {
+      if (document.visibilityState === "visible") sendHeartbeat().catch(() => undefined);
     };
-
-    setupRealtime();
-
+    beat();
+    const timer = setInterval(beat, 60_000);
+    document.addEventListener("visibilitychange", beat);
     return () => {
-      if (channel) {
-        supabase.removeChannel(channel);
-      }
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", beat);
     };
-  }, [refetch]);
+  }, []);
 
   return (
     <div className="flex-1 bg-gradient-calm min-h-screen">
@@ -240,6 +162,10 @@ const Community = () => {
                   isAnonymous={interaction.anonymous}
                   userLevel={interaction.public_profiles?.level}
                   userXp={interaction.public_profiles?.xp}
+                  loveCount={interaction.love_count}
+                  commentCount={interaction.comment_count}
+                  lovedByMe={interaction.loved_by_me}
+                  isMine={interaction.is_mine}
                 />
               ))
             )}
@@ -285,6 +211,10 @@ const Community = () => {
                   isAnonymous={interaction.anonymous}
                   userLevel={interaction.public_profiles?.level}
                   userXp={interaction.public_profiles?.xp}
+                  loveCount={interaction.love_count}
+                  commentCount={interaction.comment_count}
+                  lovedByMe={interaction.loved_by_me}
+                  isMine={interaction.is_mine}
                 />
               ))
             )}
@@ -319,6 +249,10 @@ const Community = () => {
                   isAnonymous={interaction.anonymous}
                   userLevel={interaction.public_profiles?.level}
                   userXp={interaction.public_profiles?.xp}
+                  loveCount={interaction.love_count}
+                  commentCount={interaction.comment_count}
+                  lovedByMe={interaction.loved_by_me}
+                  isMine={interaction.is_mine}
                 />
               ))
             )}
@@ -353,6 +287,10 @@ const Community = () => {
                   isAnonymous={interaction.anonymous}
                   userLevel={interaction.public_profiles?.level}
                   userXp={interaction.public_profiles?.xp}
+                  loveCount={interaction.love_count}
+                  commentCount={interaction.comment_count}
+                  lovedByMe={interaction.loved_by_me}
+                  isMine={interaction.is_mine}
                 />
               ))
             )}

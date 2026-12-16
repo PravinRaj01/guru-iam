@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users } from "lucide-react";
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { listPosts } from "@/services/communityService";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns, listRelapses } from "@/services/recoveryService";
 import { listJournalEntries } from "@/services/journalService";
@@ -86,11 +86,7 @@ const ActivityFeed = () => {
         .catch(() => null);
 
       // Get community interactions
-      const { data: communityInteractions } = await supabase
-        .from("community_interactions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(5);
+      const communityInteractions = await listPosts({ limit: 5 }).catch(() => null);
 
       if (communityInteractions) {
         communityInteractions.forEach((interaction) => {

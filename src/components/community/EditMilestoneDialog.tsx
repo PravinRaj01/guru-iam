@@ -7,7 +7,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { ApiError } from "@/services/apiClient";
+import { editPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 
 interface EditMilestoneDialogProps {
@@ -35,27 +36,8 @@ const EditMilestoneDialog = ({
 
     setLoading(true);
     try {
-      // Moderate content
-      const moderationResponse = await supabase.functions.invoke('moderate-content', {
-        body: { content: message, type: 'milestone' }
-      });
-
-      if (moderationResponse.data?.appropriate === false) {
-        toast({
-          title: "Content not allowed",
-          description: moderationResponse.data.reason || "Please keep messages supportive and constructive",
-          variant: "destructive",
-        });
-        setLoading(false);
-        return;
-      }
-
-      const { error } = await supabase
-        .from("community_interactions")
-        .update({ message: message.trim() })
-        .eq("id", interactionId);
-
-      if (error) throw error;
+      // The server moderates the edit and refuses it with a 422.
+      await editPost(interactionId, message.trim());
 
       toast({
         title: "Milestone updated",
@@ -64,8 +46,9 @@ const EditMilestoneDialog = ({
       onUpdated();
       onClose();
     } catch (error: any) {
+      const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: "Error",
+        title: refused ? "Content not allowed" : "Error",
         description: error.message,
         variant: "destructive",
       });
