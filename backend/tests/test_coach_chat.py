@@ -315,6 +315,51 @@ async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI
     assert [label for label, _ in fake_ai.calls[calls_before:]] == [GROQ20]
 
 
+async def test_a_yes_to_the_coachs_own_question_isnt_asked_twice(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), route("action"), chat("unused"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("get_active_goals")),
+        chat('Do you want me to delete your goal "Run 5k"?'),  # asked without the tool
+        tools(call("delete_goal", {"goal_title": "Run 5k"})),
+        chat("Done, it's gone."),
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    first = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+    assert "pending_action" not in first["message"]["metadata"]
+    second = (await say(client, me, conversation, "yes")).json()
+
+    assert "Run 5k" not in await goals(client, me)
+    assert "pending_action" not in second["message"]["metadata"]
+    assert second["response"] == "Done, it's gone."
+    assert json.loads(bodies(fake_ai, GROQ120)[3]["messages"][-1]["content"])["done"] is True
+
+
+async def test_a_yes_to_another_question_still_asks_before_deleting(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("get_active_goals")),
+        chat('Want to log progress on "Run 5k"?'),
+        tools(call("delete_goal", {"goal_title": "Run 5k"})),
+        chat("Sure?"),
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    await say(client, me, conversation, "How is my Run 5k goal going?")
+    second = (await say(client, me, conversation, "yes")).json()
+
+    assert "Run 5k" in await goals(client, me)
+    assert second["message"]["metadata"]["pending_action"]["tool"] == "delete_goal"
+
+
 async def test_a_confirmed_action_that_fails_changes_nothing(
     client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
