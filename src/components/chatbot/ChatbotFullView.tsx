@@ -8,8 +8,7 @@ import QuickActions from "./QuickActions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StorageImage from "@/components/StorageImage";
 import { Bot } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { auth } from "@/services/authService";
+import { renameConversation } from "@/services/chatService";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -162,13 +161,9 @@ const ChatbotFullView = ({
                           onConversationTitleChange(conv.id, e.target.value);
                         }}
                         onBlur={async (e) => {
-                          const { data: { user } } = await auth.getUser();
-                          if (!user) return;
-                          
-                          await supabase
-                            .from("conversations")
-                            .update({ title: e.target.value })
-                            .eq("id", conv.id);
+                          // A refused title (empty) is dropped: the refetch
+                          // below puts the saved one back.
+                          await renameConversation(conv.id, e.target.value).catch(() => undefined);
                           
                           queryClient.invalidateQueries({ queryKey: ["conversations"] });
                         }}

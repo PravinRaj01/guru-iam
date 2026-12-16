@@ -1,6 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  addMessage,
+  clearMessages,
+  createConversation,
+  deleteConversation,
+  listConversations,
+  listMessages,
+} from "@/services/chatService";
 import { auth } from "@/services/authService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
@@ -40,22 +47,13 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
       const { data: { user } } = await auth.getUser();
       if (!user) return;
 
-      const { data: conversations } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false })
-        .limit(1);
+      const conversations = await listConversations({ limit: 1 }).catch(() => null);
 
       if (conversations && conversations.length > 0) {
         setCurrentConversationId(conversations[0].id);
       } else {
         // Create first conversation
-        const { data: newConv } = await supabase
-          .from("conversations")
-          .insert({ user_id: user.id, title: "New Conversation" })
-          .select()
-          .single();
+        const newConv = await createConversation().catch(() => null);
         
         if (newConv) setCurrentConversationId(newConv.id);
       }
@@ -70,14 +68,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
+      return listConversations();
     },
     enabled: state !== 'closed',
   });
@@ -88,15 +79,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
       const { data: { user } } = await auth.getUser();
       if (!user || !currentConversationId) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("chat_messages")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("conversation_id", currentConversationId)
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-      return data;
+      return listMessages(currentConversationId);
     },
     enabled: state !== 'closed' && !!currentConversationId,
   });
@@ -111,24 +94,10 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   };
 
   const saveMessageMutation = useMutation({
-    mutationFn: async ({ role, content }: { role: string; content: string }) => {
-      const { data: { user } } = await auth.getUser();
-      if (!user || !currentConversationId) throw new Error("Not authenticated");
-
-      const { error } = await supabase.from("chat_messages").insert({
-        user_id: user.id,
-        conversation_id: currentConversationId,
-        role,
-        content,
-      });
-
-      if (error) throw error;
-
-      // Update conversation timestamp
-      await supabase
-        .from("conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", currentConversationId);
+    mutationFn: async ({ role, content }: { role: "user" | "assistant"; content: string }) => {
+      if (!currentConversationId) throw new Error("No conversation selected");
+      // The server also moves the conversation to the top of the list.
+      await addMessage(currentConversationId, { role, content });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
@@ -208,12 +177,10 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
       
       if (aiResponse) {
         // Save assistant message with metadata
-        await supabase.from("chat_messages").insert({
-          user_id: user.id,
-          conversation_id: currentConversationId,
+        await addMessage(currentConversationId, {
           role: "assistant",
           content: aiResponse,
-          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms }
+          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms },
         });
         
         // Refresh messages from DB to ensure sync
@@ -241,14 +208,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   };
 
   const handleNewConversation = async () => {
-    const { data: { user } } = await auth.getUser();
-    if (!user) return;
-
-    const { data: newConv } = await supabase
-      .from("conversations")
-      .insert({ user_id: user.id, title: "New Conversation" })
-      .select()
-      .single();
+    const newConv = await createConversation().catch(() => null);
 
     if (newConv) {
       setCurrentConversationId(newConv.id);
@@ -257,7 +217,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   };
 
   const handleDeleteConversation = async (convId: string) => {
-    await supabase.from("conversations").delete().eq("id", convId);
+    await deleteConversation(convId).catch(() => undefined); // its messages go with it
     queryClient.invalidateQueries({ queryKey: ["conversations"] });
     
     if (convId === currentConversationId && conversations && conversations.length > 1) {
@@ -269,10 +229,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   const handleClearChat = async () => {
     if (!currentConversationId) return;
     
-    await supabase
-      .from("chat_messages")
-      .delete()
-      .eq("conversation_id", currentConversationId);
+    await clearMessages(currentConversationId).catch(() => undefined);
     
     queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
     

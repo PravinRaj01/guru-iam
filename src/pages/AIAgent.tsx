@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  addMessage,
+  clearMessages,
+  createConversation,
+  deleteConversation,
+  getConversation,
+  listConversations,
+  listMessages,
+  renameConversation,
+} from "@/services/chatService";
 import { auth } from "@/services/authService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -80,12 +89,7 @@ const AIAgent = () => {
       const conversationParam = searchParams.get("conversation");
       if (conversationParam) {
         // Verify the conversation belongs to this user
-        const { data: targetConv } = await supabase
-          .from("conversations")
-          .select("id")
-          .eq("id", conversationParam)
-          .eq("user_id", user.id)
-          .single();
+        const targetConv = await getConversation(conversationParam).catch(() => null);
         
         if (targetConv) {
           setCurrentConversationId(conversationParam);
@@ -96,22 +100,13 @@ const AIAgent = () => {
         }
       }
 
-      const { data: conversations } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false })
-        .limit(1);
+      const conversations = await listConversations({ limit: 1 }).catch(() => null);
 
       if (conversations && conversations.length > 0) {
         setCurrentConversationId(conversations[0].id);
         if (!isMobile) setShowConversationList(true);
       } else {
-        const { data: newConv } = await supabase
-          .from("conversations")
-          .insert({ user_id: user.id, title: "New Conversation" })
-          .select()
-          .single();
+        const newConv = await createConversation().catch(() => null);
         
         if (newConv) setCurrentConversationId(newConv.id);
       }
@@ -149,14 +144,7 @@ const AIAgent = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
+      return listConversations();
     },
   });
 
@@ -166,15 +154,7 @@ const AIAgent = () => {
       const { data: { user } } = await auth.getUser();
       if (!user || !currentConversationId) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("chat_messages")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("conversation_id", currentConversationId)
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-      return data;
+      return listMessages(currentConversationId);
     },
     enabled: !!currentConversationId,
   });
@@ -184,23 +164,10 @@ const AIAgent = () => {
   );
 
   const saveMessageMutation = useMutation({
-    mutationFn: async ({ role, content }: { role: string; content: string }) => {
-      const { data: { user } } = await auth.getUser();
-      if (!user || !currentConversationId) throw new Error("Not authenticated");
-
-      const { error } = await supabase.from("chat_messages").insert({
-        user_id: user.id,
-        conversation_id: currentConversationId,
-        role,
-        content,
-      });
-
-      if (error) throw error;
-
-      await supabase
-        .from("conversations")
-        .update({ updated_at: new Date().toISOString() })
-        .eq("id", currentConversationId);
+    mutationFn: async ({ role, content }: { role: "user" | "assistant"; content: string }) => {
+      if (!currentConversationId) throw new Error("No conversation selected");
+      // The server also moves the conversation to the top of the list.
+      await addMessage(currentConversationId, { role, content });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
@@ -273,12 +240,10 @@ const AIAgent = () => {
       const toolsUsed = data.tools_used || [];
       
       if (aiResponse) {
-        await supabase.from("chat_messages").insert({
-          user_id: user.id,
-          conversation_id: currentConversationId,
+        await addMessage(currentConversationId, {
           role: "assistant",
           content: aiResponse,
-          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms }
+          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms },
         });
         
         queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
@@ -303,14 +268,7 @@ const AIAgent = () => {
   }, [input, streaming, currentConversationId, queryClient, saveMessageMutation, toast]);
 
   const handleNewConversation = useCallback(async () => {
-    const { data: { user } } = await auth.getUser();
-    if (!user) return;
-
-    const { data: newConv } = await supabase
-      .from("conversations")
-      .insert({ user_id: user.id, title: "New Conversation" })
-      .select()
-      .single();
+    const newConv = await createConversation().catch(() => null);
 
     if (newConv) {
       setCurrentConversationId(newConv.id);
@@ -325,8 +283,7 @@ const AIAgent = () => {
   }, [isMobile]);
 
   const handleDeleteConversation = useCallback(async (convId: string) => {
-    await supabase.from("chat_messages").delete().eq("conversation_id", convId);
-    await supabase.from("conversations").delete().eq("id", convId);
+    await deleteConversation(convId).catch(() => undefined); // its messages go with it
     queryClient.invalidateQueries({ queryKey: ["conversations"] });
     
     if (convId === currentConversationId && conversations && conversations.length > 1) {
@@ -338,10 +295,16 @@ const AIAgent = () => {
   const handleRenameConversation = useCallback(async () => {
     if (!conversationToRename || !newConversationTitle.trim()) return;
     
-    await supabase
-      .from("conversations")
-      .update({ title: newConversationTitle.trim() })
-      .eq("id", conversationToRename);
+    try {
+      await renameConversation(conversationToRename, newConversationTitle.trim());
+    } catch (error) {
+      toast({
+        title: "Couldn't rename the conversation",
+        description: (error as Error).message,
+        variant: "destructive",
+      });
+      return;
+    }
     
     queryClient.invalidateQueries({ queryKey: ["conversations"] });
     setShowRenameDialog(false);
@@ -357,10 +320,7 @@ const AIAgent = () => {
   const handleClearChat = useCallback(async () => {
     if (!currentConversationId) return;
     
-    await supabase
-      .from("chat_messages")
-      .delete()
-      .eq("conversation_id", currentConversationId);
+    await clearMessages(currentConversationId).catch(() => undefined);
     
     queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
     
