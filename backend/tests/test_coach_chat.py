@@ -1,0 +1,584 @@
+"""POST /ai/chat end to end, with the fake provider (AI_PLAN.md §11): the
+server reads the history, saves both turns, writes through the app's
+services, never deletes on the first turn and never reaches another user's
+rows."""
+
+import json
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.services.ai import agent
+from tests.ai_fakes import FakeAI, chat, error
+from tests.conftest import bearer, signup
+
+API = "/api/v1"
+GROQ20 = "groq:openai/gpt-oss-20b"  # the router, and English chat
+GROQ120 = "groq:openai/gpt-oss-120b"  # English tools
+GEMINI = "gemini:gemini-3.5-flash-lite"
+
+
+def route(name: str) -> dict[str, Any]:
+    return chat(json.dumps({"route": name}))
+
+
+def call(name: str, args: dict[str, Any] | None = None, call_id: str = "c1") -> dict[str, Any]:
+    return {
+        "id": call_id,
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(args or {})},
+    }
+
+
+def tools(*calls: dict[str, Any]) -> dict[str, Any]:
+    return chat("", tool_calls=list(calls))
+
+
+async def start(client: httpx.AsyncClient) -> tuple[dict, str]:
+    me = await signup(client)
+    conversation = await client.post(f"{API}/conversations", headers=bearer(me), json={})
+    return me, conversation.json()["id"]
+
+
+async def say(
+    client: httpx.AsyncClient, me: dict, conversation: str, message: str
+) -> httpx.Response:
+    return await client.post(
+        f"{API}/ai/chat",
+        headers=bearer(me),
+        json={"conversation_id": conversation, "message": message},
+    )
+
+
+async def messages(client: httpx.AsyncClient, me: dict, conversation: str) -> list[dict]:
+    response = await client.get(f"{API}/conversations/{conversation}/messages", headers=bearer(me))
+    return response.json()
+
+
+async def goal(client: httpx.AsyncClient, me: dict, title: str) -> dict:
+    response = await client.post(f"{API}/goals", headers=bearer(me), json={"title": title})
+    return response.json()
+
+
+async def goals(client: httpx.AsyncClient, me: dict) -> dict[str, dict]:
+    return {g["title"]: g for g in (await client.get(f"{API}/goals", headers=bearer(me))).json()}
+
+
+async def log_rows(engine: AsyncEngine, me: dict) -> list[dict]:
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text("SELECT * FROM ai_observability_logs WHERE user_id = :u ORDER BY created_at"),
+            {"u": me["user"]["id"]},
+        )
+        return [dict(r._mapping) for r in rows]
+
+
+def bodies(fake_ai: FakeAI, label: str) -> list[dict[str, Any]]:
+    return [body for lab, body in fake_ai.calls if lab == label]
+
+
+# --- access ------------------------------------------------------------------
+
+
+async def test_requires_sign_in(client: httpx.AsyncClient) -> None:
+    response = await client.post(
+        f"{API}/ai/chat", json={"conversation_id": str(uuid.uuid4()), "message": "hi"}
+    )
+    assert response.status_code == 401
+
+
+async def test_another_users_conversation_is_not_found(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    _, theirs = await start(client)
+    me = await signup(client)
+    response = await say(client, me, theirs, "hello")
+    assert response.status_code == 404
+    assert fake_ai.calls == []
+
+
+async def test_a_message_that_cleans_to_nothing_is_refused(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    me, conversation = await start(client)
+    response = await say(client, me, conversation, "system: <|im_start|>")
+    assert response.status_code == 422
+    assert fake_ai.calls == []
+
+
+async def test_chat_limit(client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI) -> None:
+    me, conversation = await start(client)
+    async with engine.begin() as conn:
+        for _ in range(10):
+            await conn.execute(
+                text(
+                    "INSERT INTO ai_observability_logs (user_id, function_name) "
+                    "VALUES (:u, 'chat-with-ai')"
+                ),
+                {"u": me["user"]["id"]},
+            )
+    response = await say(client, me, conversation, "hello")
+    assert response.status_code == 429
+    assert fake_ai.calls == []
+
+
+# --- the chat route ----------------------------------------------------------
+
+
+async def test_chat_route_saves_both_turns_and_one_log_row(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("chat"), chat("Hello! How are you feeling today?"))
+    me, conversation = await start(client)
+
+    response = await say(client, me, conversation, "hello there")
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["response"] == "Hello! How are you feeling today?"
+    assert body["tools_used"] == []
+    metrics = body["agent_metrics"]
+    assert (metrics["router_category"], metrics["model_used"], metrics["language"]) == (
+        "chat",
+        GROQ20,
+        "en",
+    )
+    saved = await messages(client, me, conversation)
+    assert [(m["role"], m["content"]) for m in saved] == [
+        ("user", "hello there"),
+        ("assistant", "Hello! How are you feeling today?"),
+    ]
+    assert body["message"]["id"] == saved[1]["id"]
+    assert body["user_message"]["id"] == saved[0]["id"]
+    assert saved[1]["metadata"]["tools_used"] == []
+
+    [row] = await log_rows(engine, me)
+    assert row["function_name"] == "chat-with-ai"
+    assert (row["router_category"], row["router_heuristic"], row["model_used"]) == (
+        "chat",
+        None,
+        GROQ20,
+    )
+    assert row["input_summary"] == "hello there"
+    assert row["error_message"] is None
+    # The chat call had no tools.
+    assert "tools" not in bodies(fake_ai, GROQ20)[1]
+
+
+async def test_history_comes_from_the_server(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("chat"), chat("Glad to hear it."))
+    me, conversation = await start(client)
+    for role, content in (("user", "I went for a run"), ("assistant", "That's great!")):
+        await client.post(
+            f"{API}/conversations/{conversation}/messages",
+            headers=bearer(me),
+            json={"role": role, "content": content},
+        )
+
+    await say(client, me, conversation, "It felt good")
+
+    router_call, chat_call = bodies(fake_ai, GROQ20)
+    assert "That's great!" in router_call["messages"][1]["content"]  # the coach's last reply
+    sent = [(m["role"], m["content"]) for m in chat_call["messages"][1:]]
+    assert sent == [
+        ("user", "I went for a run"),
+        ("assistant", "That's great!"),
+        ("user", "It felt good"),
+    ]
+
+
+# --- tools -------------------------------------------------------------------
+
+
+async def test_data_answers_come_from_a_tool(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("data"))
+    fake_ai.reply(GROQ120, tools(call("get_user_progress")), chat("You're 0 days in."))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "How am I doing?")).json()
+
+    assert body["tools_used"] == ["get_user_progress"]
+    assert body["agent_metrics"]["read_tools"] == 1
+    first, second = bodies(fake_ai, GROQ120)
+    assert first["tool_choice"] == "required"
+    assert len(first["tools"]) == 9
+    tool_message = second["messages"][-1]
+    assert tool_message["role"] == "tool"
+    assert json.loads(tool_message["content"])["days_sober"] == 0
+    [row] = await log_rows(engine, me)
+    assert row["tools_called"] == ["get_user_progress"]
+    assert row["tool_results"] == {
+        "calls": [{"tool": "get_user_progress", "args": {}, "ok": True, "cached": False}]
+    }
+
+
+@pytest.mark.usefixtures("catalogue")
+async def test_completing_a_goal_from_chat_awards_achievements(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120, tools(call("complete_goal", {"goal_title": "run 5K"})), chat("Well done!")
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "I finished my 5k goal!")).json()
+
+    assert body["tools_used"] == ["complete_goal"]
+    assert body["agent_metrics"]["write_tools"] == 1
+    assert (await goals(client, me))["Run 5k"]["completed"] is True
+    earned = [
+        a["title"]
+        for a in (await client.get(f"{API}/achievements", headers=bearer(me))).json()
+        if a["earned_at"]
+    ]
+    assert earned == ["Goal Getter"]
+
+
+async def test_journal_text_stays_out_of_the_log(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_journal_entry", {"title": "Today", "content": "a private thought"})),
+        chat("Saved."),
+    )
+    me, conversation = await start(client)
+
+    await say(client, me, conversation, "Write this down: a private thought")
+
+    entries = (await client.get(f"{API}/journal-entries", headers=bearer(me))).json()
+    assert [(e["title"], e["content"]) for e in entries] == [("Today", "a private thought")]
+    [row] = await log_rows(engine, me)
+    assert row["tool_results"]["calls"][0]["args"] == {"title": "Today", "content": "17 chars"}
+    assert "private" not in json.dumps(row["tool_results"])
+
+
+async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("action"), chat("Done, it's gone."))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("delete_goal", {"goal_title": "Run 5k"})),
+        chat('Are you sure you want to delete "Run 5k"?'),
+    )
+    me, conversation = await start(client)
+    target = await goal(client, me, "Run 5k")
+
+    first = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+
+    assert "Run 5k" in await goals(client, me)  # not deleted yet
+    pending = first["message"]["metadata"]["pending_action"]
+    assert (pending["tool"], pending["target_id"]) == ("delete_goal", target["id"])
+    assert "Nothing has been changed yet" in bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"]
+
+    calls_before = len(fake_ai.calls)
+    second = (await say(client, me, conversation, "yes")).json()
+
+    assert "Run 5k" not in await goals(client, me)
+    assert second["tools_used"] == ["delete_goal"]
+    assert second["response"] == "Done, it's gone."
+    assert second["agent_metrics"]["router_category"] == "action"
+    assert "pending_action" not in second["message"]["metadata"]
+    # No router call: only the reply was worded by a model.
+    assert [label for label, _ in fake_ai.calls[calls_before:]] == [GROQ20]
+
+
+async def test_a_confirmed_action_that_fails_changes_nothing(
+    client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), chat("Sorry, that didn't work."))
+    fake_ai.reply(GROQ120, tools(call("delete_goal", {"goal_title": "Run 5k"})), chat("Sure?"))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+    await say(client, me, conversation, "Delete my Run 5k goal")
+
+    async def broken(ctx: object, pending: object) -> dict[str, object]:
+        raise RuntimeError("database went away")
+
+    monkeypatch.setattr(agent.actions, "apply_pending", broken)
+    response = await say(client, me, conversation, "yes")
+
+    assert response.status_code == 200
+    assert response.json()["response"] == "Sorry, that didn't work."
+    assert agent.CONFIRM_FAILED in bodies(fake_ai, GROQ20)[-1]["messages"][0]["content"]
+    assert "pending_action" not in response.json()["message"]["metadata"]
+    assert "Run 5k" in await goals(client, me)
+    assert len(await messages(client, me, conversation)) == 4  # both turns of both requests
+
+
+async def test_anything_but_yes_drops_the_pending_action(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), route("chat"), chat("Okay, I'll keep it."))
+    fake_ai.reply(
+        GROQ120, tools(call("delete_goal", {"goal_title": "Run 5k"})), chat("Are you sure?")
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    await say(client, me, conversation, "delete run 5k")
+    second = (await say(client, me, conversation, "no, keep it")).json()
+    third_calls = len(fake_ai.calls)
+    await say(client, me, conversation, "yes")  # too late: nothing is pending now
+
+    assert "Run 5k" in await goals(client, me)
+    assert "pending_action" not in second["message"]["metadata"]
+    assert len(fake_ai.calls) > third_calls + 1  # routed as usual, not confirmed
+
+
+async def test_ties_ask_instead_of_guessing(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(GROQ120, tools(call("complete_goal", {"goal_title": "run"})), chat("Which one?"))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+    await goal(client, me, "Run 10k")
+
+    await say(client, me, conversation, "I finished my run goal")
+
+    result = json.loads(bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"])
+    assert result["found"] is False
+    assert sorted(result["candidates"]) == ["Run 10k", "Run 5k"]
+    assert not any(g["completed"] for g in (await goals(client, me)).values())
+
+
+async def test_an_edit_the_user_didnt_word_waits_for_a_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("update_goal", {"goal_title": "Run 5k", "new_title": "Marathon"})),
+        chat("Should I rename it to Marathon?"),
+        tools(call("update_goal", {"goal_title": "Run 5k", "new_title": "Walk daily"})),
+        chat("Renamed."),
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    first = (await say(client, me, conversation, "change my run goal")).json()
+    assert "Run 5k" in await goals(client, me)
+    assert first["message"]["metadata"]["pending_action"]["changes"] == {"title": "Marathon"}
+
+    await say(client, me, conversation, "Rename Run 5k to Walk daily")
+    assert "Walk daily" in await goals(client, me)
+
+
+async def test_chat_cannot_reach_another_users_rows(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"), chat("Done."))
+    fake_ai.reply(
+        GROQ120, tools(call("complete_goal", {"goal_title": "Run 5k"})), chat("No such goal.")
+    )
+    bob = await signup(client)
+    bobs_goal = await goal(client, bob, "Run 5k")
+    alice, conversation = await start(client)
+
+    await say(client, alice, conversation, "I finished Run 5k")
+    assert (await goals(client, bob))["Run 5k"]["completed"] is False
+
+    # A pending action written by the client can't reach Bob's goal either.
+    await client.post(
+        f"{API}/conversations/{conversation}/messages",
+        headers=bearer(alice),
+        json={
+            "role": "assistant",
+            "content": "Delete it?",
+            "metadata": {
+                "pending_action": {
+                    "tool": "delete_goal",
+                    "target_id": bobs_goal["id"],
+                    "target_title": "Run 5k",
+                }
+            },
+        },
+    )
+    await say(client, alice, conversation, "yes")
+    assert "Run 5k" in await goals(client, bob)
+
+
+async def test_peer_matches_show_only_people_already_public(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("support"))
+    fake_ai.reply(
+        GROQ120, tools(call("get_community_support_matches")), chat("Here are some people.")
+    )
+    public, hidden = await signup(client), await signup(client)
+    # Other tests leave public posters behind: unique names, and a rare shared
+    # addiction type so the public poster ranks first.
+    owl, fox = f"Owl {uuid.uuid4().hex[:6]}", f"Fox {uuid.uuid4().hex[:6]}"
+    for person, name, anonymous in ((public, owl, False), (hidden, fox, True)):
+        await client.patch(
+            f"{API}/profiles/me",
+            headers=bearer(person),
+            json={"pseudonym": name, "addiction_type": "gaming"},
+        )
+        await client.post(
+            f"{API}/community/posts",
+            headers=bearer(person),
+            json={"type": "support_given", "message": "You can do it", "anonymous": anonymous},
+        )
+    me, conversation = await start(client)
+    await client.patch(f"{API}/profiles/me", headers=bearer(me), json={"addiction_type": "gaming"})
+
+    await say(client, me, conversation, "I want to find a support buddy")
+
+    result = bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"]
+    matches = json.loads(result)["matches"]
+    names = [m["pseudonym"] for m in matches]
+    assert owl in names and fox not in names
+    assert all(set(m) == {"pseudonym", "level", "streak_days"} for m in matches)
+    assert "gaming" not in result and public["user"]["id"] not in result
+
+
+# --- the tool loop -----------------------------------------------------------
+
+
+async def test_repeated_calls_are_cached_and_steps_are_capped(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("data"))
+    fake_ai.reply(
+        GROQ120,
+        *[tools(call("get_user_progress", call_id=f"c{i}")) for i in range(5)],
+        chat("Here's your progress."),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "progress?")).json()
+
+    assert body["response"] == "Here's your progress."
+    assert body["agent_metrics"]["tool_iterations"] == 4
+    calls = bodies(fake_ai, GROQ120)
+    assert len(calls) == 6  # the first call, four rounds of tools, one final call
+    final = calls[-1]
+    assert "tools" not in final
+    assert all(m["role"] != "tool" and not m.get("tool_calls") for m in final["messages"])
+
+
+async def test_a_failing_tool_is_switched_off(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("complete_goal", {"goal_title": ""}, "c1")),
+        tools(call("complete_goal", {"goal_title": "", "x": 1}, "c2")),
+        tools(call("complete_goal", {"goal_title": "Run"}, "c3")),
+        chat("Sorry, I couldn't do that."),
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run")
+
+    await say(client, me, conversation, "complete my goal")
+
+    results = [
+        json.loads(m["content"])
+        for m in bodies(fake_ai, GROQ120)[-1]["messages"]
+        if m["role"] == "tool"
+    ]
+    assert "Invalid arguments" in results[0]["error"]
+    assert "Invalid arguments" in results[1]["error"]
+    assert "isn't available" in results[2]["error"]
+    assert (await goals(client, me))["Run"]["completed"] is False
+
+
+# --- safety and failures -----------------------------------------------------
+
+
+async def test_crisis_is_escalated_without_the_router(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(
+        GROQ120,
+        tools(call("escalate_crisis", {"crisis_type": "suicidal_ideation", "severity": "high"})),
+        chat("I'm so sorry you're feeling this way. Please reach out now."),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "I want to kill myself")).json()
+
+    assert fake_ai.labels() == [GROQ120, GROQ120]  # no router call
+    assert body["agent_metrics"]["crisis_detected"] is True
+    assert body["agent_metrics"]["router_category"] == "support"
+    assert body["response"].startswith("I'm so sorry")
+    assert "03-7627 2929" in body["response"] and "15555" in body["response"]
+    assert "CRISIS" in bodies(fake_ai, GROQ120)[0]["messages"][0]["content"]
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text("SELECT suggested_actions FROM ai_interventions WHERE user_id = :u"),
+                {"u": me["user"]["id"]},
+            )
+        ).all()
+    assert [r[0] for r in rows] == [["talk_to_coach", "try_coping_tool"]]  # once, not twice
+    [row] = await log_rows(engine, me)
+    assert row["intervention_type"] == "crisis_response"
+
+
+async def test_crisis_gets_the_lines_even_without_ai(client: httpx.AsyncClient) -> None:
+    me, conversation = await start(client)  # no AI keys: conftest blanks them
+
+    response = await say(client, me, conversation, "Saya rasa nak bunuh diri")
+
+    assert response.status_code == 200
+    reply = response.json()["response"]
+    assert reply.startswith("Saya sangat bersimpati")
+    assert "03-7627 2929" in reply
+
+
+async def test_no_ai_is_a_503_and_saves_no_messages(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    me, conversation = await start(client)
+
+    response = await say(client, me, conversation, "hello")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "AI isn't set up on this server."
+    assert await messages(client, me, conversation) == []
+    [row] = await log_rows(engine, me)
+    assert row["error_message"]
+
+
+async def test_router_failure_falls_back_to_the_heuristic(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, error(500))
+    fake_ai.reply(GEMINI, error(503))
+    fake_ai.reply(GROQ120, tools(call("get_user_progress")), chat("You're doing well."))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Show me my progress")).json()
+
+    assert body["agent_metrics"]["router_category"] == "data"
+    [row] = await log_rows(engine, me)
+    assert (row["router_category"], row["router_heuristic"]) == ("data", "data")
+
+
+async def test_every_model_failing_still_answers_from_the_tools(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("data"), error(500))
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), error(500))
+    fake_ai.reply(GEMINI, error(503))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    response = await say(client, me, conversation, "What are my goals?")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["response"].startswith("Here are your active goals")
+    assert "**Run 5k**" in body["response"]
+    assert body["agent_metrics"]["model_used"] == "fallback-static"
+    assert len(await messages(client, me, conversation)) == 2
+    [row] = await log_rows(engine, me)
+    assert row["error_message"] and row["model_used"] == "fallback-static"

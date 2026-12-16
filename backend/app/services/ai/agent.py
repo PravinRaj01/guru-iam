@@ -1,0 +1,328 @@
+"""One coach request, Layers 0 to 3 and the post-processing (AI_PLAN.md §3).
+
+    Layer 0  crisis phrases; a crisis is escalated here, whatever the model does
+    Layer 1  a pending confirmation, answered without a model; else the router
+    Layer 2  the language
+    Layer 3  chat route: one call, no tools; other routes: the tool loop
+    after    strip tool leaks; a reply from tool results if every model failed;
+             the crisis lines under the reply
+
+The tool loop follows Synapsed's `chat_agent.run()`: at most MAX_STEPS rounds
+of tool calls, then one call without tools; repeated calls come from a cache;
+a tool that fails twice is off for the rest of the request. Nothing here
+commits: the route saves everything in one transaction.
+"""
+
+import json
+import logging
+import uuid
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.chat import ChatMessage
+from app.models.profile import Profile
+from app.services import llm_gateway
+from app.services.ai import confirm, output, prompts, router, safety
+from app.services.ai.features import days_sober
+from app.services.ai.language import Language, detect_language, prompt_addition
+from app.services.ai.tools import actions, support
+from app.services.ai.tools.base import ToolContext
+from app.services.ai.tools.registry import TOOLS, ToolRunner, ToolUse, tools_for
+from app.services.llm_gateway import AINotConfigured, AllProvidersFailed, Completion, Deadline
+
+logger = logging.getLogger(__name__)
+
+MAX_STEPS = 4
+MESSAGE_CHARS = 2000
+HISTORY_MESSAGES = 10
+HISTORY_CHARS = 1500
+CHAT_MAX_TOKENS = 700
+TOOLS_MAX_TOKENS = 1000
+
+FINAL_NOTE = (
+    "That's all the looking up for this answer. Reply to the user now, using only the "
+    "results above."
+)
+CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
+
+
+@dataclass
+class ChatTurn:
+    reply: str
+    route: str
+    route_source: str
+    heuristic: str | None
+    language: Language
+    crisis: bool
+    router_ms: int = 0
+    steps: int = 0
+    uses: list[ToolUse] = field(default_factory=list)
+    completion: Completion | None = None  # the call that wrote the reply
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    pending: dict[str, Any] | None = None
+    intervention_type: str | None = None
+    failure: AllProvidersFailed | None = None  # every model failed: the reply is built in code
+
+    @property
+    def tools_used(self) -> list[str]:
+        return [u.name for u in self.uses]
+
+    @property
+    def model_label(self) -> str:
+        return self.completion.label if self.completion else "fallback-static"
+
+    def count(self, completion: Completion | None) -> None:
+        if completion is not None:
+            self.prompt_tokens += completion.prompt_tokens
+            self.completion_tokens += completion.completion_tokens
+
+
+def _tier(language: Language) -> str:
+    return "en" if language == "en" else "regional"
+
+
+def _system(profile: Profile | None, language: Language, crisis: bool) -> dict[str, str]:
+    text = prompts.coach_system(
+        # Both are typed by the user, so they're cleaned like any other input.
+        name=safety.sanitize_input(profile.pseudonym if profile else None, 40) or None,
+        days=days_sober(profile),
+        addiction=safety.sanitize_input(profile.addiction_type if profile else None, 40) or None,
+        level=profile.level if profile else 1,
+    )
+    if crisis:
+        text += prompts.COACH_CRISIS
+    return {"role": "system", "content": text + prompt_addition(language)}
+
+
+def _history(history: list[ChatMessage]) -> list[dict[str, Any]]:
+    """The last turns as plain text. User turns are cleaned again: older rows
+    were saved by the page, before the server checked them."""
+    turns = []
+    for message in history[-HISTORY_MESSAGES:]:
+        if message.role == "user":
+            content = safety.sanitize_input(message.content, HISTORY_CHARS)
+        elif message.role == "assistant":
+            content = message.content[:HISTORY_CHARS]
+        else:
+            continue
+        if content:
+            turns.append({"role": message.role, "content": content})
+    return turns
+
+
+def _assistant_turn(completion: Completion) -> dict[str, Any]:
+    return {
+        "role": "assistant",
+        "content": completion.text or None,
+        "tool_calls": [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {
+                    "name": call.name,
+                    "arguments": call.raw_arguments or json.dumps(call.arguments),
+                },
+                # Gemini refuses the next turn without its thought_signature.
+                **({"extra_content": call.extra} if call.extra else {}),
+            }
+            for call in completion.tool_calls
+        ],
+    }
+
+
+def plain_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The conversation without tool-call turns, for a call that offers no
+    tools: Groq answers 400 to tool messages then (Synapsed)."""
+    plain: list[dict[str, Any]] = []
+    for message in messages:
+        if message["role"] == "assistant" and message.get("tool_calls"):
+            asked = ", ".join(c["function"]["name"] for c in message["tool_calls"])
+            plain.append({"role": "assistant", "content": f"(looked up: {asked})"})
+        elif message["role"] == "tool":
+            plain.append(
+                {"role": "user", "content": f"Lookup result (data):\n{message['content']}"}
+            )
+        else:
+            plain.append(message)
+    return plain
+
+
+async def run(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    profile: Profile | None,
+    history: list[ChatMessage],
+    message: str,
+) -> ChatTurn:
+    """Answers `message` (already sanitised). `history` is the conversation so
+    far, oldest first. Raises AINotConfigured; every other model failure gives
+    a reply built in code."""
+    deadline = Deadline()
+    language = detect_language(message, profile.preferred_language if profile else None)
+    crisis = bool(safety.detect_crisis(message))
+    ctx = ToolContext(
+        db,
+        user_id,
+        profile,
+        language,
+        user_texts=[m.content for m in history if m.role == "user"] + [message],
+    )
+
+    # Layer 1a: a yes to the coach's last question runs the pending action.
+    pending = confirm.pending_from(history)
+    if pending is not None and not crisis and confirm.is_affirmative(message):
+        turn = await _confirmed(ctx, history, message, pending, deadline)
+    else:
+        decision = await router.classify(
+            message,
+            previous_reply=history[-1].content
+            if history and history[-1].role == "assistant"
+            else None,
+            crisis=crisis,
+            deadline=deadline,
+        )
+        turn = ChatTurn(
+            reply="",
+            route=decision.route,
+            route_source=decision.source,
+            heuristic=decision.heuristic,
+            language=language,
+            crisis=crisis,
+            router_ms=decision.latency_ms,
+        )
+        turn.count(decision.completion)
+        if crisis:  # Layer 0 escalates whatever the model does next
+            await support.escalate(ctx, "keyword_detected", "high")
+
+        messages = [
+            _system(profile, language, crisis),
+            *_history(history),
+            {"role": "user", "content": message},
+        ]
+        try:
+            if decision.route == "chat":
+                messages[0]["content"] += prompts.COACH_NO_TOOLS
+                completion = await llm_gateway.complete(
+                    messages,
+                    llm_gateway.chain(f"chat_{_tier(language)}"),
+                    max_tokens=CHAT_MAX_TOKENS,
+                    temperature=0.7,
+                    deadline=deadline,
+                )
+                turn.completion = completion
+                turn.count(completion)
+            else:
+                await _tool_loop(turn, ctx, messages, deadline)
+            turn.reply = output.sanitize_output(turn.completion.text if turn.completion else "")
+        except AllProvidersFailed as exc:
+            turn.failure = exc
+            turn.completion = None
+        except AINotConfigured:
+            if not crisis:
+                raise
+            # Someone in crisis still gets the lines, AI or not.
+            turn.completion = None
+
+    if not turn.reply:
+        if turn.crisis:
+            turn.reply = safety.CRISIS_OPENING[language]
+        elif ctx.pending is not None:
+            turn.reply = confirm.question(ctx.pending)
+        else:
+            turn.reply = output.fallback_from_tools(turn.uses)
+    if ctx.crisis_escalated or safety.asks_for_helpline(message):
+        turn.reply = f"{turn.reply}\n\n{safety.crisis_resources(language)}"
+    turn.pending = ctx.pending
+    turn.intervention_type = ctx.intervention_type
+    turn.crisis = turn.crisis or ctx.crisis_escalated
+    return turn
+
+
+async def _tool_loop(
+    turn: ChatTurn, ctx: ToolContext, messages: list[dict[str, Any]], deadline: Deadline
+) -> None:
+    tools = tools_for(turn.route)
+    runner = ToolRunner(ctx, tools)
+    turn.uses = runner.uses
+    schemas = [t.schema() for t in tools]
+    entries = llm_gateway.chain(f"tools_{_tier(turn.language)}")
+
+    async def call(choice: str | None) -> Completion:
+        offer = choice is not None
+        completion = await llm_gateway.complete(
+            messages if offer else plain_messages(messages),
+            entries,
+            tools=schemas if offer else None,
+            tool_choice=choice,
+            max_tokens=TOOLS_MAX_TOKENS,
+            temperature=0.3,
+            deadline=deadline,
+        )
+        turn.completion = completion
+        turn.count(completion)
+        return completion
+
+    # Data and action answers must come from a lookup, as before.
+    completion = await call("required" if turn.route in ("data", "action") else "auto")
+    while completion.tool_calls:
+        if turn.steps >= MAX_STEPS:
+            messages.append({"role": "user", "content": FINAL_NOTE})
+            await call(None)
+            return
+        turn.steps += 1
+        messages.append(_assistant_turn(completion))
+        for tool_call in completion.tool_calls:
+            result = await runner.run(tool_call.name, tool_call.arguments)
+            messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": result})
+        completion = await call("auto")
+
+
+async def _confirmed(
+    ctx: ToolContext,
+    history: list[ChatMessage],
+    message: str,
+    pending: dict[str, Any],
+    deadline: Deadline,
+) -> ChatTurn:
+    """Runs the confirmed action; the model only words the reply, and a fixed
+    reply stands in when no model answers."""
+    try:
+        async with ctx.db.begin_nested():
+            result = await actions.apply_pending(ctx, pending)
+    except Exception:  # as the tool runner does: the savepoint undid it, the reply says so
+        logger.exception("Confirmed action %s failed", pending.get("tool"))
+        result = {"done": False, "note": CONFIRM_FAILED}
+    name = str(pending.get("tool"))
+    turn = ChatTurn(
+        reply="",
+        route="action",
+        route_source="confirmation",
+        heuristic=None,
+        language=ctx.language,
+        crisis=False,
+        uses=[ToolUse(name, {"confirmed": True}, bool(result["done"]), False, result)]
+        if name in TOOLS
+        else [],
+    )
+    system = _system(ctx.profile, ctx.language, False)
+    system["content"] += prompts.COACH_NO_TOOLS
+    system["content"] += prompts.COACH_CONFIRMED.format(result=result["note"])
+    try:
+        completion = await llm_gateway.complete(
+            [system, *_history(history), {"role": "user", "content": message}],
+            llm_gateway.chain(f"chat_{_tier(ctx.language)}"),
+            max_tokens=CHAT_MAX_TOKENS,
+            temperature=0.5,
+            deadline=deadline,
+        )
+        turn.completion = completion
+        turn.count(completion)
+        turn.reply = output.sanitize_output(completion.text)
+    except AllProvidersFailed as exc:
+        turn.failure = exc
+    if not turn.reply:
+        turn.reply = result["note"]
+    return turn
