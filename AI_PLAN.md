@@ -496,9 +496,9 @@ and #9's cron see the same ones:
 | `declining_mood` | high, 0.4 | the last 3 check-ins this week average 2 or less |
 | `high_urges` / `moderate_urges` | high 0.5 / medium 0.25 | urges over 2 days average 7+ / 5+ |
 | `high_stress` / `poor_sleep` | high 0.4 / medium 0.3 | readings over 2 days: stress 8+ / under 5 h sleep |
-| `recent_relapse` | high, 0.35 | a relapse in 30 days |
-| `multiple_relapses` | critical, 0.5 | 2 or more relapses in 90 days |
-| `journal_sentiment_decline` | medium, 0.25 | 2 of the last 3 entries negative |
+| `recent_relapse` | high, 0.35 | a relapse in 30 days, logged since the last check-in |
+| `multiple_relapses` | critical, 0.5 | 2 or more relapses in 90 days, one logged since the last check-in |
+| `journal_sentiment_decline` | medium, 0.25 | 2 of the last 3 entries from the past week negative |
 | `milestone_approaching` | low, 0.15 | 2 days before to 1 day after 7, 14, 30, 60, 90, 180 or 365 days |
 
 A check-in opens when the score (the weights, capped at 1) reaches 0.4 or any signal is
@@ -515,16 +515,25 @@ high or critical. What changed from the Edge Functions, and why:
 - **A missing stress or sleep value isn't a 0.** A stress-only reading used to count as
   0 hours of sleep.
 - **A cooldown on demand too:** at least an hour, 6 hours for the "medium" frequency
-  setting and 24 for "low". A critical signal or a score of 0.7+ skips the frequency
-  cooldown but not the hour. The old route made a new check-in, and a model call, 5 minutes
-  after the last one was dismissed. The cooldown also caps model calls at one an hour per
-  user, so the route has no separate hourly limit.
+  setting and 24 for "low". A critical signal, or 0.7+ from risk signals alone, skips the
+  frequency cooldown but not the hour. The old route made a new check-in, and a model call,
+  5 minutes after the last one was dismissed. The cooldown also caps model calls at one an
+  hour per user, so the route has no separate hourly limit.
+- **Signals can't fire again and again** (found in review):
+  - Each relapse counts once: one logged before the last check-in has had its check-in.
+    Otherwise two relapses (critical) meant a check-in every hour for 90 days.
+  - Missed check-ins and inactivity never make a check-in urgent. All three score 0.75,
+    which skipped the frequency cooldown for anyone who only opened the dashboard.
+  - Journal sentiment looks at the past week. With no window, two heavy entries and then
+    silence fired for good.
+- **An unanswered check-in is shown for 3 days,** not forever: one from weeks ago would
+  talk about "the last couple of days".
 - **The settings are honoured:** `proactive_enabled: false` means no dialog at all.
 - **One check at a time per user** (a transaction-scoped advisory lock), so two open tabs
   can't both make one.
 - **The message** runs on the content chain in the user's preferred language, as plain
   text (markdown is stripped, the dialog shows text), with the old fixed message when no
-  model answers. The log row keeps signal names and the message length, not the message.
+  model answers. The default pseudonym "Anonymous" isn't used as a name ("Friend" instead). The log row keeps signal names and the message length, not the message.
 - **No push from the on-demand route.** Push, quiet hours and timezones belong to #9's
   cron, which calls the same service.
 

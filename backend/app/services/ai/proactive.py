@@ -16,6 +16,9 @@ both now see the same signals. Changes from the old code:
 - A cooldown applies on demand too: at least an hour, longer for the
   "low" and "medium" frequency settings. The old route made a new check-in
   and a model call every 5 minutes once the last one was dismissed.
+- Signals can't fire again and again: each relapse counts once, journal
+  sentiment looks at this week only, and only risk (not inactivity) makes a
+  check-in urgent enough to skip the frequency cooldown.
 """
 
 import re
@@ -52,7 +55,12 @@ MILESTONES = (7, 14, 30, 60, 90, 180, 365)
 
 # These add to the score but never open a check-in alone (see the docstring).
 SUPPORTING = frozenset({"chat_inactivity", "journal_inactivity", "milestone_approaching"})
+# Engagement, not risk: they never make a check-in urgent. All of them together
+# score 0.75, past URGENT_SCORE, which meant an hourly check-in for anyone who
+# only opened the dashboard.
+ENGAGEMENT = SUPPORTING | {"missed_check_ins"}
 
+SHOW_PENDING_FOR = timedelta(days=3)
 MIN_COOLDOWN = timedelta(hours=1)
 FREQUENCY_COOLDOWNS = {
     "low": timedelta(hours=24),
@@ -175,34 +183,43 @@ async def collect_signals(
     if sleep and mean(sleep) < 5:
         signals.append(RiskSignal("poor_sleep", "medium", 0.3, "Under 5 hours of sleep on average"))
 
-    # Relapses.
+    # Relapses, once each: a relapse logged before the last check-in has had one.
+    # Without this, two relapses (critical, so only the one-hour minimum applies)
+    # meant a check-in every hour for up to 90 days.
+    last = await last_check_in(db, user_id)
+    new_relapse = Relapse.user_id == user_id
+    if last is not None:
+        new_relapse = new_relapse & (Relapse.created_at > last)
+    if await _any(
+        db, select(Relapse.id).where(new_relapse, Relapse.relapse_date >= now - timedelta(days=30))
+    ):
+        signals.append(RiskSignal("recent_relapse", "high", 0.35, "A relapse in the last 30 days"))
     relapses_90 = await db.scalar(
         select(func.count(Relapse.id)).where(
             Relapse.user_id == user_id, Relapse.relapse_date >= now - timedelta(days=90)
         )
     )
-    if await _any(
-        db,
-        select(Relapse.id).where(
-            Relapse.user_id == user_id, Relapse.relapse_date >= now - timedelta(days=30)
-        ),
+    if (relapses_90 or 0) >= 2 and await _any(
+        db, select(Relapse.id).where(new_relapse, Relapse.relapse_date >= now - timedelta(days=90))
     ):
-        signals.append(RiskSignal("recent_relapse", "high", 0.35, "A relapse in the last 30 days"))
-    if (relapses_90 or 0) >= 2:
         signals.append(
             RiskSignal("multiple_relapses", "critical", 0.5, "Two or more relapses in 90 days")
         )
 
-    # Journal sentiment: two of the last three entries negative.
+    # Journal sentiment: two of the last three entries this week negative. With no
+    # window, two heavy entries and then silence fired for good.
     sentiments = (
         await db.scalars(
             select(JournalEntry.sentiment)
-            .where(JournalEntry.user_id == user_id)
+            .where(
+                JournalEntry.user_id == user_id,
+                JournalEntry.created_at >= now - timedelta(days=7),
+            )
             .order_by(JournalEntry.created_at.desc())
             .limit(3)
         )
     ).all()
-    if len(sentiments) >= 3 and sum(_negative(s) for s in sentiments) >= 2:
+    if sum(_negative(s) for s in sentiments) >= 2:
         signals.append(
             RiskSignal(
                 "journal_sentiment_decline",
@@ -243,9 +260,14 @@ class Assessment:
         return any(s.severity == "critical" for s in self.signals)
 
     @property
+    def risk(self) -> float:
+        """The score without the engagement signals."""
+        return min(1.0, sum(s.weight for s in self.signals if s.type not in ENGAGEMENT))
+
+    @property
     def urgent(self) -> bool:
         """Skips the frequency cooldown (not the one-hour minimum)."""
-        return self.critical or self.score >= URGENT_SCORE
+        return self.critical or self.risk >= URGENT_SCORE
 
     @property
     def primary(self) -> RiskSignal | None:
@@ -259,7 +281,7 @@ class Assessment:
         """The log row's intervention type, as the scheduled function named it."""
         if self.critical:
             return "critical_outreach"
-        if self.score >= URGENT_SCORE:
+        if self.urgent:
             return "high_priority_check_in"
         return self.primary.type if self.primary else "proactive_check"
 
@@ -315,20 +337,33 @@ async def cooling_down(
 ) -> bool:
     """True when the last check-in (of any kind) is too recent for a new one."""
     now = now or datetime.now(UTC)
-    last = await db.scalar(
-        select(func.max(AIIntervention.created_at)).where(AIIntervention.user_id == user_id)
-    )
+    last = await last_check_in(db, user_id)
     if last is None:
         return False
     wait = MIN_COOLDOWN if assessment.urgent else FREQUENCY_COOLDOWNS[frequency(profile)]
     return last > now - wait
 
 
-async def pending(db: AsyncSession, user_id: uuid.UUID) -> AIIntervention | None:
-    """The latest check-in the user hasn't answered yet."""
+async def last_check_in(db: AsyncSession, user_id: uuid.UUID) -> datetime | None:
+    """When the coach last checked in (of any kind, answered or not)."""
+    return await db.scalar(
+        select(func.max(AIIntervention.created_at)).where(AIIntervention.user_id == user_id)
+    )
+
+
+async def pending(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime | None = None
+) -> AIIntervention | None:
+    """The latest check-in the user hasn't answered, if it's recent enough to
+    still fit: one from weeks ago would talk about "the last couple of days"."""
+    since = (now or datetime.now(UTC)) - SHOW_PENDING_FOR
     return await db.scalar(
         select(AIIntervention)
-        .where(AIIntervention.user_id == user_id, AIIntervention.was_acknowledged.is_(False))
+        .where(
+            AIIntervention.user_id == user_id,
+            AIIntervention.was_acknowledged.is_(False),
+            AIIntervention.created_at >= since,
+        )
         .order_by(AIIntervention.created_at.desc())
         .limit(1)
     )
@@ -359,7 +394,9 @@ def _usable(text: str) -> str | None:
 
 
 def _name(profile: Profile | None) -> str:
-    return sanitize_input(profile.pseudonym if profile else None, 40) or "Friend"
+    """Signup stores "Anonymous" when no pseudonym is given; that isn't a name."""
+    name = sanitize_input(profile.pseudonym if profile else None, 40)
+    return name if name and name.lower() != "anonymous" else "Friend"
 
 
 def fallback_message(profile: Profile | None) -> str:

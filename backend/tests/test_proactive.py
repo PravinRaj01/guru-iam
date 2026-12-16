@@ -45,18 +45,20 @@ async def _user(
     sober_days: float = 0,
     preferences: dict | None = None,
     language: str = "en",
+    pseudonym: str = "Sam",
 ) -> dict:
     """A signed-up user whose account is `age_days` old."""
     session = await signup(client)
     await _sql(
         engine,
         "UPDATE profiles SET created_at = :created, sobriety_start_date = :sober, "
-        "pseudonym = 'Sam', preferred_language = :language, "
+        "pseudonym = :pseudonym, preferred_language = :language, "
         "notification_preferences = notification_preferences || CAST(:prefs AS jsonb) "
         "WHERE id = :id",
         created=_ago(days=age_days),
         sober=_ago(days=sober_days),
         language=language,
+        pseudonym=pseudonym,
         prefs=json.dumps(preferences or {}),
         id=session["user"]["id"],
     )
@@ -91,24 +93,32 @@ async def _chat(engine: AsyncEngine, user: dict) -> None:
     )
 
 
-async def _journal(engine: AsyncEngine, user: dict, sentiment: dict | None = None) -> None:
+async def _journal(
+    engine: AsyncEngine, user: dict, sentiment: dict | None = None, *, days_ago: float = 0
+) -> None:
     await _sql(
         engine,
-        "INSERT INTO journal_entries (id, user_id, content, sentiment) "
-        "VALUES (:id, :user, 'entry', CAST(:sentiment AS jsonb))",
+        "INSERT INTO journal_entries (id, user_id, content, sentiment, created_at) "
+        "VALUES (:id, :user, 'entry', CAST(:sentiment AS jsonb), :at)",
         id=uuid.uuid4(),
         user=_id(user),
         sentiment=json.dumps(sentiment) if sentiment is not None else None,
+        at=_ago(days=days_ago),
     )
 
 
-async def _relapse(engine: AsyncEngine, user: dict, days_ago: float) -> None:
+async def _relapse(
+    engine: AsyncEngine, user: dict, days_ago: float, *, logged_days_ago: float = 0
+) -> None:
+    """A relapse on `days_ago`, entered in the app `logged_days_ago`."""
     await _sql(
         engine,
-        "INSERT INTO relapses (id, user_id, relapse_date) VALUES (:id, :user, :at)",
+        "INSERT INTO relapses (id, user_id, relapse_date, created_at) "
+        "VALUES (:id, :user, :at, :logged)",
         id=uuid.uuid4(),
         user=_id(user),
         at=_ago(days=days_ago),
+        logged=_ago(days=logged_days_ago),
     )
 
 
@@ -264,6 +274,31 @@ async def test_relapses(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
     assert await _signals(engine, older) == {"multiple_relapses"}
 
 
+async def test_a_relapse_gets_one_check_in(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
+    """Two relapses are critical, which skips the frequency cooldown: counted
+    again on every visit, they meant a check-in every hour for 90 days."""
+    me = await _user(client, engine)
+    await _relapse(engine, me, days_ago=5, logged_days_ago=5)
+    await _relapse(engine, me, days_ago=40, logged_days_ago=40)
+    await _old_intervention(engine, me, days=4)  # the check-in after them
+    assert await _signals(engine, me) == set()
+
+    await _relapse(engine, me, days_ago=1)  # a new one counts again
+    assert await _signals(engine, me) == {"recent_relapse", "multiple_relapses"}
+
+
+async def test_old_journal_entries_dont_count(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    me = await _user(client, engine)
+    await _journal(engine, me, {"label": "negative", "score": 0.9}, days_ago=9)
+    await _journal(engine, me, {"label": "negative", "score": 0.8}, days_ago=8)
+    assert await _signals(engine, me) == set()
+    await _journal(engine, me, {"label": "negative", "score": 0.7}, days_ago=1)
+    await _journal(engine, me, {"label": "negative", "score": 0.7})
+    assert await _signals(engine, me) == {"journal_sentiment_decline"}
+
+
 async def test_negative_journal_entries_by_label_and_the_old_shape(
     client: httpx.AsyncClient, engine: AsyncEngine
 ) -> None:
@@ -313,6 +348,25 @@ def test_the_most_serious_signal_leads() -> None:
         [_signal("chat_inactivity", "medium", 0.25), _signal("missed_check_ins", "medium", 0.3)]
     )
     assert by_weight.primary and by_weight.primary.type == "missed_check_ins"
+
+
+def test_only_risk_makes_a_check_in_urgent() -> None:
+    inactive = proactive.assess(
+        [
+            _signal("missed_check_ins", "medium", 0.3),
+            _signal("chat_inactivity", "medium", 0.25),
+            _signal("journal_inactivity", "low", 0.2),
+        ]
+    )
+    assert inactive.score == 0.75
+    assert inactive.needed and not inactive.urgent
+    assert inactive.kind == "missed_check_ins"
+
+    struggling = proactive.assess(
+        [_signal("high_urges", "high", 0.5), _signal("high_stress", "high", 0.4)]
+    )
+    assert struggling.urgent
+    assert struggling.kind == "high_priority_check_in"
 
 
 def test_one_high_signal_is_enough() -> None:
@@ -371,7 +425,7 @@ async def test_a_check_in_is_made_logged_and_then_returned(
     system = _system(fake_ai)
     assert "checking in with Sam" in system
     assert "haven't done a daily check-in" in system
-    assert "hard stretch" in system  # 0.75 is past the urgent line
+    assert "hard stretch" not in system  # inactivity alone isn't urgent
     assert "Bahasa Melayu" not in system
 
     [log] = await _logs(engine, me)
@@ -380,7 +434,7 @@ async def test_a_check_in_is_made_logged_and_then_returned(
     assert log["input_summary"] == "missed_check_ins, chat_inactivity, journal_inactivity"
     assert log["response_summary"] == f"message, {len(REPLY)} chars"
     assert log["intervention_triggered"] is True
-    assert log["intervention_type"] == "high_priority_check_in"
+    assert log["intervention_type"] == "missed_check_ins"
 
     again = (await client.post(CHECK, headers=bearer(me))).json()
     assert again == {
@@ -462,6 +516,27 @@ async def test_urgent_risk_skips_the_frequency_cooldown_but_not_the_hour(
         assert "more than one relapse" in _system(fake_ai)
 
 
+async def test_inactivity_waits_for_the_frequency_cooldown(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    me = await _user(client, engine, age_days=10)
+    await _old_intervention(engine, me, hours=2)
+    body = (await client.post(CHECK, headers=bearer(me))).json()
+    assert body == {**QUIET, "risk_score": 0.75, "signals_detected": 3}
+    assert fake_ai.calls == []
+
+
+@pytest.mark.parametrize(("days_ago", "shown"), [(1, True), (4, False)])
+async def test_old_unanswered_check_ins_arent_shown(
+    client: httpx.AsyncClient, engine: AsyncEngine, days_ago: float, shown: bool
+) -> None:
+    me = await _user(client, engine)
+    await _old_intervention(engine, me, acknowledged=False, days=days_ago)
+    body = (await client.post(CHECK, headers=bearer(me))).json()
+    assert body["needs_intervention"] is shown
+    assert body.get("is_existing") is (True if shown else None)
+
+
 async def test_turned_off_in_settings(
     client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
 ) -> None:
@@ -481,6 +556,14 @@ async def test_without_ai_the_fixed_message_stands_in(
     [log] = await _logs(engine, me)
     assert log["response_summary"] == "fixed answer: no model answered"
     assert log["error_message"]
+
+
+async def test_anonymous_isnt_used_as_a_name(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    me = await _user(client, engine, age_days=5, pseudonym="Anonymous")
+    body = (await client.post(CHECK, headers=bearer(me))).json()
+    assert body["intervention"]["message"].startswith("Hey Friend, I noticed")
 
 
 async def test_the_users_language_is_used(
