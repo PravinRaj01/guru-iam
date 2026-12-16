@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { listBiometricLogs } from "@/services/wearablesService";
 import { auth } from "@/services/authService";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,15 +21,7 @@ export const HealthStatusCard = () => {
       const weekAgo = new Date();
       weekAgo.setDate(weekAgo.getDate() - 7);
 
-      const { data, error } = await supabase
-        .from("biometric_logs")
-        .select("*")
-        .eq("user_id", user.id)
-        .gte("logged_at", weekAgo.toISOString())
-        .order("logged_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
+      return listBiometricLogs({ since: weekAgo.toISOString() });
     },
     refetchOnWindowFocus: true,
   });
