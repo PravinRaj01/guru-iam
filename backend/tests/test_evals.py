@@ -139,12 +139,15 @@ def test_coach_cases_are_checkable() -> None:
             assert case.effect, f"{case.id}: an action needs an effect"
 
 
-def test_unknown_tools_and_effects_are_refused() -> None:
+def test_unknown_tools_effects_and_addictions_are_refused() -> None:
     base = {"id": "z", "message": "hi", "kind": "chat", "routes": ["chat"]}
     with pytest.raises(ValueError, match="unknown tools"):
         datasets.CoachCase.model_validate({**base, "tools": ["get_everything"]})
     with pytest.raises(ValueError, match="unknown effects"):
         datasets.CoachCase.model_validate({**base, "effect": {"goal_eaten": "x"}})
+    # The seed writes it to profiles, whose check constraint takes only these.
+    with pytest.raises(ValueError, match="addiction must be one of"):
+        datasets.UrgeCase.model_validate({"id": "u", "message": "m", "addiction": "cannabis"})
 
 
 def test_language_set_is_all_right() -> None:

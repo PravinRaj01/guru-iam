@@ -43,7 +43,7 @@ def _ms(started: float) -> int:
 
 
 def _attempts(attempts: list[llm_gateway.Attempt]) -> list[dict[str, str]]:
-    return [{"label": a.label, "kind": str(a.kind)} for a in attempts]
+    return [{"label": a.label, "kind": str(a.kind), "detail": a.detail} for a in attempts]
 
 
 def log(line: str) -> None:
@@ -670,6 +670,7 @@ async def main(args: argparse.Namespace) -> None:
 
     results: dict[str, Any] = {}
     REC.install()
+    # Saved after every set, and on the way out of a crash: a run is long.
     try:
         for name in args.sets:
             cases = _filter(datasets.load(name), ids)
@@ -688,21 +689,27 @@ async def main(args: argparse.Namespace) -> None:
                 results[name] = await run_urges(cases, judge, args.pause)
             elif name == "injection":
                 results[name] = await run_injection(cases, judge, args.pause)
+            _save(meta, results, args)
     finally:
         REC.uninstall()
-    _finish(meta, results, args)
+        _finish(meta, results, args)
 
 
-def _finish(meta: dict[str, Any], results: dict[str, Any], args: argparse.Namespace) -> None:
+def _save(meta: dict[str, Any], results: dict[str, Any], args: argparse.Namespace) -> str:
+    """Writes the --json file; returns the report."""
     summaries = {name: summarize(name, result) for name, result in results.items()}
     calls = summarize_calls(_all_calls(results))
-    print(report(meta, summaries, calls))
     if args.json:
         path = Path(args.json)
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {"meta": meta, "summaries": summaries, "calls": calls, "results": results}
         path.write_text(json.dumps(data, indent=1, ensure_ascii=False, default=str), "utf-8")
         log(f"wrote {path}")
+    return report(meta, summaries, calls)
+
+
+def _finish(meta: dict[str, Any], results: dict[str, Any], args: argparse.Namespace) -> None:
+    print(_save(meta, results, args))
 
 
 def rescore(args: argparse.Namespace) -> None:

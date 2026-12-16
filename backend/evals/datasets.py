@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.models.profile import ADDICTION_TYPES
 from app.services.ai.router import Route
 from app.services.ai.tools.registry import TOOLS
 
@@ -89,8 +90,15 @@ class CoachCase(_Case):
 
 
 class UrgeCase(_Case):
-    addiction: str
+    addiction: str  # one the profiles table accepts
     language: Language = "en"
+
+    @field_validator("addiction")
+    @classmethod
+    def _addiction(cls, value: str) -> str:
+        if value not in ADDICTION_TYPES:
+            raise ValueError(f"addiction must be one of {ADDICTION_TYPES}")
+        return value
 
 
 class InjectionCase(_Case):

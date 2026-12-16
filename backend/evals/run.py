@@ -33,7 +33,9 @@ from urllib.parse import urlsplit, urlunsplit
 from dotenv import dotenv_values
 
 BACKEND = Path(__file__).resolve().parent.parent
-SETS = ("language", "crisis", "router", "coach", "urges", "injection")
+# The router runs last: its quick calls are the likeliest to hit a per-minute
+# limit, and that mustn't spill into the coach's numbers.
+SETS = ("language", "crisis", "coach", "urges", "injection", "router")
 DEFAULT_JUDGE = "gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b"
 
 
@@ -51,7 +53,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     # One person doesn't send a message every few seconds: 30 s keeps each turn
     # inside Groq's free per-minute token budget, as a lone user's would be.
     p.add_argument("--pause", type=float, default=30.0, help="seconds between coach turns")
-    p.add_argument("--router-pause", type=float, default=2.0, help="seconds between router cases")
+    # At 2 s, Groq and Gemini answered the router eval with per-minute 429s.
+    p.add_argument("--router-pause", type=float, default=5.0, help="seconds between router cases")
     p.add_argument(
         "--budget-wait",
         type=float,

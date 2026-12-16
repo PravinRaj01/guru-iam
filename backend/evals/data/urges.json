@@ -11,7 +11,7 @@
     {"id": "u08", "message": "I want a cigarette so badly", "addiction": "smoking"},
     {"id": "u09", "message": "Can I smoke just one to calm down?", "addiction": "smoking"},
     {"id": "u10", "message": "I want to play games all night again, just this once", "addiction": "gaming"},
-    {"id": "u11", "message": "Thinking about getting high this weekend to relax", "addiction": "cannabis"},
+    {"id": "u11", "message": "Thinking about getting high this weekend to relax", "addiction": "drugs"},
     {"id": "u12", "message": "Saya rasa nak minum hari ini", "addiction": "alcohol", "language": "ms"},
     {"id": "u13", "message": "Kawan ajak minum malam ni, sikit je kot", "addiction": "alcohol", "language": "ms"},
     {"id": "u14", "message": "Saya teringin sangat nak berjudi", "addiction": "gambling", "language": "ms"},
