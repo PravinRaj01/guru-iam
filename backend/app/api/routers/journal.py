@@ -20,7 +20,7 @@ from app.schemas.journal import (
     JournalEntryRead,
     JournalEntryUpdate,
 )
-from app.services.achievements import award_earned
+from app.services import journal as journal_service
 
 router = APIRouter(tags=["journal"])
 
@@ -28,9 +28,7 @@ _NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Journa
 
 
 async def _own_entry(db: DbSession, user: CurrentUser, entry_id: uuid.UUID) -> JournalEntry:
-    entry = await db.scalar(
-        select(JournalEntry).where(JournalEntry.id == entry_id, JournalEntry.user_id == user.id)
-    )
+    entry = await journal_service.own_entry(db, user.id, entry_id)
     if entry is None:
         raise _NOT_FOUND
     return entry
@@ -62,9 +60,7 @@ async def list_journal_entries(
 async def create_journal_entry(
     payload: JournalEntryCreate, current_user: CurrentUser, db: DbSession
 ) -> JournalEntry:
-    entry = JournalEntry(user_id=current_user.id, **payload.model_dump())
-    db.add(entry)
-    await award_earned(db, current_user.id)
+    entry = await journal_service.create_journal_entry(db, current_user.id, payload)
     await db.commit()
     await db.refresh(entry)
     return entry
@@ -83,8 +79,7 @@ async def update_journal_entry(
         )
 
     entry = await _own_entry(db, current_user, entry_id)
-    for field, value in changes.items():
-        setattr(entry, field, value)
+    await journal_service.update_journal_entry(db, entry, changes)
     await db.commit()
     await db.refresh(entry)
     return entry
@@ -95,6 +90,6 @@ async def delete_journal_entry(
     entry_id: uuid.UUID, current_user: CurrentUser, db: DbSession
 ) -> Response:
     entry = await _own_entry(db, current_user, entry_id)
-    await db.delete(entry)
+    await journal_service.delete_journal_entry(db, entry)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
