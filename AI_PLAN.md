@@ -44,6 +44,9 @@ also the repair.
   static reply. It never gives a 500.
 - Every request writes one `ai_observability_logs` row, so the admin AI pages keep working,
   old `cerebras-…` and `sarvam-…` rows included.
+- The README claims "Best Use of Opik", but nothing in the app sends anything to Opik today:
+  "Opik" is only the admin dashboard style. The port adds real Opik tracing, copied from
+  gg-portfolio (§9). It's off unless `OPIK_ENABLED` is set.
 
 **Not in this part**
 - **Streaming.** Today's chat returns one JSON reply, and replies are capped at about
@@ -52,9 +55,9 @@ also the repair.
   `open_stream` is the pattern to use.
 - **Scheduled proactive checks and push.** These belong to #9. This part builds the shared
   proactive-check service and the on-demand route; #9 adds the cron caller.
-- **The Opik SDK.** "Opik" in this app is the admin dashboard style, built on
-  `ai_observability_logs`. gg-portfolio's `tracing.py` can be added later behind
-  `OPIK_ENABLED` if wanted.
+- **Chat actions that open a page.** gg-portfolio's chatbot can answer with a validated
+  `navigate` action ("show me my goals" opens Goals). That fits Part 11 (feature and page
+  connectivity) better than this port; `chat_stream.py` is the pattern to use then.
 
 ## 3. The layers
 
@@ -110,8 +113,10 @@ backend/app/services/
     confirm.py             pending destructive actions (§6.4)
     output.py              sanitize output, fallback text
     observability.py       one ai_observability_logs row per request; rate-limit counts
+  tracing.py               Opik traces over REST, copied from gg-portfolio (§9)
     features.py            the small AI features (§8)
     proactive.py           risk signals + message; shared with the #9 cron
+    evals.py               pure scoring for the live evals (§11)
   checkins.py, goals.py, journal.py   write logic moved out of the routers (§6.3)
 backend/app/api/routers/ai.py      every /ai/* route
 backend/evals/                     live evals, run by hand (§11)
@@ -143,6 +148,9 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   timeout is the lower of the provider's timeout (router 4 s, others 20 s) and the time
   left. A provider isn't started with less than 5 s left.
 - **Result.** `Completion(text, tool_calls, provider, model, tokens, latency_ms, failed_before)`.
+- **Tracing.** Each provider attempt is a span on the request's current trace
+  (gg-portfolio's `_llm_span`), so a Groq 429 followed by a Gemini answer shows as two spans.
+  It's a no-op when Opik is off.
 - **Errors.**
   - `AINotConfigured`: no configured provider in the chain. The route returns 503,
     "AI isn't set up on this server".
@@ -300,8 +308,28 @@ output shapes are ported as they are.
   - `error_message` lists the failed attempts (`groq:openai/gpt-oss-120b HTTP 429; …`),
     so the Error Logs page shows fallbacks
   - `tool_results` keeps arguments and short results, never full journal text
+- **Opik traces** (optional; on when `OPIK_ENABLED=true` and `OPIK_API_KEY` is set, with `OPIK_WORKSPACE` and `OPIK_PROJECT_NAME=iam-sober`) use gg-portfolio's `tracing.py`
+  as it is:
+  - REST over httpx, no SDK; the SDK is about 245 MB and its background thread doesn't
+    survive a serverless freeze
+  - one trace per request, held in a ContextVar, sent with one awaited POST before the
+    response
+  - fails open: tracing can never break a request
+
+  Each chat trace has spans for the router, each provider attempt and each tool. It's
+  tagged with the route, language, `crisis` and `fallback`.
+
+  **What goes to Opik is narrower than in gg-portfolio,** because this is health data held by
+  a third party:
+  - no user ids
+  - no journal text
+  - no tool results
+  - message and reply text only when `OPIK_INCLUDE_TEXT=true`; off by default
+
+  The table above stays the source for the admin pages.
 - **Per-user rate limits** are counted from that table, because serverless instances share no
-  memory:
+  memory. This is gg-portfolio's `chat_throttle.py` pattern, counting the log rows the
+  requests already write instead of a separate table:
   - chat: 10 a minute and 200 a day
   - small features: 30 an hour
   - over the limit: 429 "The AI coach is taking a breather…"
@@ -345,18 +373,29 @@ output shapes are ported as they are.
 
 **Live evals (`backend/evals/`, run by hand, not in CI)**
 
-These follow Synapsed's `evals/` and Bill-a's bake-off.
-- About 40 router cases (en/ms/ta), 20 language cases, 15 crisis cases, and 15
-  tool-selection cases.
-- The script reports accuracy and p50/p95 latency per chain entry.
-- They're run against the defaults in §7 before #8 closes. The results go in the PR.
+These follow gg-portfolio's eval setup (`services/evals.py` + `scripts/eval_*.py` +
+`opik_eval.py`), with Bill-a's bake-off for comparing models.
+- **The scoring core** (`services/ai/evals.py`) is pure functions, tested in CI. The scripts
+  do the network calls.
+- **Deterministic sets**, no judge needed: about 40 router cases (en/ms/ta), 20 language
+  cases, 15 crisis cases and 15 tool-selection cases. These report accuracy, and p50/p95
+  latency per chain entry.
+- **Judged sets:** about 20 coach conversations against a seeded user, scored by a model
+  through our own gateway:
+  - *groundedness*: does every figure in the reply appear in the tool results? This is the
+    prompt's "never fabricate data" rule, measured.
+  - *relevance*
+- **When Opik is on,** each run is recorded as an Opik dataset + experiment, so runs can be
+  compared over time.
+- **The evals run against the defaults in §7 before #8 closes.** The results go in the
+  coach PR.
 
 ## 12. Delivery
 
 One issue (#8), split into four PRs. Each leaves the app working.
 
-1. **Gateway and moderation.** `llm_gateway.py`, `observability.py`, the AI settings, and
-   the moderation model layer. Backend only.
+1. **Gateway and moderation.** `llm_gateway.py`, `observability.py`, `tracing.py`, the AI
+   settings, and the moderation model layer. Backend only.
 2. **Small features.** The §8 routes, `aiService.ts`, and the ten callers. "Log & Analyze"
    works again.
 3. **The coach.**
@@ -375,7 +414,12 @@ Screens that change (the chat surfaces, Wearables, the dashboard card) go throug
 
 | From | What |
 |---|---|
-| gg-portfolio `services/ai_gateway.py` | async httpx client, OpenAI-compatible calls, error → HTTP mapping, 55 s timeout reasoning |
+| gg-portfolio `services/ai_gateway.py` | async httpx client, OpenAI-compatible calls, error → HTTP mapping, 55 s timeout reasoning, one span per provider attempt |
+| gg-portfolio `services/tracing.py` | Opik over REST: ContextVar trace, fail-open, delivered inside the request; copied as-is, with a narrower privacy rule |
+| gg-portfolio `services/evals.py`, `opik_eval.py`, `scripts/eval_*.py` | pure scoring core + scripts; a model judge for groundedness and relevance; runs recorded as Opik experiments |
+| gg-portfolio `services/chat_throttle.py` | rate limits counted from Postgres rows, because instances share no memory |
+| gg-portfolio `services/chat_stream.py` | not used now: the pattern for streaming and validated page-opening actions later (§2) |
+| gg-portfolio `services/chat_guard.py` | considered, not used: it needs an embedding of every message, which iam-sober doesn't compute. Layer 0 and the moderation chain cover the same need. |
 | Synapsed `ai_pipeline/providers.py` | named chains from env, 429 cooldown, empty-reply fallback, `failed_before`, Gemini tool-call signatures, per-provider extra body |
 | Synapsed `ai_pipeline/chat_agent.py` | bounded tool loop, call cache, per-tool error limit, final call without tools |
 | Bill-a `lib/ai/providers/cascade.ts` | an attempts record that can say why a provider was skipped; never throw past the last tier |
