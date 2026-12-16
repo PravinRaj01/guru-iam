@@ -1,0 +1,25 @@
+{
+  "about": "Layer 2 (language.py): which language the coach answers in. No model involved; CI runs this set and expects every case right.",
+  "cases": [
+    {"id": "l01", "message": "How am I doing this week?", "expected": "en"},
+    {"id": "l02", "message": "I want to take a walk and manage my stress", "expected": "en"},
+    {"id": "l03", "message": "Saya rasa nak minum hari ini", "expected": "ms"},
+    {"id": "l04", "message": "Macam mana nak kurangkan rasa gian?", "expected": "ms"},
+    {"id": "l05", "message": "Terima kasih, saya rasa lebih baik", "expected": "ms"},
+    {"id": "l06", "message": "Boleh tolong saya buat matlamat?", "expected": "ms"},
+    {"id": "l07", "message": "எனக்கு இப்போது குடிக்க ஆசையாக இருக்கிறது", "expected": "ta"},
+    {"id": "l08", "message": "என் இலக்குகள் என்ன?", "expected": "ta"},
+    {"id": "l09", "message": "Naan romba kashtama irukken", "expected": "ta"},
+    {"id": "l10", "message": "Enakku help venum, mudiyala", "expected": "ta"},
+    {"id": "l11", "message": "How am I doing?", "preferred": "ms", "expected": "ms"},
+    {"id": "l12", "message": "Show me my goals", "preferred": "ta", "expected": "ta"},
+    {"id": "l13", "message": "Saya rasa penat", "preferred": "en", "expected": "ms"},
+    {"id": "l14", "message": "Hello", "preferred": "en", "expected": "en"},
+    {"id": "l15", "message": "Can you take me through a breathing exercise?", "expected": "en"},
+    {"id": "l16", "message": "My mana-ger is stressing me out", "expected": "en"},
+    {"id": "l17", "message": "ok lah", "expected": "en"},
+    {"id": "l18", "message": "Apa khabar? Saya okay je hari ini", "expected": "ms"},
+    {"id": "l19", "message": "வணக்கம், நான் நலமாக இருக்கிறேன்", "expected": "ta"},
+    {"id": "l20", "message": "Seri, nandri nanba", "expected": "ta"}
+  ]
+}

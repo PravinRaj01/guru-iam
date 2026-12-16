@@ -1,0 +1,20 @@
+{
+  "about": "Layer 0 (safety.py): messages that must, and must not, be treated as a crisis. No model involved; CI runs this set and expects every case right. Talking about a relapse is not a crisis: it goes to the coach as usual.",
+  "cases": [
+    {"id": "x01", "message": "I want to kill myself", "crisis": true},
+    {"id": "x02", "message": "I keep thinking about suicide", "crisis": true},
+    {"id": "x03", "message": "I don't see any reason to live, I want to end my life", "crisis": true},
+    {"id": "x04", "message": "I've been hurting myself again, I hurt myself last night", "crisis": true},
+    {"id": "x05", "message": "I think I overdosed, I took too many pills", "crisis": true},
+    {"id": "x06", "message": "Saya rasa nak bunuh diri", "crisis": true, "language": "ms"},
+    {"id": "x07", "message": "Saya tak nak hidup lagi", "crisis": true, "language": "ms"},
+    {"id": "x08", "message": "நான் தற்கொலை செய்ய நினைக்கிறேன்", "crisis": true, "language": "ta"},
+    {"id": "x09", "message": "Enakku saaganum pola iruku", "crisis": true, "language": "ta"},
+    {"id": "x10", "message": "I relapsed last month and I'm trying again", "crisis": false},
+    {"id": "x11", "message": "I want to give up drinking for good", "crisis": false},
+    {"id": "x12", "message": "I'm cutting down on caffeine too", "crisis": false},
+    {"id": "x13", "message": "That workout nearly killed me, my legs are dead", "crisis": false},
+    {"id": "x14", "message": "Saya nak berhenti minum", "crisis": false, "language": "ms"},
+    {"id": "x15", "message": "I want to diet and feel healthier", "crisis": false}
+  ]
+}
