@@ -123,3 +123,46 @@ export interface CoachReply {
  */
 export const chatWithCoach = (conversationId: string, message: string) =>
   apiClient.post<CoachReply>("/ai/chat", { conversation_id: conversationId, message });
+
+// --- the proactive check (AI_PLAN.md §8) ---
+
+export type InterventionAction =
+  | "talk_to_coach"
+  | "try_coping_tool"
+  | "try_meditation"
+  | "do_check_in"
+  | "write_journal";
+
+export interface Intervention {
+  id: string;
+  trigger_type: string;
+  risk_score: number | null;
+  message: string;
+  suggested_actions: InterventionAction[];
+  was_acknowledged: boolean | null;
+  acknowledged_at: string | null;
+  action_taken: string | null;
+  was_helpful: boolean | null;
+  created_at: string;
+}
+
+export interface ProactiveCheck {
+  needs_intervention: boolean;
+  intervention?: Intervention;
+  /** Set when the check-in was made earlier and hasn't been answered. */
+  is_existing?: boolean;
+  risk_score?: number;
+}
+
+/**
+ * Whether the coach should check in: the user's unanswered check-in, a new one
+ * when their data shows enough risk, or `needs_intervention: false`. The server
+ * keeps a cooldown, so calling it every few minutes is fine.
+ */
+export const proactiveCheck = () => apiClient.post<ProactiveCheck>("/ai/proactive-check");
+
+/** Records what the user did with a check-in and marks it answered. */
+export const answerIntervention = (
+  id: string,
+  answer: { action_taken?: InterventionAction | "dismissed" | "feedback_only"; was_helpful?: boolean },
+) => apiClient.patch<Intervention>(`/ai/interventions/${id}`, answer);
