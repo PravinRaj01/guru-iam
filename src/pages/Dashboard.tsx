@@ -138,7 +138,7 @@ const Dashboard = () => {
             <div className="hidden sm:flex items-center gap-2">
               <StorageImage
                 bucket="logos"
-                path="logo.png"
+                path="logo.webp"
                 alt="I Am Sober Logo"
                 className="h-8 w-auto"
               />

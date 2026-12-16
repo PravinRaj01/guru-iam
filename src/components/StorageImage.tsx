@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 
+// The images that used to live in Supabase Storage are served from
+// public/logos/ and public/illustrations/.
 interface StorageImageProps {
   bucket: 'logos' | 'illustrations';
   path: string;
@@ -13,29 +13,16 @@ interface StorageImageProps {
 const StorageImage = ({ bucket, path, alt, className, fallback }: StorageImageProps) => {
   const [error, setError] = useState(false);
 
-  const { data: imageUrl, isLoading } = useQuery({
-    queryKey: ['storage-image', bucket, path],
-    queryFn: async () => {
-      const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-      return data.publicUrl;
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <div className={`${className} animate-pulse bg-muted rounded-lg`} />
-    );
-  }
-
-  if (error || !imageUrl) {
+  if (error) {
     return fallback ? <>{fallback}</> : null;
   }
 
   return (
-    <img 
-      src={imageUrl} 
-      alt={alt} 
+    <img
+      src={`/${bucket}/${path}`}
+      alt={alt}
       className={className}
+      decoding="async"
       onError={() => setError(true)}
     />
   );

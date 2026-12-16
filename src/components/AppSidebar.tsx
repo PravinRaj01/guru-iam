@@ -2,7 +2,6 @@ import { Home, Heart, BookOpen, Target, Activity, TrendingUp, Settings, Trophy, 
 import { NavLink } from "react-router-dom";
 import { useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import StorageImage from "@/components/StorageImage";
 import { useSidebarOrder } from "@/hooks/useSidebarOrder";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -39,7 +38,6 @@ const allMenuItems: Array<{ titleKey: TranslationKey; title: string; url: string
 export function AppSidebar() {
   const { state, toggleSidebar, open, setOpen, openMobile, setOpenMobile, isMobile } = useSidebar();
   const collapsed = state === "collapsed";
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [isDevUnlocked, setIsDevUnlocked] = useState(false);
   const { order } = useSidebarOrder();
   const { t } = useLanguage();
@@ -72,32 +70,6 @@ export function AppSidebar() {
     return [dashboard, ...orderedItems, ...newItems, settings];
   }, [order]);
 
-  // Fetch logo from storage
-  useEffect(() => {
-    const fetchLogo = async () => {
-      try {
-        const { data: pubData } = supabase.storage.from('logos').getPublicUrl('logo.png');
-        if (pubData?.publicUrl) {
-          setLogoUrl(pubData.publicUrl);
-          return;
-        }
-      } catch (e) {
-        // ignore
-      }
-
-      try {
-        const { data: files } = await supabase.storage.from('logos').list();
-        if (files && files.length > 0) {
-          const { data } = supabase.storage.from('logos').getPublicUrl(files[0].name);
-          setLogoUrl(data?.publicUrl ?? null);
-        }
-      } catch (e) {
-        setLogoUrl(null);
-      }
-    };
-    fetchLogo();
-  }, []);
-
   const handleNavClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -129,7 +101,7 @@ export function AppSidebar() {
                 <>
                   <StorageImage
                     bucket="logos"
-                    path="logo.png"
+                    path="logo.webp"
                     alt="I Am Sober Logo"
                     className="h-8 w-auto"
                   />

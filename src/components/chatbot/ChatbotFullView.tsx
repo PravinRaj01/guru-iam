@@ -105,7 +105,7 @@ const ChatbotFullView = ({
       <Avatar className="h-8 w-8 border-2 border-primary/20 bg-card">
         <StorageImage
           bucket="logos"
-          path="logo.png"
+          path="logo.webp"
           alt="Bot"
           className="h-full w-full object-contain p-1"
           fallback={
@@ -239,7 +239,7 @@ const ChatbotFullView = ({
             <Avatar className="h-10 w-10 border-2 border-primary/20 bg-card">
               <StorageImage
                 bucket="logos"
-                path="logo.png"
+                path="logo.webp"
                 alt="Bot"
                 className="h-full w-full object-contain p-1"
                 fallback={
@@ -319,7 +319,7 @@ const ChatbotFullView = ({
                   <Avatar className="h-20 w-20 mx-auto border-4 border-primary/20 bg-card shadow-glow">
                     <StorageImage
                       bucket="logos"
-                      path="logo.png"
+                      path="logo.webp"
                       alt="Bot"
                       className="h-full w-full object-contain p-2"
                       fallback={
