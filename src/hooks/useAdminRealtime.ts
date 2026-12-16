@@ -1,82 +1,49 @@
-import { useEffect, useCallback, useRef } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
-type RealtimeTable = 
-  | "ai_observability_logs" 
-  | "ai_interventions" 
-  | "profiles" 
-  | "check_ins" 
-  | "goals" 
+/** How often admin screens refresh while their tab is visible. */
+const ADMIN_POLL_MS = 15_000;
+
+type AdminTable =
+  | "ai_observability_logs"
+  | "ai_interventions"
+  | "profiles"
+  | "check_ins"
+  | "goals"
   | "journal_entries";
 
 interface UseAdminRealtimeOptions {
-  tables: RealtimeTable[];
+  /** The tables a screen shows; kept to document what each refresh covers. */
+  tables: AdminTable[];
   queryKeys: string[][];
-  onUpdate?: (payload: any) => void;
 }
 
 /**
- * Hook for real-time admin dashboard updates using Supabase Realtime
- * 
- * Features:
- * - Subscribes to multiple tables for live updates
- * - Automatically invalidates React Query cache
- * - Debounced updates to prevent excessive re-renders
- * - Shows toast notifications for important events
+ * Keeps an admin screen current by refetching its queries every 15 s while
+ * the tab is visible, and as soon as it becomes visible again.
+ *
+ * This replaced Supabase Realtime subscriptions (#6). Those also raised a
+ * toast for each new AI error or intervention; the screens now show new rows
+ * on the next refresh instead.
  */
-export function useAdminRealtime({ tables, queryKeys, onUpdate }: UseAdminRealtimeOptions) {
+export function useAdminRealtime({ queryKeys }: UseAdminRealtimeOptions) {
   const queryClient = useQueryClient();
-  const debounceRef = useRef<NodeJS.Timeout | null>(null);
-
-  const invalidateQueries = useCallback(() => {
-    // Debounce to prevent rapid-fire updates
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current);
-    }
-    debounceRef.current = setTimeout(() => {
-      queryKeys.forEach(key => {
-        queryClient.invalidateQueries({ queryKey: key });
-      });
-    }, 500);
-  }, [queryClient, queryKeys]);
+  const keys = JSON.stringify(queryKeys);
 
   useEffect(() => {
-    const channels = tables.map(table => {
-      const channel = supabase
-        .channel(`admin-realtime-${table}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*', // Listen to INSERT, UPDATE, DELETE
-            schema: 'public',
-            table: table,
-          },
-          (payload) => {
-            console.log(`[Admin Realtime] ${table} update:`, payload.eventType);
-            invalidateQueries();
-            onUpdate?.(payload);
-          }
-        )
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            console.log(`[Admin Realtime] Subscribed to ${table}`);
-          }
-        });
-
-      return channel;
-    });
-
-    return () => {
-      channels.forEach(channel => {
-        supabase.removeChannel(channel);
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      (JSON.parse(keys) as string[][]).forEach((queryKey) => {
+        queryClient.invalidateQueries({ queryKey });
       });
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
-      }
     };
-  }, [tables, invalidateQueries, onUpdate]);
+    const timer = setInterval(refresh, ADMIN_POLL_MS);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [queryClient, keys]);
 }
 
 /**
@@ -96,14 +63,6 @@ export function useErrorLogsRealtime() {
   useAdminRealtime({
     tables: ["ai_observability_logs"],
     queryKeys: [["admin-error-logs"]],
-    onUpdate: (payload) => {
-      if (payload.eventType === 'INSERT' && payload.new?.error_message) {
-        toast.error("New error detected", {
-          description: payload.new.function_name || "AI Function",
-          duration: 3000,
-        });
-      }
-    },
   });
 }
 
@@ -114,14 +73,6 @@ export function useInterventionsRealtime() {
   useAdminRealtime({
     tables: ["ai_observability_logs", "ai_interventions"],
     queryKeys: [["admin-intervention-logs"], ["admin-interventions-table"]],
-    onUpdate: (payload) => {
-      if (payload.eventType === 'INSERT' && payload.new?.intervention_triggered) {
-        toast.info("New intervention triggered", {
-          description: payload.new.intervention_type || "Crisis support",
-          duration: 4000,
-        });
-      }
-    },
   });
 }
 
