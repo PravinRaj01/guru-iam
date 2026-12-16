@@ -74,3 +74,9 @@ class AIObservabilityLog(UUIDPk, Base):
     error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_required()
     router_category: Mapped[str | None] = mapped_column(Text)
+    # Attempts that failed before the answer ("groq:...: rate-limit (HTTP 429)").
+    # A fallback that answered isn't an error, so it stays out of error_message.
+    fallback_from: Mapped[str | None] = mapped_column(Text)
+    # What the router's keyword heuristic would have chosen; rows where it
+    # disagrees with the model are candidate eval cases.
+    router_heuristic: Mapped[str | None] = mapped_column(Text)

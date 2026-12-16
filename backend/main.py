@@ -8,6 +8,7 @@ mounted under /api/v1 as each part of the migration adds them
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routers.admin import router as admin_router
 from app.api.routers.auth import router as auth_router
 from app.api.routers.chat import router as chat_router
 from app.api.routers.community import router as community_router
@@ -47,6 +48,7 @@ app.include_router(journal_router, prefix="/api/v1")
 app.include_router(wearables_router, prefix="/api/v1")
 app.include_router(chat_router, prefix="/api/v1")
 app.include_router(community_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
 
 
 @app.get("/health")

@@ -38,6 +38,12 @@ os.environ["DATABASE_URL_DIRECT"] = _TEST_DB_URL
 os.environ.setdefault("DATABASE_SSL", "false")
 # A fresh signing key per run; tests never need a real one.
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
+# backend/.env holds real provider keys. Tests must never call a provider or
+# Opik: blank them here (the environment beats .env), and tests that need a
+# provider set a fake key and a fake transport (tests/ai_fakes.py).
+for _key in ("GROQ_API_KEY", "GOOGLE_API_KEY", "SEALION_API_KEY", "OPIK_API_KEY"):
+    os.environ[_key] = ""
+os.environ["OPIK_ENABLED"] = "false"
 
 import json  # noqa: E402
 import uuid  # noqa: E402
@@ -49,6 +55,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
 from main import app  # noqa: E402
+from tests.ai_fakes import fake_ai  # noqa: E402, F401  (fixture for AI tests)
 
 
 def run_alembic(*args: str) -> subprocess.CompletedProcess[str]:

@@ -67,6 +67,54 @@ class Settings(BaseSettings):
     login_max_failures_per_email: int = 5
     login_max_attempts_per_ip: int = 20
 
+    # AI providers (AI_PLAN.md §5, §7). A blank key leaves that provider out of
+    # every chain; a chain with no configured entry gives a 503.
+    groq_api_key: str = ""
+    google_api_key: str = ""
+    sealion_api_key: str = ""
+
+    # Model chains: comma-separated `provider:model` entries, tried in order.
+    # Free models get retired without notice, so every name is a setting.
+    ai_chain_router: str = "groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite"
+    ai_chain_tools_en: str = (
+        "groq:openai/gpt-oss-120b,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite"
+    )
+    ai_chain_chat_en: str = "groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite"
+    ai_chain_tools_regional: str = (
+        "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT,groq:openai/gpt-oss-120b,"
+        "gemini:gemini-3.5-flash-lite"
+    )
+    ai_chain_chat_regional: str = (
+        "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT,sealion:aisingapore/Gemma-SEA-LION-v4-27B-IT,"
+        "gemini:gemini-3.5-flash-lite"
+    )
+    ai_chain_content: str = "gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-20b"
+    ai_chain_moderation: str = "groq:openai/gpt-oss-safeguard-20b,gemini:gemini-3.5-flash-lite"
+    ai_transcribe_model: str = "whisper-large-v3-turbo"
+
+    # Seconds one request may spend on model calls, inside Vercel's 60 s limit.
+    ai_request_budget_seconds: float = 50.0
+    # How long a live request may wait for a provider's per-minute budget
+    # before moving down the chain.
+    ai_max_budget_wait_seconds: float = 2.0
+
+    # Opik tracing over REST (services/tracing.py). Off unless enabled and keyed.
+    opik_enabled: bool = False
+    opik_api_key: str = ""
+    opik_workspace: str = ""
+    opik_project_name: str = "iam-sober"
+    opik_url: str = "https://www.comet.com/opik/api"
+    opik_flush_timeout: float = 3.0
+    # Messages and replies are health data: they go to Opik only when this is on.
+    opik_include_text: bool = False
+
+    @field_validator("opik_url", "opik_project_name", mode="before")
+    @classmethod
+    def _blank_opik_text_uses_default(cls, v: object, info) -> object:
+        if isinstance(v, str) and not v.strip():
+            return cls.model_fields[info.field_name].default
+        return v
+
     @field_validator("database_url", "database_url_direct")
     @classmethod
     def _normalize_db_url(cls, v: str) -> str:

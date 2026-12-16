@@ -29,7 +29,7 @@ from app.schemas.community import (
     PostType,
     PostUpdate,
 )
-from app.services.moderation import moderation_problem
+from app.services.moderation import moderate
 
 router = APIRouter(prefix="/community", tags=["community"])
 
@@ -41,9 +41,13 @@ _COMMENT_NOT_FOUND = HTTPException(
 )
 
 
-def _moderate(text: str) -> None:
-    problem = moderation_problem(text)
+async def _moderate(db: DbSession, user: CurrentUser, text: str) -> None:
+    """Raises 422 with the reason when `text` can't be posted. Any moderation
+    log row is committed with the post, or, on a refusal, here: this runs
+    before the handler changes anything, so that commit saves only the log."""
+    problem = await moderate(db, user_id=user.id, text=text)
     if problem:
+        await db.commit()
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
 
 
@@ -155,7 +159,7 @@ async def list_posts(
 
 @router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
 async def create_post(payload: PostCreate, current_user: CurrentUser, db: DbSession) -> PostRead:
-    _moderate(payload.message)
+    await _moderate(db, current_user, payload.message)
     post = CommunityInteraction(
         user_id=current_user.id,
         type=payload.type,
@@ -172,7 +176,7 @@ async def edit_post(
     post_id: uuid.UUID, payload: PostUpdate, current_user: CurrentUser, db: DbSession
 ) -> PostRead:
     post = await _own_post(db, current_user, post_id)
-    _moderate(payload.message)
+    await _moderate(db, current_user, payload.message)
     post.message = payload.message.strip()
     await db.commit()
     return await _read_post(db, current_user.id, post_id)
@@ -252,7 +256,7 @@ async def add_comment(
     post_id: uuid.UUID, payload: CommentCreate, current_user: CurrentUser, db: DbSession
 ) -> CommentRead:
     await _post_exists(db, post_id)
-    _moderate(payload.content)
+    await _moderate(db, current_user, payload.content)
     comment = CommunityComment(
         interaction_id=post_id, user_id=current_user.id, content=payload.content.strip()
     )
