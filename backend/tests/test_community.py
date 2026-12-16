@@ -1,0 +1,259 @@
+"""/community: everyone signed in reads the feed, only authors change their
+own posts and comments, content is moderated on the server, and anonymous
+posts don't carry their author."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.services.moderation import (
+    CAPS_REASON,
+    EMPTY_REASON,
+    NEGATIVE_REASON,
+    SPAM_REASON,
+    moderation_problem,
+)
+from tests.conftest import bearer, unique_email
+
+API = "/api/v1/community"
+
+
+async def _member(client: httpx.AsyncClient, pseudonym: str) -> dict:
+    response = await client.post(
+        "/api/v1/auth/signup",
+        json={"email": unique_email(), "password": "correct-horse", "pseudonym": pseudonym},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def _post(client: httpx.AsyncClient, session: dict, message: str, **extra) -> dict:
+    response = await client.post(
+        f"{API}/posts", headers=bearer(session), json={"message": message, **extra}
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def _feed(client: httpx.AsyncClient, session: dict, **params) -> list[dict]:
+    response = await client.get(f"{API}/posts", headers=bearer(session), params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/posts"),
+        ("POST", "/posts"),
+        ("PATCH", f"/posts/{uuid.uuid4()}"),
+        ("DELETE", f"/posts/{uuid.uuid4()}"),
+        ("PUT", f"/posts/{uuid.uuid4()}/love"),
+        ("DELETE", f"/posts/{uuid.uuid4()}/love"),
+        ("GET", f"/posts/{uuid.uuid4()}/comments"),
+        ("POST", f"/posts/{uuid.uuid4()}/comments"),
+        ("DELETE", f"/comments/{uuid.uuid4()}"),
+        ("POST", "/heartbeat"),
+        ("GET", "/stats"),
+    ],
+)
+async def test_community_needs_sign_in(client: httpx.AsyncClient, method: str, path: str) -> None:
+    assert (await client.request(method, f"{API}{path}")).status_code == 401
+
+
+async def test_everyone_sees_posts_with_author_and_counts(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "30 days sober today")
+    assert post["is_mine"] is True
+    assert post["public_profiles"] == {"pseudonym": "Alice", "level": 1, "xp": 0}
+    assert "user_id" not in post
+
+    seen_by_bob = [p for p in await _feed(client, bob) if p["id"] == post["id"]][0]
+    assert seen_by_bob["is_mine"] is False
+    assert seen_by_bob["public_profiles"]["pseudonym"] == "Alice"
+    assert (seen_by_bob["love_count"], seen_by_bob["comment_count"]) == (0, 0)
+    assert seen_by_bob["loved_by_me"] is False
+
+
+async def test_anonymous_posts_hide_their_author(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "A quiet week", anonymous=True)
+    assert post["public_profiles"] is None
+    assert post["is_mine"] is True
+
+    seen_by_bob = [p for p in await _feed(client, bob) if p["id"] == post["id"]][0]
+    assert seen_by_bob["public_profiles"] is None
+    assert seen_by_bob["is_mine"] is False
+
+
+async def test_loves_are_one_per_user_and_counted(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "Seven days")
+    love = f"{API}/posts/{post['id']}/love"
+
+    assert (await client.put(love, headers=bearer(bob))).status_code == 204
+    assert (await client.put(love, headers=bearer(bob))).status_code == 204
+    assert (await client.put(love, headers=bearer(alice))).status_code == 204
+
+    seen = {p["id"]: p for p in await _feed(client, bob)}[post["id"]]
+    assert (seen["love_count"], seen["loved_by_me"]) == (2, True)
+
+    assert (await client.delete(love, headers=bearer(bob))).status_code == 204
+    seen = {p["id"]: p for p in await _feed(client, bob)}[post["id"]]
+    assert (seen["love_count"], seen["loved_by_me"]) == (1, False)
+
+    missing = await client.put(f"{API}/posts/{uuid.uuid4()}/love", headers=bearer(bob))
+    assert missing.status_code == 404
+
+
+async def test_comments(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "One year")
+    comments = f"{API}/posts/{post['id']}/comments"
+
+    added = await client.post(comments, headers=bearer(bob), json={"content": "Proud of you"})
+    assert added.status_code == 201, added.text
+    comment = added.json()
+    assert comment["public_profiles"] == {"pseudonym": "Bob"}
+    assert comment["is_mine"] is True
+    assert "user_id" not in comment
+
+    listed = (await client.get(comments, headers=bearer(alice))).json()
+    assert [(c["content"], c["is_mine"]) for c in listed] == [("Proud of you", False)]
+    assert {p["id"]: p for p in await _feed(client, alice)}[post["id"]]["comment_count"] == 1
+
+    path = f"{API}/comments/{comment['id']}"
+    assert (await client.delete(path, headers=bearer(alice))).status_code == 404
+    assert (await client.delete(path, headers=bearer(bob))).status_code == 204
+    assert (await client.get(comments, headers=bearer(alice))).json() == []
+
+
+async def test_only_the_author_edits_or_deletes_a_post(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "First milestone")
+    path = f"{API}/posts/{post['id']}"
+
+    assert (
+        await client.patch(path, headers=bearer(bob), json={"message": "hijacked"})
+    ).status_code == 404
+    assert (await client.delete(path, headers=bearer(bob))).status_code == 404
+
+    edited = await client.patch(path, headers=bearer(alice), json={"message": "Edited milestone"})
+    assert edited.json()["message"] == "Edited milestone"
+
+    await client.put(f"{path}/love", headers=bearer(bob))
+    await client.post(f"{path}/comments", headers=bearer(bob), json={"content": "Nice"})
+    assert (await client.delete(path, headers=bearer(alice))).status_code == 204
+    assert all(p["id"] != post["id"] for p in await _feed(client, bob))
+
+
+async def test_feed_filters_and_sorts(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    old = await _post(client, alice, "Old milestone")
+    loved = await _post(client, bob, "Loved milestone")
+    talked = await _post(client, bob, "Talked-about milestone")
+    share = await _post(client, alice, "Alice reached 10 days", type="milestone_share")
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE community_interactions SET created_at = :t WHERE id = :id"),
+            {"t": datetime.now(UTC) - timedelta(days=10), "id": old["id"]},
+        )
+    for session in (alice, bob):
+        await client.put(f"{API}/posts/{loved['id']}/love", headers=bearer(session))
+    await client.post(
+        f"{API}/posts/{talked['id']}/comments", headers=bearer(alice), json={"content": "Yes!"}
+    )
+
+    def ids(rows: list[dict]) -> list[str]:
+        mine = {old["id"], loved["id"], talked["id"], share["id"]}
+        return [r["id"] for r in rows if r["id"] in mine]
+
+    milestones = await _feed(client, alice, type="milestone")
+    assert ids(milestones) == [talked["id"], loved["id"], old["id"]]
+    assert ids(await _feed(client, alice, type="milestone", sort="loves"))[0] == loved["id"]
+    assert ids(await _feed(client, alice, type="milestone", sort="comments"))[0] == talked["id"]
+    assert ids(await _feed(client, alice, mine=True)) == [share["id"], old["id"]]
+    week_ago = (datetime.now(UTC) - timedelta(days=7)).isoformat()
+    assert old["id"] not in ids(await _feed(client, alice, since=week_ago))
+    assert len(await _feed(client, alice, limit=1)) == 1
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"message": ""},
+        {"message": "x" * 501},
+        {"message": "ok", "type": "announcement"},
+        {"message": "ok", "user_id": str(uuid.uuid4())},
+    ],
+)
+async def test_create_post_rejects_bad_input(client: httpx.AsyncClient, body: dict) -> None:
+    session = await _member(client, "Alice")
+    response = await client.post(f"{API}/posts", headers=bearer(session), json=body)
+    assert response.status_code == 422
+
+
+async def test_moderation_runs_on_the_server(client: httpx.AsyncClient) -> None:
+    alice = await _member(client, "Alice")
+    post = await _post(client, alice, "Ten days")
+
+    refused = await client.post(
+        f"{API}/posts", headers=bearer(alice), json={"message": "buy my course"}
+    )
+    assert (refused.status_code, refused.json()["detail"]) == (422, SPAM_REASON)
+
+    edit = await client.patch(
+        f"{API}/posts/{post['id']}", headers=bearer(alice), json={"message": "you idiot"}
+    )
+    assert (edit.status_code, edit.json()["detail"]) == (422, NEGATIVE_REASON)
+
+    comment = await client.post(
+        f"{API}/posts/{post['id']}/comments",
+        headers=bearer(alice),
+        json={"content": "visit https://example.com"},
+    )
+    assert (comment.status_code, comment.json()["detail"]) == (422, SPAM_REASON)
+
+    assert [p["message"] for p in await _feed(client, alice, mine=True)] == ["Ten days"]
+
+
+@pytest.mark.parametrize(
+    ("text_", "reason"),
+    [
+        ("Thirty days and feeling hopeful", None),
+        ("Hello everyone, one week today", None),  # "hell" only as a whole word
+        ("   ", EMPTY_REASON),
+        ("This is so STUPID", NEGATIVE_REASON),
+        ("what the f*ck", NEGATIVE_REASON),
+        ("soooooooo good", SPAM_REASON),
+        ("Click here", SPAM_REASON),
+        ("I MADE IT THROUGH THE WHOLE MONTH", CAPS_REASON),
+        ("OK GO", None),  # short shouting is fine
+    ],
+)
+def test_moderation_rules(text_: str, reason: str | None) -> None:
+    assert moderation_problem(text_) == reason
+
+
+async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    before = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
+
+    post = await _post(client, alice, "Two weeks")
+    await client.put(f"{API}/posts/{post['id']}/love", headers=bearer(bob))
+    await client.post(
+        f"{API}/posts/{post['id']}/comments", headers=bearer(bob), json={"content": "Great"}
+    )
+    for session in (alice, bob, bob):
+        assert (await client.post(f"{API}/heartbeat", headers=bearer(session))).status_code == 204
+
+    after = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
+    assert after["total_members"] >= 2
+    assert after["online_members"] - before["online_members"] == 2
+    assert after["milestones_this_week"] - before["milestones_this_week"] == 1
+    assert after["loves_this_week"] - before["loves_this_week"] == 1
+    assert after["comments_this_week"] - before["comments_this_week"] == 1

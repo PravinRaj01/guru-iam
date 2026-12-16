@@ -1,0 +1,311 @@
+"""Community feed: posts, loves, comments, stats and the online heartbeat
+(Part 4, #6).
+
+As with RLS before, every signed-in user reads every post and comment, and
+only the author can edit or delete theirs (another user's answers 404). Posts
+and comments are moderated on the server before they're saved. Anonymous
+posts never carry their author.
+"""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import Select, and_, delete, exists, func, select
+from sqlalchemy.dialects.postgresql import insert
+
+from app.api.deps import CurrentUser, DbSession
+from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
+from app.models.profile import OnlineMember, Profile
+from app.schemas.community import (
+    Author,
+    CommentAuthor,
+    CommentCreate,
+    CommentRead,
+    CommunityStats,
+    PostCreate,
+    PostRead,
+    PostType,
+    PostUpdate,
+)
+from app.services.moderation import moderation_problem
+
+router = APIRouter(prefix="/community", tags=["community"])
+
+ONLINE_WINDOW = timedelta(minutes=5)
+
+_POST_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
+_COMMENT_NOT_FOUND = HTTPException(
+    status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found"
+)
+
+
+def _moderate(text: str) -> None:
+    problem = moderation_problem(text)
+    if problem:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
+
+
+def _feed_query(user_id: uuid.UUID) -> tuple[Select, object, object]:
+    """Posts with their author and counts, plus the two count columns so
+    callers can sort by them."""
+    post = CommunityInteraction
+    love_count = (
+        select(func.count())
+        .where(CommunityReaction.interaction_id == post.id)
+        .scalar_subquery()
+        .label("love_count")
+    )
+    comment_count = (
+        select(func.count())
+        .where(CommunityComment.interaction_id == post.id)
+        .scalar_subquery()
+        .label("comment_count")
+    )
+    loved_by_me = exists().where(
+        CommunityReaction.interaction_id == post.id, CommunityReaction.user_id == user_id
+    )
+    query = select(
+        post,
+        Profile.pseudonym,
+        Profile.level,
+        Profile.xp,
+        love_count,
+        comment_count,
+        loved_by_me.label("loved_by_me"),
+    ).outerjoin(Profile, Profile.id == post.user_id)
+    return query, love_count, comment_count
+
+
+def _to_post(row, user_id: uuid.UUID) -> PostRead:
+    post: CommunityInteraction = row[0]
+    author = None
+    if not post.anonymous:
+        author = Author(pseudonym=row.pseudonym, level=row.level, xp=row.xp)
+    return PostRead(
+        id=post.id,
+        type=post.type,
+        message=post.message,
+        anonymous=post.anonymous,
+        created_at=post.created_at,
+        public_profiles=author,
+        love_count=row.love_count,
+        comment_count=row.comment_count,
+        loved_by_me=row.loved_by_me,
+        is_mine=post.user_id == user_id,
+    )
+
+
+async def _read_post(db: DbSession, user_id: uuid.UUID, post_id: uuid.UUID) -> PostRead:
+    query, _, _ = _feed_query(user_id)
+    row = (await db.execute(query.where(CommunityInteraction.id == post_id))).one_or_none()
+    if row is None:
+        raise _POST_NOT_FOUND
+    return _to_post(row, user_id)
+
+
+async def _post_exists(db: DbSession, post_id: uuid.UUID) -> None:
+    if await db.scalar(select(CommunityInteraction.id).where(CommunityInteraction.id == post_id)):
+        return
+    raise _POST_NOT_FOUND
+
+
+async def _own_post(db: DbSession, user: CurrentUser, post_id: uuid.UUID) -> CommunityInteraction:
+    post = await db.scalar(
+        select(CommunityInteraction).where(
+            CommunityInteraction.id == post_id, CommunityInteraction.user_id == user.id
+        )
+    )
+    if post is None:
+        raise _POST_NOT_FOUND
+    return post
+
+
+@router.get("/posts", response_model=list[PostRead])
+async def list_posts(
+    current_user: CurrentUser,
+    db: DbSession,
+    type: PostType | None = None,
+    mine: bool = False,
+    since: datetime | None = None,
+    sort: Literal["recent", "loves", "comments"] = "recent",
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> list[PostRead]:
+    """Newest first, or most loved / most commented first (newest breaks
+    ties). `mine` keeps only the reader's own posts; `since` is inclusive."""
+    post = CommunityInteraction
+    query, love_count, comment_count = _feed_query(current_user.id)
+    if type is not None:
+        query = query.where(post.type == type)
+    if mine:
+        query = query.where(post.user_id == current_user.id)
+    if since is not None:
+        query = query.where(post.created_at >= since)
+    newest = (post.created_at.desc().nulls_last(), post.id)
+    if sort == "loves":
+        query = query.order_by(love_count.desc(), *newest)
+    elif sort == "comments":
+        query = query.order_by(comment_count.desc(), *newest)
+    else:
+        query = query.order_by(*newest)
+    rows = (await db.execute(query.limit(limit))).all()
+    return [_to_post(row, current_user.id) for row in rows]
+
+
+@router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
+async def create_post(payload: PostCreate, current_user: CurrentUser, db: DbSession) -> PostRead:
+    _moderate(payload.message)
+    post = CommunityInteraction(
+        user_id=current_user.id,
+        type=payload.type,
+        message=payload.message.strip(),
+        anonymous=payload.anonymous,
+    )
+    db.add(post)
+    await db.commit()
+    return await _read_post(db, current_user.id, post.id)
+
+
+@router.patch("/posts/{post_id}", response_model=PostRead)
+async def edit_post(
+    post_id: uuid.UUID, payload: PostUpdate, current_user: CurrentUser, db: DbSession
+) -> PostRead:
+    post = await _own_post(db, current_user, post_id)
+    _moderate(payload.message)
+    post.message = payload.message.strip()
+    await db.commit()
+    return await _read_post(db, current_user.id, post_id)
+
+
+@router.delete("/posts/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
+    """Its comments and loves go with it (ON DELETE CASCADE)."""
+    post = await _own_post(db, current_user, post_id)
+    await db.delete(post)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.put("/posts/{post_id}/love", status_code=status.HTTP_204_NO_CONTENT)
+async def love_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
+    """Idempotent: loving a post twice keeps one love."""
+    await _post_exists(db, post_id)
+    await db.execute(
+        insert(CommunityReaction)
+        .values(interaction_id=post_id, user_id=current_user.id, reaction_type="love")
+        .on_conflict_do_nothing(index_elements=["interaction_id", "user_id"])
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/posts/{post_id}/love", status_code=status.HTTP_204_NO_CONTENT)
+async def unlove_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
+    await _post_exists(db, post_id)
+    await db.execute(
+        delete(CommunityReaction).where(
+            CommunityReaction.interaction_id == post_id,
+            CommunityReaction.user_id == current_user.id,
+        )
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _to_comment(row, user_id: uuid.UUID) -> CommentRead:
+    comment: CommunityComment = row[0]
+    return CommentRead(
+        id=comment.id,
+        interaction_id=comment.interaction_id,
+        content=comment.content,
+        created_at=comment.created_at,
+        public_profiles=CommentAuthor(pseudonym=row.pseudonym),
+        is_mine=comment.user_id == user_id,
+    )
+
+
+def _comments_query() -> Select:
+    return select(CommunityComment, Profile.pseudonym).outerjoin(
+        Profile, Profile.id == CommunityComment.user_id
+    )
+
+
+@router.get("/posts/{post_id}/comments", response_model=list[CommentRead])
+async def list_comments(
+    post_id: uuid.UUID, current_user: CurrentUser, db: DbSession
+) -> list[CommentRead]:
+    """Oldest first."""
+    await _post_exists(db, post_id)
+    query = (
+        _comments_query()
+        .where(CommunityComment.interaction_id == post_id)
+        .order_by(CommunityComment.created_at, CommunityComment.id)
+    )
+    return [_to_comment(row, current_user.id) for row in (await db.execute(query)).all()]
+
+
+@router.post(
+    "/posts/{post_id}/comments", response_model=CommentRead, status_code=status.HTTP_201_CREATED
+)
+async def add_comment(
+    post_id: uuid.UUID, payload: CommentCreate, current_user: CurrentUser, db: DbSession
+) -> CommentRead:
+    await _post_exists(db, post_id)
+    _moderate(payload.content)
+    comment = CommunityComment(
+        interaction_id=post_id, user_id=current_user.id, content=payload.content.strip()
+    )
+    db.add(comment)
+    await db.commit()
+    row = (await db.execute(_comments_query().where(CommunityComment.id == comment.id))).one()
+    return _to_comment(row, current_user.id)
+
+
+@router.delete("/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_comment(
+    comment_id: uuid.UUID, current_user: CurrentUser, db: DbSession
+) -> Response:
+    comment = await db.scalar(
+        select(CommunityComment).where(
+            CommunityComment.id == comment_id, CommunityComment.user_id == current_user.id
+        )
+    )
+    if comment is None:
+        raise _COMMENT_NOT_FOUND
+    await db.delete(comment)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/heartbeat", status_code=status.HTTP_204_NO_CONTENT)
+async def heartbeat(current_user: CurrentUser, db: DbSession) -> Response:
+    """Marks the reader as online for the next five minutes."""
+    await db.execute(
+        insert(OnlineMember)
+        .values(user_id=current_user.id, last_seen=func.now())
+        .on_conflict_do_update(index_elements=["user_id"], set_={"last_seen": func.now()})
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/stats", response_model=CommunityStats)
+async def community_stats(current_user: CurrentUser, db: DbSession) -> CommunityStats:
+    now = datetime.now(UTC)
+    week_ago = now - timedelta(days=7)
+
+    async def count(model, *where) -> int:
+        return await db.scalar(select(func.count()).select_from(model).where(and_(True, *where)))
+
+    return CommunityStats(
+        total_members=await count(Profile),
+        online_members=await count(OnlineMember, OnlineMember.last_seen > now - ONLINE_WINDOW),
+        milestones_this_week=await count(
+            CommunityInteraction,
+            CommunityInteraction.type == "milestone",
+            CommunityInteraction.created_at >= week_ago,
+        ),
+        loves_this_week=await count(CommunityReaction, CommunityReaction.created_at >= week_ago),
+        comments_this_week=await count(CommunityComment, CommunityComment.created_at >= week_ago),
+    )
