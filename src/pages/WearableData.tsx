@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { createBiometricLog, listBiometricLogs, type BiometricReading } from "@/services/wearablesService";
+import { analyzeBiometrics, type BiometricsAnalysis } from "@/services/aiService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,9 @@ export default function WearableData() {
     notes: "",
   });
 
-  const [analysis, setAnalysis] = useState<any>(null);
+  const [analysis, setAnalysis] = useState<BiometricsAnalysis | null>(null);
+  // One click saves the reading, then asks for its analysis.
+  const [stage, setStage] = useState<"saving" | "analyzing" | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
 
@@ -53,18 +56,34 @@ export default function WearableData() {
   });
 
   const submitMutation = useMutation({
-    // Saves the reading. The AI analysis of it ran in a Supabase Edge
-    // Function and returns with the AI port (#8).
-    mutationFn: (reading: BiometricReading) => createBiometricLog(reading),
-    onSuccess: () => {
+    // Saves the reading, then analyses it against the week. A failed analysis
+    // doesn't undo the save: the reading is kept and the toast says why.
+    mutationFn: async (reading: BiometricReading) => {
+      setStage("saving");
       setAnalysis(null); // an earlier reading's analysis no longer applies
+      const log = await createBiometricLog(reading);
       queryClient.invalidateQueries({ queryKey: ["biometric-logs"] });
       queryClient.invalidateQueries({ queryKey: ["health-status-biometrics"] });
       queryClient.invalidateQueries({ queryKey: ["biometric-trends"] });
-      toast({
-        title: "Reading saved",
-        description: "Your health metrics have been recorded.",
-      });
+      setStage("analyzing");
+      try {
+        const result = await analyzeBiometrics(log.id);
+        return { analysis: result.analysis, analysisError: null as string | null };
+      } catch (error) {
+        return {
+          analysis: null,
+          analysisError: error instanceof Error ? error.message : "Analysis failed.",
+        };
+      }
+    },
+    onSettled: () => setStage(null),
+    onSuccess: ({ analysis: result, analysisError }) => {
+      setAnalysis(result);
+      toast(
+        analysisError
+          ? { title: "Reading saved, analysis unavailable", description: analysisError }
+          : { title: "Reading saved and analysed", description: "Your insights are below." },
+      );
       setFormData({
         heart_rate: "",
         sleep_hours: "",
@@ -414,7 +433,8 @@ export default function WearableData() {
                       Log Health Metrics
                     </CardTitle>
                     <CardDescription>
-                      Enter your wearable data or manual measurements
+                      Enter today's measurements. Saving adds them to your history, then AI
+                      compares them with your last 7 days.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -486,7 +506,11 @@ export default function WearableData() {
                       </div>
 
                       <Button type="submit" className="w-full" disabled={submitMutation.isPending}>
-                        {submitMutation.isPending ? "Analyzing..." : "Log & Analyze"}
+                        {stage === "saving"
+                          ? "Saving reading..."
+                          : stage === "analyzing"
+                            ? "Analyzing..."
+                            : "Log & Analyze"}
                       </Button>
                     </form>
                   </CardContent>
@@ -500,12 +524,15 @@ export default function WearableData() {
                         <Brain className="h-5 w-5 text-primary" />
                         AI Health Insights
                       </CardTitle>
+                      <CardDescription>
+                        Based on this reading and your last 7 days. Not medical advice.
+                      </CardDescription>
                       <Badge className={getSeverityColor(analysis.risk_level || "low")}>
                         Risk Level: {analysis.risk_level || "low"}
                       </Badge>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      {analysis.insights?.map((insight: any, i: number) => (
+                      {analysis.insights?.map((insight, i) => (
                         <div key={i} className="p-3 rounded-lg bg-muted/50">
                           <div className="flex items-start gap-2">
                             {insight.severity === "high" ? (
