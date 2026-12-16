@@ -216,7 +216,9 @@ const Goals = () => {
 
       const completionDate = new Date(goal.start_date);
       completionDate.setDate(completionDate.getDate() + dayNumber - 1);
-      const dateStr = completionDate.toISOString().split('T')[0];
+      // The local calendar date: toISOString() would give the UTC date,
+      // one day early for anyone east of UTC (#21).
+      const dateStr = format(completionDate, "yyyy-MM-dd");
 
       const existingCompletions = goalCompletions?.[goalId] || [];
       const isCompleted = existingCompletions.includes(dateStr);
@@ -483,7 +485,7 @@ const Goals = () => {
                               const dayNumber = i + 1;
                               const goalDate = new Date(goal.start_date);
                               goalDate.setDate(goalDate.getDate() + i);
-                              const dateStr = goalDate.toISOString().split('T')[0];
+                              const dateStr = format(goalDate, "yyyy-MM-dd");
                               const isCompleted = goalCompletions?.[goal.id]?.includes(dateStr);
                               const isFuture = goalDate > new Date();
                               
