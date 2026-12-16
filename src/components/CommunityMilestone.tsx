@@ -2,8 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Trophy, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { auth } from "@/services/authService";
+import { createPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 
 interface CommunityMilestoneProps {
@@ -18,11 +17,7 @@ export function CommunityMilestone({ days, isAnonymous = false }: CommunityMiles
 
   const handleGiveSupport = async () => {
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      await supabase.from("community_interactions").insert({
-        user_id: user.id,
+      await createPost({
         type: "support_given",
         message: `Supported ${isAnonymous ? "someone" : "a community member"}'s ${days}-day milestone`,
         anonymous: false,

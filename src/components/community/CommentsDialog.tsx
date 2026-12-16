@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -10,20 +11,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { User, Send, Trash2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { auth } from "@/services/authService";
+import { ApiError } from "@/services/apiClient";
+import {
+  addComment,
+  COMMUNITY_POLL_MS,
+  deleteComment,
+  listComments,
+} from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
-
-interface Comment {
-  id: string;
-  content: string;
-  created_at: string;
-  user_id: string;
-  public_profiles?: {
-    pseudonym?: string;
-  };
-}
 
 interface CommentsDialogProps {
   open: boolean;
@@ -33,60 +29,23 @@ interface CommentsDialogProps {
 }
 
 const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsDialogProps) => {
-  const [comments, setComments] = useState<Comment[]>([]);
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    if (open) {
-      fetchComments();
-      getCurrentUser();
-      subscribeToComments();
-    }
-  }, [open, interactionId]);
+  // Polled while the dialog is open (replaces the realtime channel).
+  const { data: comments = [], refetch } = useQuery({
+    queryKey: ["community-comments", interactionId],
+    queryFn: () => listComments(interactionId),
+    enabled: open,
+    refetchInterval: COMMUNITY_POLL_MS,
+  });
 
-  const getCurrentUser = async () => {
-    const { data: { user } } = await auth.getUser();
-    setCurrentUserId(user?.id || null);
-  };
-
-  const fetchComments = async () => {
-    try {
-      const { data, error } = await supabase
-        .from("community_comments")
-        .select("*, public_profiles(pseudonym)")
-        .eq("interaction_id", interactionId)
-        .order("created_at", { ascending: true });
-
-      if (error) throw error;
-      setComments(data || []);
-    } catch (error) {
-      console.error("Error fetching comments:", error);
-    }
-  };
-
-  const subscribeToComments = () => {
-    const channel = supabase
-      .channel(`comments-${interactionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "community_comments",
-          filter: `interaction_id=eq.${interactionId}`,
-        },
-        () => {
-          fetchComments();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+  // After the user's own change: this list now, and the feed's comment count.
+  const refresh = () => {
+    refetch();
+    queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -95,49 +54,19 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
 
     setLoading(true);
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) {
-        toast({
-          title: "Sign in required",
-          description: "Please sign in to comment",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      // Moderate content
-      const moderationResponse = await supabase.functions.invoke('moderate-content', {
-        body: { content: newComment, type: 'comment' }
-      });
-
-      if (moderationResponse.data?.appropriate === false) {
-        toast({
-          title: "Content not allowed",
-          description: moderationResponse.data.reason || "Please keep comments supportive and constructive",
-          variant: "destructive",
-        });
-        setLoading(false);
-        return;
-      }
-
-      const { error } = await supabase
-        .from("community_comments")
-        .insert({
-          interaction_id: interactionId,
-          user_id: user.id,
-          content: newComment.trim(),
-        });
-
-      if (error) throw error;
+      // The server moderates the comment and refuses it with a 422.
+      await addComment(interactionId, newComment.trim());
 
       setNewComment("");
+      refresh();
       toast({
         title: "Comment added",
         description: "Your comment has been posted",
       });
     } catch (error: any) {
+      const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: "Error",
+        title: refused ? "Content not allowed" : "Error",
         description: error.message,
         variant: "destructive",
       });
@@ -148,12 +77,8 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
 
   const handleDelete = async (commentId: string) => {
     try {
-      const { error } = await supabase
-        .from("community_comments")
-        .delete()
-        .eq("id", commentId);
-
-      if (error) throw error;
+      await deleteComment(commentId);
+      refresh();
 
       toast({
         title: "Comment deleted",
@@ -198,7 +123,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                         <span className="text-xs text-muted-foreground">
                           {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
                         </span>
-                        {currentUserId === comment.user_id && (
+                        {comment.is_mine && (
                           <Button
                             variant="ghost"
                             size="sm"

@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Users, ArrowRight, Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { listPosts } from "@/services/communityService";
 import { formatDistanceToNow } from "date-fns";
 import { useNavigate } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -14,22 +14,7 @@ const RecentCommunityCard = () => {
   const { data: recentMilestones } = useQuery({
     queryKey: ["recent-community"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("community_interactions")
-        .select(`
-          id,
-          message,
-          anonymous,
-          created_at,
-          type,
-          public_profiles(pseudonym, level, xp)
-        `)
-        .eq("type", "milestone")
-        .order("created_at", { ascending: false })
-        .limit(3);
-
-      if (error) throw error;
-      return data;
+      return listPosts({ type: "milestone", limit: 3 });
     },
   });
 

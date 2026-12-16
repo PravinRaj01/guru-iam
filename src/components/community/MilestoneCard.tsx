@@ -1,12 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Trash2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { supabase } from "@/integrations/supabase/client";
-import { auth } from "@/services/authService";
+import { deletePost, lovePost, unlovePost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -36,11 +36,10 @@ interface MilestoneCardProps {
   isAnonymous: boolean;
   userLevel?: number;
   userXp?: number;
-}
-
-interface ReactionCounts {
-  loves: number;
-  comments: number;
+  loveCount: number;
+  commentCount: number;
+  lovedByMe: boolean;
+  isMine: boolean;
 }
 
 const MilestoneCard = ({ 
@@ -51,16 +50,21 @@ const MilestoneCard = ({
   createdAt, 
   isAnonymous,
   userLevel,
-  userXp
+  userXp,
+  loveCount,
+  commentCount,
+  lovedByMe,
+  isMine,
 }: MilestoneCardProps) => {
-  const [reactions, setReactions] = useState<ReactionCounts>({ loves: 0, comments: 0 });
-  const [hasLoved, setHasLoved] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [isOwnPost, setIsOwnPost] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  // Counts, loves and ownership come with the feed, which polls; after the
+  // user's own change, refresh it now instead of waiting for the next poll.
+  const refreshFeed = () => queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
 
   // Extract days from milestone message
   const daysMatch = milestone.match(/(\d+)\s+days?/i);
@@ -78,7 +82,8 @@ const MilestoneCard = ({
 
   const badge = getMilestoneBadge(days);
 
-  // Random avatar color for anonymous users
+  // Avatar color for anonymous users: picked from the post id, so it stays
+  // the same when the polled feed re-renders the card.
   const getAvatarColor = () => {
     const colors = [
       "bg-red-500/20",
@@ -88,133 +93,21 @@ const MilestoneCard = ({
       "bg-yellow-500/20",
       "bg-pink-500/20"
     ];
-    return colors[Math.floor(Math.random() * colors.length)];
+    const hash = [...interactionId].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    return colors[hash % colors.length];
   };
 
   const avatarColor = getAvatarColor();
-
-  // Fetch reactions and comments count
-  useEffect(() => {
-    fetchReactions();
-    checkOwnership();
-    
-    // Subscribe to real-time updates for reactions
-    const reactionsChannel = supabase
-      .channel(`reactions-${interactionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "community_reactions",
-          filter: `interaction_id=eq.${interactionId}`,
-        },
-        () => {
-          fetchReactions();
-        }
-      )
-      .subscribe();
-
-    // Subscribe to comments
-    const commentsChannel = supabase
-      .channel(`comments-count-${interactionId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "community_comments",
-          filter: `interaction_id=eq.${interactionId}`,
-        },
-        () => {
-          fetchReactions();
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(reactionsChannel);
-      supabase.removeChannel(commentsChannel);
-    };
-  }, [interactionId]);
-
-  const checkOwnership = async () => {
-    try {
-      const { data, error } = await supabase.functions.invoke('check-ownership', {
-        body: { interactionId }
-      });
-      if (!error && data) {
-        setIsOwnPost(data.isOwner || false);
-      }
-    } catch (error) {
-      console.error("Error checking ownership:", error);
-    }
-  };
-
-  const fetchReactions = async () => {
-    try {
-      const { data: { user } } = await auth.getUser();
-      
-      const [lovesResult, commentsResult, myReactions] = await Promise.all([
-        supabase
-          .from("community_reactions")
-          .select("id", { count: "exact", head: true })
-          .eq("interaction_id", interactionId),
-        supabase
-          .from("community_comments")
-          .select("id", { count: "exact", head: true })
-          .eq("interaction_id", interactionId),
-        user ? supabase
-          .from("community_reactions")
-          .select("id")
-          .eq("interaction_id", interactionId)
-          .eq("user_id", user.id) : Promise.resolve({ data: [] })
-      ]);
-
-      setReactions({
-        loves: lovesResult.count || 0,
-        comments: commentsResult.count || 0,
-      });
-      setHasLoved(myReactions.data && myReactions.data.length > 0);
-    } catch (error) {
-      console.error("Error fetching reactions:", error);
-    }
-  };
 
   const handleLove = async () => {
     if (loading) return;
     
     setLoading(true);
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) {
-        toast({
-          title: "Sign in required",
-          description: "Please sign in to love posts",
-          variant: "destructive",
-        });
-        setLoading(false);
-        return;
-      }
-
-      if (hasLoved) {
-        // Remove love
-        await supabase
-          .from("community_reactions")
-          .delete()
-          .eq("interaction_id", interactionId)
-          .eq("user_id", user.id);
+      if (lovedByMe) {
+        await unlovePost(interactionId);
       } else {
-        // Add love
-        const { error } = await supabase
-          .from("community_reactions")
-          .insert({
-            interaction_id: interactionId,
-            user_id: user.id,
-            reaction_type: "love",
-          });
-
-        if (error) throw error;
+        await lovePost(interactionId);
 
         toast({
           title: "❤️ Loved!",
@@ -228,18 +121,15 @@ const MilestoneCard = ({
         variant: "destructive",
       });
     } finally {
+      await refreshFeed();
       setLoading(false);
     }
   };
 
   const handleDelete = async () => {
     try {
-      const { error } = await supabase
-        .from("community_interactions")
-        .delete()
-        .eq("id", interactionId);
-
-      if (error) throw error;
+      await deletePost(interactionId);
+      refreshFeed();
 
       toast({
         title: "Post deleted",
@@ -287,7 +177,7 @@ const MilestoneCard = ({
               </div>
             </div>
             
-            {isOwnPost && (
+            {isMine && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
@@ -335,10 +225,10 @@ const MilestoneCard = ({
             size="sm"
             onClick={handleLove}
             disabled={loading}
-            className={`gap-1.5 ${hasLoved ? "bg-red-500/10 text-red-500" : ""}`}
+            className={`gap-1.5 ${lovedByMe ? "bg-red-500/10 text-red-500" : ""}`}
           >
-            <Heart className={`h-4 w-4 ${hasLoved ? "fill-current" : ""}`} />
-            <span className="text-xs">{reactions.loves > 0 ? reactions.loves : "Love"}</span>
+            <Heart className={`h-4 w-4 ${lovedByMe ? "fill-current" : ""}`} />
+            <span className="text-xs">{loveCount > 0 ? loveCount : "Love"}</span>
           </Button>
           <Button
             variant="ghost"
@@ -347,7 +237,7 @@ const MilestoneCard = ({
             className="gap-1.5"
           >
             <MessageCircle className="h-4 w-4" />
-            <span className="text-xs">{reactions.comments > 0 ? reactions.comments : "Comment"}</span>
+            <span className="text-xs">{commentCount > 0 ? commentCount : "Comment"}</span>
           </Button>
         </div>
       </CardContent>
@@ -365,7 +255,7 @@ const MilestoneCard = ({
       onClose={() => setShowEdit(false)}
       interactionId={interactionId}
       currentMessage={milestone}
-      onUpdated={fetchReactions}
+      onUpdated={refreshFeed}
     />
 
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
