@@ -6,6 +6,7 @@
     python -m evals.run --sets coach --entry gemini:gemini-3.5-flash-lite
     python -m evals.run --endpoint https://host/v1 --model NAME  # an own model; key in EVAL_API_KEY
     python -m evals.run --rescore evals/results/run.json       # score a saved run again
+    python -m evals.run --rescore evals/results/run.json --rejudge --json evals/results/run.json
 
 The coach runs in this process as POST /ai/chat runs it (agent.run), with the
 provider keys from backend/.env, against a local database that is never Neon:
@@ -63,6 +64,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--json", help="write every row and the summary to this file")
     p.add_argument("--rescore", help="score this saved run again; no model is called")
+    p.add_argument(
+        "--rejudge",
+        action="store_true",
+        help="with --rescore: judge the rows whose judge failed during the run",
+    )
     args = p.parse_args(argv)
     args.sets = [s.strip() for s in args.sets.split(",") if s.strip()]
     unknown = [s for s in args.sets if s not in SETS]
@@ -70,6 +76,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         p.error(f"unknown sets: {unknown}")
     if args.endpoint and not args.model:
         p.error("--endpoint needs --model")
+    if args.rejudge and not args.rescore:
+        p.error("--rejudge needs --rescore")
     if args.endpoint and args.entry:
         p.error("--endpoint and --entry can't be used together")
     return args

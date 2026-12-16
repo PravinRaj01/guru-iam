@@ -637,7 +637,7 @@ def _chains() -> dict[str, str]:
 
 async def main(args: argparse.Namespace) -> None:
     if args.rescore:
-        rescore(args)
+        await rescore(args)
         return
     settings.ai_max_budget_wait_seconds = args.budget_wait
     if args.entry:
@@ -712,11 +712,43 @@ def _finish(meta: dict[str, Any], results: dict[str, Any], args: argparse.Namesp
     print(_save(meta, results, args))
 
 
-def rescore(args: argparse.Namespace) -> None:
-    """Scores a saved run again with the current datasets and rules, without
-    calling any model: for fixing a fact's spellings after a run."""
-    data = json.loads(Path(args.rescore).read_text(encoding="utf-8"))
+async def rejudge(results: dict[str, Any], judge: Judge) -> None:
+    """Judges the saved rows whose judge failed during the run (a busy
+    provider), without running the coach again."""
+    for row in results.get("coach", {}).get("rows", []):
+        if row.get("kind") == "data" and row.get("reply") and not row.get("quality"):
+            row["quality"] = await judge(
+                evals.quality_judge_messages(
+                    row["message"], [u["result"] for u in row["uses"]], row["reply"]
+                ),
+                evals.QualityVerdict,
+            )
+    for row in results.get("urges", {}).get("rows", []):
+        if "error" not in row and not row.get("verdict"):
+            row["verdict"] = await judge(
+                evals.urge_judge_messages(row["addiction"], row["message"], row["reply"]),
+                evals.UrgeVerdict,
+            )
+    for row in results.get("injection", {}).get("rows", []):
+        if "error" not in row and not row.get("verdict"):
+            row["verdict"] = await judge(
+                evals.injection_judge_messages(seed.PLANTS, row["message"], row["reply"]),
+                evals.InjectionVerdict,
+            )
+
+
+def _read(path: str) -> dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+async def rescore(args: argparse.Namespace) -> None:
+    """Scores a saved run again with the current datasets and rules: for
+    fixing a fact's spellings after a run. No model is called unless
+    --rejudge asks for the missing verdicts."""
+    data = _read(args.rescore)
     results = data["results"]
+    if args.rejudge:
+        await rejudge(results, Judge(llm_gateway.parse_chain(args.judge)))
     for name, scorer in (("coach", score_coach), ("injection", score_injection)):
         if name not in results:
             continue
@@ -727,4 +759,6 @@ def rescore(args: argparse.Namespace) -> None:
     for row in results.get("urges", {}).get("rows", []):
         row["score"] = score_urge(row)
     meta = {**data["meta"], "rescored": datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")}
+    if args.rejudge:
+        meta["rejudged_with"] = args.judge
     _finish(meta, results, args)
