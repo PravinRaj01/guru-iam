@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns, listRelapses } from "@/services/recoveryService";
+import { listJournalEntries } from "@/services/journalService";
 import { auth } from "@/services/authService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -40,15 +40,7 @@ const Progress = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("journal_entries")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(5);
-
-      if (error) throw error;
-      return data;
+      return listJournalEntries({ limit: 5 });
     },
   });
 

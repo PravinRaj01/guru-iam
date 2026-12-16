@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns, listRelapses } from "@/services/recoveryService";
+import { listJournalEntries } from "@/services/journalService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
@@ -66,12 +67,7 @@ const ActivityFeed = () => {
       }
 
       // Get recent journal entries
-      const { data: journalEntries } = await supabase
-        .from("journal_entries")
-        .select("created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(1);
+      const journalEntries = await listJournalEntries({ limit: 1 }).catch(() => null);
 
       if (journalEntries && journalEntries.length > 0) {
         activityList.push({
