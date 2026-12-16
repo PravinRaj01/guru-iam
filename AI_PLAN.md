@@ -153,17 +153,19 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
 
   | Kind | Seen as | Then |
   |---|---|---|
-  | `rate-limit` | 429 | cool down that provider; next entry |
+  | `rate-limit` | 429 | cool down that model; next entry |
   | `quota-exhausted` | 429 saying the daily quota is spent (pivotin-'s `QuotaExhaustedError`) | cool down for an hour, not 30 s; next entry |
   | `overloaded`, `server`, `timeout`, `network` | 503, other 5xx, no answer | next entry |
   | `bad-output` | empty, cut off, or not the JSON asked for after one repair try (below) | next entry |
   | `auth` | 401/403 | skip that provider's other models too; logged as a config error |
   | `model-gone` | Groq 404 `model_not_found`; Gemini 404 "is not found"; SEA-LION 403 `key_model_access_denied` (all seen live 2026-12-16) | next entry; **logged as a config error every time**, so a retired model can't fail silently again |
   | `bad-request` | 400/422 caused by our request | don't fall back; it's a bug |
+  | `too-large` | 413, or the context length exceeded | next entry; another model's window may take it |
   | `blocked` | the provider's safety filter | next entry; logged |
 
-- **Cooldown.** After a 429, that provider is skipped for its `retry-after`, or 30 s. This is
-  per serverless instance, so it's best effort.
+- **Cooldown.** After a 429, that model is skipped for its `retry-after`, or 30 s. It's per
+  model because Groq and Gemini count their free limits per model. It's also per serverless
+  instance, so it's best effort.
 - **JSON replies are validated, then repaired once** (pivotin-'s `runAgent`). A feature that
   wants JSON passes a Pydantic model. A reply that fails gets one retry on the same provider,
   with the validation error in the prompt; a second failure counts as `bad-output`.
