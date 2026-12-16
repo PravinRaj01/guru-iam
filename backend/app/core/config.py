@@ -89,6 +89,13 @@ class Settings(BaseSettings):
         "gemini:gemini-3.5-flash-lite"
     )
     ai_chain_content: str = "gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-20b"
+    # Features that send journal text (sentiment, trigger detection) try Groq
+    # first: it doesn't train on inputs, while Gemini's free tier may use
+    # prompts to improve Google's products (AI_PLAN.md §9a). Gemini stays last
+    # so the features still answer when Groq's free limits are spent.
+    ai_chain_journal: str = (
+        "groq:openai/gpt-oss-20b,groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite"
+    )
     ai_chain_moderation: str = "groq:openai/gpt-oss-safeguard-20b,gemini:gemini-3.5-flash-lite"
     ai_transcribe_model: str = "whisper-large-v3-turbo"
 

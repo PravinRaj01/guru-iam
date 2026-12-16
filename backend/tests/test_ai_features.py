@@ -17,6 +17,7 @@ from tests.conftest import bearer, signup
 API = "/api/v1"
 GEMINI = "gemini:gemini-3.5-flash-lite"
 GROQ = "groq:openai/gpt-oss-20b"
+GROQ_BIG = "groq:openai/gpt-oss-120b"
 
 
 def _sent(fake: FakeAI, index: int = -1) -> list[dict]:
@@ -67,7 +68,7 @@ async def test_every_route_needs_sign_in(client: httpx.AsyncClient, method: str,
 async def test_sentiment_is_saved_on_the_entry(
     client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
 ) -> None:
-    fake_ai.reply(GEMINI, chat('{"label": "Positive", "score": 0.8}'))
+    fake_ai.reply(GROQ, chat('{"label": "Positive", "score": 0.8}'))
     me = await signup(client)
     entry = await _entry(client, me, "Slept well, called my sister, no cravings today.")
 
@@ -86,7 +87,8 @@ async def test_sentiment_is_saved_on_the_entry(
     ]
     [log] = await _logs(engine, me["user"]["id"])
     assert log["function_name"] == "analyze-journal-sentiment"
-    assert log["model_used"] == GEMINI
+    # Journal text goes to Groq first (AI_CHAIN_JOURNAL)
+    assert log["model_used"] == GROQ
     assert log["input_summary"] == "journal entry, 48 chars"  # never the text
     assert log["response_summary"] == "positive 0.80"
 
@@ -122,7 +124,7 @@ async def test_sentiment_without_providers_is_503_and_logged(
 async def test_sentiment_when_every_provider_fails(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:
-    fake_ai.reply(GEMINI, error(503)).reply(GROQ, error(500))
+    fake_ai.reply(GROQ, error(500)).reply(GROQ_BIG, error(500)).reply(GEMINI, error(503))
     me = await signup(client)
     entry = await _entry(client, me, "a day")
     response = await client.post(
@@ -169,7 +171,7 @@ async def test_mood_patterns(client: httpx.AsyncClient) -> None:
 
 async def test_trigger_detection(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
     fake_ai.reply(
-        GEMINI,
+        GROQ,
         chat(
             json.dumps(
                 {
@@ -195,14 +197,14 @@ async def test_trigger_detection(client: httpx.AsyncClient, fake_ai: FakeAI) -> 
 
 
 async def test_unsure_trigger_is_none(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
-    fake_ai.reply(GEMINI, chat('{"trigger": "peer pressure", "confidence": 0.3}'))
+    fake_ai.reply(GROQ, chat('{"trigger": "peer pressure", "confidence": 0.3}'))
     me = await signup(client)
     body = (await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "hm"})).json()
     assert (body["trigger"], body["copingStrategies"]) == (None, [])
 
 
 async def test_role_markers_are_stripped(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
-    fake_ai.reply(GEMINI, chat('{"trigger": "peer pressure", "confidence": 0.9}'))
+    fake_ai.reply(GROQ, chat('{"trigger": "peer pressure", "confidence": 0.9}'))
     me = await signup(client)
     await client.post(
         f"{API}/ai/triggers",
@@ -444,7 +446,7 @@ async def _fill_log(engine: AsyncEngine, user_id: str, function_name: str, count
 async def test_thirty_an_hour_per_feature(
     client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
 ) -> None:
-    fake_ai.reply(GEMINI, chat('{"trigger": "peer pressure", "confidence": 0.9}'))
+    fake_ai.reply(GROQ, chat('{"trigger": "peer pressure", "confidence": 0.9}'))
     me = await signup(client)
     await _fill_log(engine, me["user"]["id"], "detect-triggers", 30)
     limited = await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "x"})
@@ -471,3 +473,17 @@ async def test_transcription_failure_is_503_and_logged(
     assert "free AI quota" in response.json()["detail"]
     [log] = await _logs(engine, me["user"]["id"])
     assert log["error_message"].startswith("groq:whisper-large-v3-turbo: quota-exhausted")
+
+
+async def test_journal_text_tries_both_groq_models_before_gemini(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ, error(429)).reply(GROQ_BIG, error(429))
+    fake_ai.reply(GEMINI, chat('{"label": "neutral", "score": 0.5}'))
+    me = await signup(client)
+    entry = await _entry(client, me, "an ordinary day")
+    response = await client.post(
+        f"{API}/ai/journal-sentiment", headers=bearer(me), json={"entry_id": entry["id"]}
+    )
+    assert response.json()["sentiment"]["label"] == "neutral"
+    assert fake_ai.labels() == [GROQ, GROQ_BIG, GEMINI]
