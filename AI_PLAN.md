@@ -299,7 +299,47 @@ asks the model to confirm first; the server makes sure it can't skip that step.
     Ministry, 8 am–midnight); emergency 999
   - **International:** 988 (US); findahelpline.com for other countries
 
-  The numbers are re-checked when this ships.
+  The numbers are re-checked when this ships. **Checked 2026-12-16:** Befrienders KL's site
+  lists 03-7627 2929 as its 24-hour line; Talian HEAL 15555 runs 8 am to midnight daily and
+  takes calls in Malay, English and Tamil.
+
+### 6.6 As built (PR 3b, 2026-12-16)
+
+Where the code differs from §3–§6.5, and why:
+
+- **Language (Layer 2).** "en" is every profile's default, so it no longer stops detection;
+  a profile set to Malay or Tamil still always wins. Keywords match whole words: the old
+  substring check read "take" as Malay "tak" and "manage" as "mana".
+- **Router (Layer 1).** The classifier also sees the coach's previous message, so "Run 5k,
+  30 days", given as the answer to "what goal would you like?", reads as an action.
+- **Tools.**
+  - The action route also gets `get_active_goals` and `get_recent_journal_entries`, so the
+    model can look up an exact title before changing something.
+  - Journal tools take an optional `entry_date` for entries that share a title.
+  - `create_check_in` writes the check-in page's five moods (Great, Good, Okay,
+    Struggling, Difficult); the mood maths reads those and the old lowercase ones.
+  - `create_goal` and `create_journal_entry` refuse obvious duplicates.
+  - Each call runs in a savepoint, so a failed write can't break the request's transaction.
+- **Edits.** An edit runs straight away only when its new text is in the user's own
+  messages; otherwise it waits for a yes, like a delete.
+- **Confirmation.** A model words the reply after the action runs; a fixed sentence stands
+  in when none answers.
+- **Crisis.**
+  - A crisis message gets the lines even when no AI is configured, with a fixed opening
+    sentence in the user's language.
+  - Asking for a helpline or hotline also gets the checked numbers.
+  - The prompt tells the model never to write phone numbers itself.
+  - The `ai_interventions` row uses actions the dashboard card can show
+    (`talk_to_coach`, `try_coping_tool`); the old `call_988` ones showed nothing.
+- **Peer matches** only suggest people who already appear in the community feed under a
+  pseudonym (a post that isn't anonymous).
+- **Gateway fixes found in the live run.**
+  - Groq's `400 tool_use_failed` (gpt-oss calling a tool when none was offered) counts as
+    `bad-output`, so the chain moves on. Calls that offer no tools also say so in the prompt.
+  - Groq's per-minute token budget is counted per model, as Groq counts it, not per
+    provider. The estimate includes the tool definitions.
+- **Check-in XP** is still worked out by the check-in page, so chat check-ins earn none
+  until #35.
 
 ## 6a. Bring your own model (BYOM)
 
