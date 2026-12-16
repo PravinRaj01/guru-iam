@@ -9,6 +9,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
+import httpx
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -382,3 +383,17 @@ async def test_log_report_reads_recent_rows(engine: AsyncEngine) -> None:
     finally:
         async with engine.begin() as conn:
             await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+
+
+async def test_error_bodies_keep_the_reason_without_ids() -> None:
+    body = (
+        '{"error":{"message":"Rate limit reached for model `openai/gpt-oss-120b` in '
+        'organization `org_01abc` on requests per day (RPD): Limit 100, Used 100"}}'
+    )
+    errors = runner.ErrorBodies()
+    errors.inner = httpx.MockTransport(lambda request: httpx.Response(429, text=body))
+    async with httpx.AsyncClient(transport=errors) as client:
+        assert (await client.post("https://api.groq.com/openai/v1/chat/completions")).is_error
+    [first] = errors.bodies
+    assert first["host"] == "api.groq.com" and first["status"] == 429
+    assert "requests per day (RPD): Limit 100" in first["body"] and "org_01abc" not in first["body"]

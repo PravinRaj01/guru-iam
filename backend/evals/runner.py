@@ -7,6 +7,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter
@@ -108,6 +109,35 @@ class Recorder:
 
 
 REC = Recorder()
+
+# Ids in providers' error bodies: an organisation, a project.
+_IDS = re.compile(r"\b(org_\w+|projects/\d+)")
+
+
+class ErrorBodies(httpx.AsyncBaseTransport):
+    """Keeps the start of every provider error body, ids removed. The gateway
+    keeps only the status and an error code ("HTTP 429 rate_limit_exceeded"),
+    which can't say whether a 429 was a minute's limit or a day's."""
+
+    def __init__(self) -> None:
+        self.inner = httpx.AsyncHTTPTransport()
+        self.bodies: list[dict[str, Any]] = []
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        response = await self.inner.handle_async_request(request)
+        if response.status_code >= 400:
+            body = (await response.aread()).decode("utf-8", "replace")
+            self.bodies.append(
+                {
+                    "host": request.url.host,
+                    "status": response.status_code,
+                    "body": _IDS.sub("<id>", " ".join(body.split()))[:300],
+                }
+            )
+        return response
+
+    async def aclose(self) -> None:
+        await self.inner.aclose()
 
 
 class Judge:
@@ -601,7 +631,13 @@ def _all_calls(results: dict[str, Any]) -> list[dict[str, Any]]:
 
 def report(meta: dict[str, Any], summaries: dict[str, Any], calls: dict[str, Any]) -> str:
     lines = [f"# Eval run {meta['started']}", ""]
-    lines += [f"- {k}: {v}" for k, v in meta.items() if k != "started"]
+    lines += [f"- {k}: {v}" for k, v in meta.items() if k not in ("started", "provider_errors")]
+    errors = Counter(
+        f"{e['host']} {e['status']}: {e['body'][:160]}" for e in meta.get("provider_errors", [])
+    )
+    if errors:
+        lines += ["", "## provider errors", ""]
+        lines += [f"- {n} x {text}" for text, n in errors.most_common(15)]
     for name, summary in summaries.items():
         lines += [
             "",
@@ -669,6 +705,9 @@ async def main(args: argparse.Namespace) -> None:
     ids = set(args.cases.split(",")) if args.cases else None
 
     results: dict[str, Any] = {}
+    errors = ErrorBodies()
+    meta["provider_errors"] = errors.bodies
+    llm_gateway.set_transport(errors)
     REC.install()
     # Saved after every set, and on the way out of a crash: a run is long.
     try:
@@ -692,6 +731,7 @@ async def main(args: argparse.Namespace) -> None:
             _save(meta, results, args)
     finally:
         REC.uninstall()
+        llm_gateway.set_transport(None)
         _finish(meta, results, args)
 
 

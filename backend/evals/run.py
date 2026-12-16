@@ -14,11 +14,12 @@ EVAL_DATABASE_URL, or else the test database's name with `_evals` added,
 created and migrated here. Each case gets a fresh seeded user (evals/seed.py),
 deleted afterwards.
 
-Free tiers: Groq allows gpt-oss-120b about 8,000 tokens a minute, two or
-three tool calls. --pause spaces the coach turns (30 s, so each sees the chain
-as one user would; lower it to measure a busy minute) and --budget-wait lets
-the gateway wait for the per-minute budget instead of passing a request down
-the chain. A full run takes about 40 minutes.
+Free tiers: Groq allows each gpt-oss model 100 requests a day (a full run
+needs about 85 on 120b and 95 on 20b, so split the sets across days) and
+about 8,000 tokens a minute, two or three tool calls. --pause spaces the coach
+turns (30 s, so each sees the chain as one user would; lower it to measure a
+busy minute) and --budget-wait lets the gateway wait for the per-minute budget
+instead of passing a request down the chain. A full run takes about 45 minutes.
 """
 
 import argparse
