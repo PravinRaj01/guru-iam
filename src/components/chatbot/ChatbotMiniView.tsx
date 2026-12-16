@@ -1,6 +1,8 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Maximize2, X, Send, Loader2 } from "lucide-react";
 import ChatMessage from "./ChatMessage";
+import type { ChatMessage as ChatRow } from "@/services/chatService";
 import QuickActions from "./QuickActions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StorageImage from "@/components/StorageImage";
@@ -9,7 +11,7 @@ import { CardHeader, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface ChatbotMiniViewProps {
-  messages: any[];
+  messages: ChatRow[];
   streamingMessage: string;
   streaming: boolean;
   input: string;
@@ -33,6 +35,12 @@ const ChatbotMiniView = ({
 }: ChatbotMiniViewProps) => {
   const { t } = useLanguage();
   const displayMessages = messages || [];
+  const endRef = useRef<HTMLDivElement>(null);
+
+  // Keep the newest message in view, as the larger chat views do.
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages, streaming]);
 
   const TypingIndicator = () => (
     <div className="flex items-center gap-2 p-2">
@@ -142,6 +150,7 @@ const ChatbotMiniView = ({
                     compact
                   />
                 )}
+                <div ref={endRef} />
               </>
             )}
           </div>
