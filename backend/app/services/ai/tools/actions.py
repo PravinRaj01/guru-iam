@@ -6,6 +6,8 @@ Finding an item by title asks instead of guessing. Deletes never run on the
 first turn: the tool saves a pending action on the reply and the next
 message confirms it (`apply_pending`, called from confirm.py). An edit whose
 new text the user didn't write themselves waits for confirmation the same way.
+If the coach already asked about exactly that change in its own words and the
+user said yes, it runs instead of asking twice (`confirm.asked_about`).
 """
 
 import uuid
@@ -23,6 +25,7 @@ from app.schemas.recovery import CheckInCreate
 from app.services import goals as goal_service
 from app.services import journal as journal_service
 from app.services import recovery as recovery_service
+from app.services.ai import confirm
 from app.services.ai.tools.base import (
     Args,
     Match,
@@ -58,13 +61,18 @@ def _entry_label(entry: JournalEntry) -> str:
     return f"{entry.title or 'Untitled'} ({day(entry.created_at)})"
 
 
-def _pending(ctx: ToolContext, action: dict[str, Any]) -> None:
+async def _hold(ctx: ToolContext, action: dict[str, Any], title: str, what: str) -> dict[str, Any]:
+    """Saves `action` for the user to confirm, or runs it when their message
+    is a yes to the coach's own question about it."""
+    if confirm.asked_about(ctx.answered, action["tool"], title, action.get("changes")):
+        return await apply_pending(ctx, action)
     if ctx.pending is not None:
         raise ToolError(
             "Another change is already waiting for the user's confirmation. "
             "Ask about that one first."
         )
     ctx.pending = action
+    return _confirm_note(what)
 
 
 async def _active_goals(ctx: ToolContext) -> list[Goal]:
@@ -287,12 +295,13 @@ async def update_goal(ctx: ToolContext, args: UpdateGoalArgs) -> dict[str, Any]:
     if all(said_by_user(v, ctx.user_texts) for v in changes.values()):
         await _apply_goal_changes(ctx, found, changes)
         return {"updated": True, "goal": found.title, "changes": changes}
-    _pending(
+    return await _hold(
         ctx,
         {"tool": "update_goal", "target_id": str(found.id), "target_title": found.title,
          "changes": changes},
+        found.title,
+        f'change the goal "{found.title}" to {_describe(changes)}',
     )  # fmt: skip
-    return _confirm_note(f'change the goal "{found.title}" to {_describe(changes)}')
 
 
 async def _apply_goal_changes(ctx: ToolContext, goal: Goal, changes: dict[str, Any]) -> None:
@@ -318,8 +327,12 @@ async def delete_goal(ctx: ToolContext, args: GoalTitleArgs) -> dict[str, Any]:
     found = await _find_goal(ctx, args.goal_title, active_only=False)
     if isinstance(found, dict):
         return found
-    _pending(ctx, {"tool": "delete_goal", "target_id": str(found.id), "target_title": found.title})
-    return _confirm_note(f'delete the goal "{found.title}"')
+    return await _hold(
+        ctx,
+        {"tool": "delete_goal", "target_id": str(found.id), "target_title": found.title},
+        found.title,
+        f'delete the goal "{found.title}"',
+    )
 
 
 # --- change an existing journal entry ----------------------------------------
@@ -378,14 +391,13 @@ async def edit_journal_entry(ctx: ToolContext, args: EditEntryArgs) -> dict[str,
     if all(said_by_user(v, ctx.user_texts) for v in changes.values()):
         await _apply_entry_changes(ctx, found, changes)
         return {"updated": True, "entry": _entry_label(found)}
-    _pending(
+    return await _hold(
         ctx,
         {"tool": "edit_journal_entry", "target_id": str(found.id),
          "target_title": _entry_label(found), "changes": changes},
+        found.title or "",
+        f'change the journal entry "{_entry_label(found)}" to {_describe(changes)}',
     )  # fmt: skip
-    return _confirm_note(
-        f'change the journal entry "{_entry_label(found)}" to {_describe(changes)}'
-    )
 
 
 async def _apply_entry_changes(
@@ -409,10 +421,12 @@ async def delete_journal_entry(ctx: ToolContext, args: EntryArgs) -> dict[str, A
     if isinstance(found, dict):
         return found
     label = _entry_label(found)
-    _pending(
-        ctx, {"tool": "delete_journal_entry", "target_id": str(found.id), "target_title": label}
+    return await _hold(
+        ctx,
+        {"tool": "delete_journal_entry", "target_id": str(found.id), "target_title": label},
+        found.title or "",
+        f'delete the journal entry "{label}"',
     )
-    return _confirm_note(f'delete the journal entry "{label}"')
 
 
 # --- other actions ------------------------------------------------------------

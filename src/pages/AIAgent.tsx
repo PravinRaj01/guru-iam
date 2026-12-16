@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  addMessage,
   clearMessages,
   createConversation,
   deleteConversation,
@@ -12,11 +11,11 @@ import {
   renameConversation,
 } from "@/services/chatService";
 import { auth } from "@/services/authService";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { useCoachChat } from "@/hooks/useCoachChat";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,11 +51,10 @@ const AIAgent = () => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
-  const { language } = useLanguage();
   
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
-  const [streamingMessage, setStreamingMessage] = useState("");
+  const streamingMessage = ""; // the coach answers in one piece; no streaming yet
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [conversationToDelete, setConversationToDelete] = useState<string | null>(null);
@@ -115,13 +113,6 @@ const AIAgent = () => {
     initConversation();
   }, [navigate, isMobile, searchParams, setSearchParams]);
 
-  // Scroll to bottom on new messages
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [streamingMessage]);
-
   // Maintain input focus after state changes
   useEffect(() => {
     if (!streaming && !isRecording && !isProcessing && inputRef.current) {
@@ -159,113 +150,36 @@ const AIAgent = () => {
     enabled: !!currentConversationId,
   });
 
+  // Scroll to the newest message, and to "Thinking..." while the coach answers.
+  useEffect(() => {
+    scrollRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, streaming, showConversationList]); // the list hides the chat on phones
+
   const filteredConversations = conversations?.filter(conv => 
     conv.title?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const saveMessageMutation = useMutation({
-    mutationFn: async ({ role, content }: { role: "user" | "assistant"; content: string }) => {
-      if (!currentConversationId) throw new Error("No conversation selected");
-      // The server also moves the conversation to the top of the list.
-      await addMessage(currentConversationId, { role, content });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
-      queryClient.invalidateQueries({ queryKey: ["conversations"] });
-    },
-  });
+  const sendToCoach = useCoachChat();
 
   const handleSend = useCallback(async (message?: string) => {
     const messageToSend = message || input.trim();
     if (!messageToSend || streaming || !currentConversationId) return;
 
-    const userInput = messageToSend;
     setInput("");
     setStreaming(true);
-    setStreamingMessage("");
-
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const userMessage = {
-        id: `temp-user-${Date.now()}`,
-        role: "user",
-        content: userInput,
-        created_at: new Date().toISOString(),
-        conversation_id: currentConversationId,
-        user_id: user.id,
-      };
-
-      const currentMessages = queryClient.getQueryData<any[]>(["chat-messages", currentConversationId]) || [];
-      queryClient.setQueryData(["chat-messages", currentConversationId], [...currentMessages, userMessage]);
-
-      await saveMessageMutation.mutateAsync({ role: "user", content: userInput });
-
-      const conversationHistory = currentMessages.map(m => ({ 
-        role: m.role, 
-        content: m.content 
-      }));
-
-      const { data: { session } } = await auth.getSession();
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/chat-with-ai`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session?.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: userInput,
-            conversationHistory: conversationHistory,
-            preferred_language: language,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        if (response.status === 429) {
-          throw new Error("The AI coach is taking a breather 😌 Please wait a few seconds and try again.");
-        }
-        if (response.status === 402) {
-          throw new Error("AI usage limit reached. Please add credits to continue.");
-        }
-        throw new Error(errorData.error || "Failed to get AI response");
-      }
-
-      const data = await response.json();
-      const aiResponse = data.response || data.choices?.[0]?.message?.content || "";
-      const toolsUsed = data.tools_used || [];
-      
-      if (aiResponse) {
-        await addMessage(currentConversationId, {
-          role: "assistant",
-          content: aiResponse,
-          metadata: { tools_used: toolsUsed, response_time_ms: data.response_time_ms },
-        });
-        
-        queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
-        
-        if (toolsUsed.length > 0) {
-          queryClient.invalidateQueries({ queryKey: ["goals"] });
-          queryClient.invalidateQueries({ queryKey: ["check-ins"] });
-          queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
-        }
-      }
-    } catch (error: any) {
+      await sendToCoach(currentConversationId, messageToSend);
+    } catch (error) {
+      setInput(messageToSend); // nothing was saved: give the text back to retry
       toast({
-        title: "Error",
-        description: error.message,
+        title: "Message not sent",
+        description: `${(error as Error).message} Your message is still in the box.`,
         variant: "destructive",
       });
-      queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
     } finally {
       setStreaming(false);
-      setStreamingMessage("");
     }
-  }, [input, streaming, currentConversationId, queryClient, saveMessageMutation, toast]);
+  }, [input, streaming, currentConversationId, sendToCoach, toast]);
 
   const handleNewConversation = useCallback(async () => {
     const newConv = await createConversation().catch(() => null);

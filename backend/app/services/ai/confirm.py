@@ -7,6 +7,12 @@ the next message, Layer 1 checks the conversation's last message:
   deciding anything; the model only words the reply
 - anything else drops it, and the message is routed as usual.
 
+Models sometimes ask "are you sure?" in their own words before calling the
+tool, so nothing is pending yet (seen live 2026-12-16). A yes to such a
+question is kept as `answered_question`; the tool then runs straight away if
+that question named the same item, its new text and the kind of change
+(`asked_about`), instead of asking a second time.
+
 A pending action therefore lasts exactly one message. Running it checks
 again that the item exists and belongs to the user, so a pending action
 can't reach anyone else's rows, whoever wrote the metadata.
@@ -16,6 +22,7 @@ import re
 from typing import Any
 
 from app.models.chat import ChatMessage
+from app.services.ai.tools.base import said_by_user
 
 PENDING_KEY = "pending_action"
 
@@ -70,6 +77,34 @@ def is_affirmative(message: str) -> bool:
     for phrase in phrases:
         joined = joined.replace(phrase, "")
     return all(p in _AFFIRMATIVE for p in joined.split())
+
+
+# What a question has to say for a yes to count as consent to it.
+_ASKS_DELETE = re.compile(r"\b(delete|remove|erase|padam|buang|hapus)|நீக்க", re.IGNORECASE)
+_ASKS_CHANGE = re.compile(
+    r"\b(change|rename|update|edit|replace|tukar|ubah|kemas ?kini|ganti)|மாற்ற", re.IGNORECASE
+)
+
+
+def answered_question(history: list[ChatMessage], message: str) -> str | None:
+    """The coach's last reply, when `message` is a plain yes to it and it
+    holds no pending action: the model asked in its own words."""
+    if not history or history[-1].role != "assistant" or pending_from(history) is not None:
+        return None
+    return history[-1].content if is_affirmative(message) else None
+
+
+def asked_about(
+    question: str | None, tool: str, title: str, changes: dict[str, Any] | None = None
+) -> bool:
+    """Whether `question` asked the user about exactly this action: it names
+    the item, any new text, and deleting or changing as the tool does."""
+    if not question:
+        return False
+    verb = _ASKS_DELETE if tool.startswith("delete") else _ASKS_CHANGE
+    if not verb.search(question) or not said_by_user(title, [question]):
+        return False
+    return all(said_by_user(value, [question]) for value in (changes or {}).values())
 
 
 _QUESTIONS = {

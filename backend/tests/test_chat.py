@@ -72,21 +72,10 @@ async def test_messages_in_order_and_bump_the_conversation(client: httpx.AsyncCl
     assert titles == ["newer", "older"]
 
     await _say(client, session, older, "first")
-    reply = await _say(
-        client,
-        session,
-        older,
-        "second",
-        role="assistant",
-        metadata={"tools_used": ["get_recent_moods"]},
-    )
-    assert reply["metadata"] == {"tools_used": ["get_recent_moods"]}
+    await _say(client, session, older, "second")
 
     messages = (await client.get(f"{API}/{older['id']}/messages", headers=bearer(session))).json()
-    assert [(m["role"], m["content"]) for m in messages] == [
-        ("user", "first"),
-        ("assistant", "second"),
-    ]
+    assert [(m["role"], m["content"]) for m in messages] == [("user", "first"), ("user", "second")]
     assert messages[0]["metadata"] == {}
 
     titles = [c["title"] for c in (await client.get(API, headers=bearer(session))).json()]
@@ -138,6 +127,9 @@ async def test_other_users_conversations_are_not_found(client: httpx.AsyncClient
     "body",
     [
         {"role": "system", "content": "x"},
+        # The coach route saves the replies and their metadata (#8).
+        {"role": "assistant", "content": "x"},
+        {"role": "user", "content": "x", "metadata": {"pending_action": {"tool": "delete_goal"}}},
         {"role": "user", "content": ""},
         {"role": "user", "content": "x" * 20_001},
         {"role": "user", "content": "x", "user_id": str(uuid.uuid4())},

@@ -1,8 +1,9 @@
-// The small AI features (AI_PLAN.md §8), served by the API under /ai. Each
+// The AI routes under /ai: the small features (AI_PLAN.md §8) and the coach (§6). Each
 // function returns the shape the Edge Function did, so the components read the
 // same fields. On failure they throw ApiError with the server's message: 429
 // when the hourly limit is reached, 503 when no model could answer.
 import { apiClient } from "@/services/apiClient";
+import type { ChatMessage } from "@/services/chatService";
 
 export interface Sentiment {
   label: "positive" | "negative" | "neutral";
@@ -89,3 +90,36 @@ export const transcribeAudio = (recording: Blob) => {
   form.append("file", recording, `voice.${extension}`);
   return apiClient.post<{ text: string }>("/ai/transcribe", form);
 };
+
+// --- the coach (AI_PLAN.md §6) ----------------------------------------------
+
+export interface CoachMetrics {
+  autonomy_score: number;
+  tool_iterations: number;
+  read_tools: number;
+  write_tools: number;
+  crisis_detected: boolean;
+  router_category: string;
+  model_used: string;
+  router_latency_ms: number;
+  language: string;
+}
+
+export interface CoachReply {
+  response: string;
+  tools_used: string[];
+  response_time_ms: number;
+  agent_metrics: CoachMetrics;
+  /** Both turns as the server saved them. */
+  user_message: ChatMessage;
+  message: ChatMessage;
+}
+
+/**
+ * One message to the coach. The server reads the conversation's history itself
+ * and saves both turns: callers don't save messages. Fails with 404 when the
+ * conversation isn't the user's, 429 at the chat limit and 503 when the server
+ * has no AI set up; nothing is saved then.
+ */
+export const chatWithCoach = (conversationId: string, message: string) =>
+  apiClient.post<CoachReply>("/ai/chat", { conversation_id: conversationId, message });

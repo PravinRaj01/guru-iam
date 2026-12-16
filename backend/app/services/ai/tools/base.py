@@ -48,6 +48,9 @@ class ToolContext:
     user_texts: list[str] = field(default_factory=list)
     # A destructive action or an unconfirmed edit, saved on the reply (§6.4).
     pending: dict[str, Any] | None = None
+    # The coach's last reply when the user's message is a yes to it and no
+    # action was pending: a tool asked about in it runs without asking again.
+    answered: str | None = None
     crisis_escalated: bool = False
     intervention_type: str | None = None
 

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from app.models.chat import ChatMessage
 from app.services.ai import confirm, output, safety
 from app.services.ai.agent import _system, plain_messages
 from app.services.ai.language import detect_language
@@ -107,6 +108,44 @@ def test_affirmative(text: str) -> None:
 )
 def test_not_affirmative(text: str) -> None:
     assert not confirm.is_affirmative(text)
+
+
+def _turn(role: str, content: str, metadata: dict | None = None) -> ChatMessage:
+    return ChatMessage(role=role, content=content, metadata_=metadata or {})
+
+
+def test_answered_question_is_the_coachs_last_reply_to_a_plain_yes() -> None:
+    asked = [_turn("user", "delete run 5k"), _turn("assistant", 'Delete "Run 5k"?')]
+    assert confirm.answered_question(asked, "yes") == 'Delete "Run 5k"?'
+    assert confirm.answered_question(asked, "no, keep it") is None
+    assert confirm.answered_question([_turn("user", "hi")], "yes") is None
+    # A pending action is confirmed the usual way instead.
+    held = [
+        _turn("assistant", "Sure?", {"pending_action": {"tool": "delete_goal", "target_id": "x"}})
+    ]
+    assert confirm.answered_question(held, "yes") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "tool", "title", "changes", "expected"),
+    [
+        ('Do you want me to delete your goal "Run 5k"?', "delete_goal", "Run 5k", None, True),
+        ("Nak saya padam matlamat Run 5k?", "delete_goal", "Run 5k", None, True),
+        ("Should I remove the entry Rough day?", "delete_journal_entry", "Rough day", None, True),
+        # Another item, or no word for deleting: still asks.
+        ('Delete "Read daily"?', "delete_goal", "Run 5k", None, False),
+        ("Want to log progress on Run 5k?", "delete_goal", "Run 5k", None, False),
+        # An edit: the new text has to be in the question too.
+        ('Rename "Run 5k" to "Marathon"?', "update_goal", "Run 5k", {"title": "Marathon"}, True),
+        ('Rename "Run 5k"?', "update_goal", "Run 5k", {"title": "Marathon"}, False),
+        ('Delete "Run 5k"?', "update_goal", "Run 5k", {"title": "Run 5k"}, False),
+        (None, "delete_goal", "Run 5k", None, False),
+    ],
+)
+def test_asked_about(
+    question: str | None, tool: str, title: str, changes: dict | None, expected: bool
+) -> None:
+    assert confirm.asked_about(question, tool, title, changes) is expected
 
 
 @dataclass

@@ -176,6 +176,8 @@ async def run(
     if pending is not None and not crisis and confirm.is_affirmative(message):
         turn = await _confirmed(ctx, history, message, pending, deadline)
     else:
+        if not crisis:
+            ctx.answered = confirm.answered_question(history, message)
         decision = await router.classify(
             message,
             previous_reply=history[-1].content

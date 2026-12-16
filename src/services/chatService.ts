@@ -38,16 +38,9 @@ export const renameConversation = (conversationId: string, title: string): Promi
 export const deleteConversation = (conversationId: string): Promise<void> =>
   apiClient.delete<void>(`/conversations/${conversationId}`);
 
-/** Oldest first. */
+/** Oldest first. Messages are added by the coach route (`chatWithCoach`), which saves both turns. */
 export const listMessages = (conversationId: string): Promise<ChatMessage[]> =>
   apiClient.get<ChatMessage[]>(`/conversations/${conversationId}/messages`);
-
-/** Also moves the conversation to the top of the list. */
-export const addMessage = (
-  conversationId: string,
-  message: { role: "user" | "assistant"; content: string; metadata?: Record<string, unknown> },
-): Promise<ChatMessage> =>
-  apiClient.post<ChatMessage>(`/conversations/${conversationId}/messages`, message);
 
 export const clearMessages = (conversationId: string): Promise<void> =>
   apiClient.delete<void>(`/conversations/${conversationId}/messages`);

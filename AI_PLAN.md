@@ -341,6 +341,24 @@ Where the code differs from §3–§6.5, and why:
 - **Check-in XP** is still worked out by the check-in page, so chat check-ins earn none
   until #35.
 
+### 6.7 As built (PR 3c, 2026-12-16)
+
+- **The chat page and the chathead** call `/ai/chat` through one hook, `useCoachChat`. It
+  shows the user's message straight away, swaps in both saved rows when the reply arrives,
+  and refetches the other queries on screen after any tool ran. A failed send removes the
+  bubble (nothing was saved), puts the text back in the box, and says so in a toast.
+- **`POST /conversations/{id}/messages`** takes only `role: "user"` and no `metadata`, so
+  the browser can't write a reply or a pending action. `addMessage` is gone from the
+  frontend.
+- **A yes to the coach's own question.** In the browser check, gpt-oss-120b sometimes asked
+  "please confirm" in its own words before calling `delete_goal`, so the user had to say yes
+  twice. The prompt now says to call the tool and let the app ask. When a model asks anyway,
+  a plain yes to a question that named the same item, any new text, and deleting or
+  changing (`confirm.asked_about`) runs the action instead of asking again.
+- **Scrolling.** The chat page scrolled only when streamed text changed, which never
+  happens, and the chathead's small view never scrolled. Both now follow new messages, and
+  the page also scrolls when a phone opens a conversation from the list.
+
 ## 6a. Bring your own model (BYOM)
 
 This follows Synapsed's "own model" feature (`ai_pipeline/own_model.py`,
@@ -650,7 +668,7 @@ These follow gg-portfolio's eval setup (`services/evals.py` + `scripts/eval_*.py
 - **When Opik is on,** each run is recorded as an Opik dataset + experiment, so runs can be
   compared over time.
 - **The evals run against the defaults in §7 before #8 closes.** The results go in the
-  coach PR.
+  evals PR (3d).
 
 ## 12. Delivery
 
@@ -665,13 +683,15 @@ One issue (#8), split into five PRs. Each leaves the app working.
    - the moderation model layer
 2. **Small features.** The §8 routes, `aiService.ts`, and the ten callers. "Log & Analyze"
    works again.
-3. **The coach**, in three PRs:
+3. **The coach**, in four PRs:
    - **3a.** The services move (§6.3). Backend only.
    - **3b.** The coach backend: Layers 0–3, the tools, confirmations and `POST /ai/chat`.
      The page still calls the Edge Function until 3c.
    - **3c.** The chat surfaces switch over, assistant turns become server-only (the role
-     restriction), the evals run, and the README's AI section gets corrected (no Cerebras or
-     Sarvam; current models).
+     restriction), and the README's AI section gets corrected (no Cerebras or Sarvam;
+     current models).
+   - **3d.** The evals (§11): the scoring core, the datasets and scripts, a live run and
+     `RESULTS.md`. Split from 3c on 2026-12-16 because it's a large backend piece of its own.
 4. **Proactive check.** The shared service, the on-demand route, intervention
    acknowledgement, and the dashboard card.
 5. **Bring your own model (§6a).**
