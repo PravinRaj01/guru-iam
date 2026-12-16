@@ -147,8 +147,8 @@ Publication: `community_interactions`, `community_comments`, `community_reaction
 
 | Bucket | Access | Used by | Plan |
 |---|---|---|---|
-| `illustrations` | public; 12 PNGs (`3.png` … `14.png`) | `components/StorageImage.tsx`, used by LevelUpDialog, Goals, Journal | `public/illustrations/` |
-| `logos` | public; `logo.png`, `logo with text.png` | `components/AppSidebar.tsx` (`getPublicUrl('logo.png')`, falls back to `list()`) | `public/logos/` |
+| `illustrations` | public; 12 PNGs (`3.png` … `14.png`) | `components/StorageImage.tsx`, used by LevelUpDialog, Goals, Journal | `public/illustrations/`: only `8.png` and `11.png` are used; both copied as WebP (#7) |
+| `logos` | public; `logo.png`, `logo with text.png` | `components/AppSidebar.tsx` (`getPublicUrl('logo.png')`, falls back to `list()`) | `public/logos/`: only `logo.png` is used; copied as WebP (#7) |
 
 The files were downloaded with the backup and are kept outside the repo until #7 copies them into `public/`.
 
