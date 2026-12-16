@@ -1,7 +1,6 @@
 """/goals, goal completions and achievements: users only see and change their
 own goals, and achievements are awarded on the server."""
 
-import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -10,36 +9,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.conftest import bearer, signup
+from tests.conftest import CATALOGUE, bearer, signup
 
 API = "/api/v1"
-
-# The live catalogue (8 rows in the 2026-12-09 backup).
-CATALOGUE = [
-    ("First Step", "check_in", {"check_ins": 1}, 10),
-    ("Goal Getter", "goals", {"completed_goals": 1}, 25),
-    ("Goal Master", "goals", {"completed_goals": 5}, 100),
-    ("Journal Journey", "journal", {"journal_entries": 1}, 10),
-    ("Reflection Pro", "journal", {"journal_entries": 10}, 50),
-    ("Century Club", "sobriety", {"days_sober": 100}, 500),
-    ("Week Warrior", "streak", {"streak": 7}, 50),
-    ("Month Master", "streak", {"streak": 30}, 200),
-]
-
-
-@pytest.fixture
-async def catalogue(engine: AsyncEngine) -> None:
-    async with engine.begin() as conn:
-        await conn.execute(text("DELETE FROM achievements"))
-        for title, category, requirements, xp in CATALOGUE:
-            await conn.execute(
-                text(
-                    "INSERT INTO achievements (title, description, icon, category, "
-                    "requirements, xp_reward) VALUES (:t, :t, 'award', :c, "
-                    "CAST(:r AS jsonb), :x)"
-                ),
-                {"t": title, "c": category, "r": json.dumps(requirements), "x": xp},
-            )
 
 
 async def _earned(client: httpx.AsyncClient, session: dict) -> set[str]:

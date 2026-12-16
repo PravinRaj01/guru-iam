@@ -39,6 +39,7 @@ os.environ.setdefault("DATABASE_SSL", "false")
 # A fresh signing key per run; tests never need a real one.
 os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 
+import json  # noqa: E402
 import uuid  # noqa: E402
 
 import httpx  # noqa: E402
@@ -112,3 +113,31 @@ async def signup(
 
 def bearer(session: dict) -> dict[str, str]:
     return {"Authorization": f"Bearer {session['access_token']}"}
+
+
+# The live catalogue (8 rows in the 2026-12-09 backup).
+CATALOGUE = [
+    ("First Step", "check_in", {"check_ins": 1}, 10),
+    ("Goal Getter", "goals", {"completed_goals": 1}, 25),
+    ("Goal Master", "goals", {"completed_goals": 5}, 100),
+    ("Journal Journey", "journal", {"journal_entries": 1}, 10),
+    ("Reflection Pro", "journal", {"journal_entries": 10}, 50),
+    ("Century Club", "sobriety", {"days_sober": 100}, 500),
+    ("Week Warrior", "streak", {"streak": 7}, 50),
+    ("Month Master", "streak", {"streak": 30}, 200),
+]
+
+
+@pytest.fixture
+async def catalogue(engine: AsyncEngine) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM achievements"))
+        for title, category, requirements, xp in CATALOGUE:
+            await conn.execute(
+                text(
+                    "INSERT INTO achievements (title, description, icon, category, "
+                    "requirements, xp_reward) VALUES (:t, :t, 'award', :c, "
+                    "CAST(:r AS jsonb), :x)"
+                ),
+                {"t": title, "c": category, "r": json.dumps(requirements), "x": xp},
+            )
