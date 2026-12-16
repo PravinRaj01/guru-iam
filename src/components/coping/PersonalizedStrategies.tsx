@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { suggestCopingStrategies } from "@/services/aiService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,12 +31,7 @@ export function PersonalizedStrategies() {
 
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("suggest-coping-strategies", {
-        body: { situation },
-      });
-
-      if (error) throw error;
-
+      const data = await suggestCopingStrategies(situation);
       setStrategies(data.strategies || []);
       setSituation("");
     } catch (error: any) {

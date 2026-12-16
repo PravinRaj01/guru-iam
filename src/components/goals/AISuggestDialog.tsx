@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { suggestRecoveryGoals } from "@/services/aiService";
 import { createGoal } from "@/services/goalsService";
 import { auth } from "@/services/authService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -33,23 +33,8 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
   const fetchSuggestions = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("suggest-recovery-goals", {
-        body: { userPrompt }
-      });
-      
-      if (error) {
-        console.error("AI suggestion error:", error);
-        
-        // Provide specific error messages
-        if (error.message?.includes("429")) {
-          throw new Error("Rate limit reached. Please try again in a minute.");
-        } else if (error.message?.includes("402")) {
-          throw new Error("AI credits depleted. Please add credits in Settings.");
-        }
-        
-        throw error;
-      }
-      
+      // The server's message says why on failure (hourly limit, no model answered).
+      const data = await suggestRecoveryGoals(userPrompt);
       setSuggestions(data.suggestions || []);
       
       if (!data.suggestions || data.suggestions.length === 0) {
