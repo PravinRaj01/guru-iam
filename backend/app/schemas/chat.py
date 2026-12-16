@@ -47,12 +47,11 @@ class ChatMessageRead(BaseModel):
 
 
 class ChatMessageCreate(BaseModel):
-    """`assistant` is allowed because the page still stores the AI's reply;
-    once the chat runs on the server (#8) the server stores it and only
-    `user` stays."""
+    """Only the user's own turns. The coach route (`POST /ai/chat`) saves its
+    replies, with metadata such as a pending confirmation, so neither can be
+    written here."""
 
     model_config = ConfigDict(extra="forbid")
 
-    role: Literal["user", "assistant"]
+    role: Literal["user"]
     content: str = Field(min_length=1, max_length=CONTENT_MAX)
-    metadata: dict[str, Any] | None = None

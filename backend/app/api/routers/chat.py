@@ -1,6 +1,7 @@
 """AI chat history: conversations and their messages (Part 3, #5).
 
-Storage only; the AI itself is ported in #8. Every route works on the
+Storage only; the coach (`POST /ai/chat`, routers/coach.py) saves its own turns,
+so this route takes only the user's. Every route works on the
 signed-in user's own conversations: another user's conversation answers 404,
 as if it didn't exist.
 """
@@ -130,7 +131,7 @@ async def add_message(
         conversation_id=conversation_id,
         role=payload.role,
         content=payload.content,
-        metadata_=payload.metadata if payload.metadata is not None else {},
+        metadata_={},
     )
     db.add(message)
     conversation.updated_at = func.now()
