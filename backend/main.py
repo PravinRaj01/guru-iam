@@ -12,6 +12,7 @@ from app.api.routers.admin import router as admin_router
 from app.api.routers.ai import router as ai_router
 from app.api.routers.auth import router as auth_router
 from app.api.routers.chat import router as chat_router
+from app.api.routers.coach import router as coach_router
 from app.api.routers.community import router as community_router
 from app.api.routers.goals import router as goals_router
 from app.api.routers.journal import router as journal_router
@@ -51,6 +52,7 @@ app.include_router(chat_router, prefix="/api/v1")
 app.include_router(community_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
+app.include_router(coach_router, prefix="/api/v1")
 
 
 @app.get("/health")

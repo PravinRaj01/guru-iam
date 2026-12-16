@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.chat import ChatMessageRead
+
 
 class _Request(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -113,3 +115,35 @@ class BiometricsResponse(BaseModel):
 
 class TranscriptionResponse(BaseModel):
     text: str
+
+
+# --- the coach (AI_PLAN.md §6.1) --------------------------------------------
+
+
+class ChatRequest(_Request):
+    conversation_id: uuid.UUID
+    message: str = Field(min_length=1, max_length=2000)
+
+
+class AgentMetrics(BaseModel):
+    """The keys the Edge Function returned, which the chat badge reads."""
+
+    autonomy_score: int
+    tool_iterations: int
+    read_tools: int
+    write_tools: int
+    crisis_detected: bool
+    router_category: str
+    model_used: str
+    router_latency_ms: int
+    language: str
+
+
+class ChatResponse(BaseModel):
+    response: str
+    tools_used: list[str]
+    response_time_ms: int
+    agent_metrics: AgentMetrics
+    # Both saved turns, so the page can replace its optimistic bubble.
+    user_message: ChatMessageRead
+    message: ChatMessageRead
