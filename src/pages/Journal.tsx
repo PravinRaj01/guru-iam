@@ -1,8 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
+import {
+  createJournalEntry,
+  deleteJournalEntry,
+  listJournalEntries,
+  updateJournalEntry,
+} from "@/services/journalService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,46 +66,12 @@ const Journal = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      const { data, error } = await supabase
-        .from("journal_entries")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
+      return listJournalEntries();
     },
+    // Entries can also be written by the AI agent: poll while the page is
+    // visible (React Query pauses this in background tabs).
+    refetchInterval: 15_000,
   });
-
-  // Real-time subscription for entries added via chatbot
-  useEffect(() => {
-    const setupSubscription = async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return;
-
-      const channel = supabase
-        .channel('journal-realtime')
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'journal_entries',
-            filter: `user_id=eq.${user.id}`
-          },
-          () => {
-            refetch();
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    };
-
-    setupSubscription();
-  }, [refetch]);
 
   const filteredEntries = entries?.filter(
     (entry) =>
@@ -116,28 +88,20 @@ const Journal = () => {
       if (!user) throw new Error("Not authenticated");
 
       if (editingId) {
-        const { error } = await supabase
-          .from("journal_entries")
-          .update({
-            title: title.trim() || null,
-            content: content.trim(),
-          })
-          .eq("id", editingId);
-
-        if (error) throw error;
+        await updateJournalEntry(editingId, {
+          title: title.trim() || null,
+          content: content.trim(),
+        });
 
         toast({
           title: "Entry updated!",
           description: "Your journal entry has been updated.",
         });
       } else {
-        const { error } = await supabase.from("journal_entries").insert({
-          user_id: user.id,
+        await createJournalEntry({
           title: title.trim() || null,
           content: content.trim(),
         });
-
-        if (error) throw error;
 
         toast({
           title: "Entry saved!",
@@ -170,9 +134,7 @@ const Journal = () => {
 
   const handleDelete = async (id: string) => {
     try {
-      const { error } = await supabase.from("journal_entries").delete().eq("id", id);
-
-      if (error) throw error;
+      await deleteJournalEntry(id);
 
       toast({
         title: "Entry deleted",
