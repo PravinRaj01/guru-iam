@@ -8,7 +8,9 @@ import { ApiError, getStoredSession } from "@/services/apiClient";
 import { chatWithCoach, type CoachReply } from "@/services/aiService";
 import type { ChatMessage } from "@/services/chatService";
 
-const CHAT_KEYS = new Set(["chat-messages", "conversations"]);
+// Not refetched after a tool runs: the chat updates itself, and these two
+// would each spend another model call (the motivation card, the proactive check).
+const KEEP = new Set(["chat-messages", "conversations", "ai-motivation", "proactive-check"]);
 
 const friendlyError = (error: unknown): Error => {
   if (error instanceof ApiError) {
@@ -55,7 +57,7 @@ export const useCoachChat = () => {
       if (reply.tools_used.length > 0) {
         // Tools can add check-ins, goals, journal entries, coping logs and
         // achievements; only the queries on screen refetch.
-        queryClient.invalidateQueries({ predicate: (q) => !CHAT_KEYS.has(String(q.queryKey[0])) });
+        queryClient.invalidateQueries({ predicate: (q) => !KEEP.has(String(q.queryKey[0])) });
       }
       return reply;
     },
