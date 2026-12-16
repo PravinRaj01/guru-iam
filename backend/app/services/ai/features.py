@@ -359,6 +359,9 @@ class Correlation(BaseModel):
     relationship: str
 
 
+BIOMETRICS_MAX_ITEMS = 5
+
+
 class BiometricsReply(BaseModel):
     insights: list[Insight] = Field(min_length=1, max_length=6)
     recommendations: list[str] = Field(default_factory=list, max_length=8)
@@ -465,4 +468,8 @@ async def biometrics_analysis(
         value = {**prompts.BIOMETRICS_FALLBACK, "historical_count": len(week)}
         return Outcome(value, error=exc)
     reply: BiometricsReply = completion.parsed
-    return Outcome({**reply.model_dump(), "historical_count": len(week)}, completion)
+    value = reply.model_dump()
+    # Cleanable slip: at most 5 of each, so the card stays readable.
+    for key in ("insights", "recommendations", "correlations"):
+        value[key] = value[key][:BIOMETRICS_MAX_ITEMS]
+    return Outcome({**value, "historical_count": len(week)}, completion)

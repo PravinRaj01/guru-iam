@@ -69,6 +69,17 @@ TRIGGER_STRATEGIES: dict[str, list[str]] = {
         "Set a small achievable goal",
         "Listen to a motivational podcast",
     ],
+    # These two had no strategies in the Edge Function, so the card showed none.
+    "peer pressure": [
+        "Have a short, ready answer for when you're offered something",
+        "Bring your own drink or a sober friend",
+        "Leave early: you don't owe anyone an explanation",
+    ],
+    "relationship conflict": [
+        "Pause before replying: take a walk or breathe for a few minutes",
+        "Write down what you need to say before you say it",
+        "Talk it through with a supporter, not alone with a craving",
+    ],
 }
 
 MOTIVATION = (
@@ -225,7 +236,7 @@ instead of guessing a cause. Focus on:
 3. Activity and its link with mood
 4. Specific recommendations
 
-Keep it concise. Reply with only this JSON object:
+Keep it concise: at most 4 insights and 4 recommendations. Reply with only this JSON object:
 {"insights": [{"title": "...", "description": "...",
   "severity": "info" or "low" or "medium" or "high"}],
 "recommendations": ["..."],
