@@ -99,6 +99,11 @@ class Settings(BaseSettings):
     ai_chain_moderation: str = "groq:openai/gpt-oss-safeguard-20b,gemini:gemini-3.5-flash-lite"
     ai_transcribe_model: str = "whisper-large-v3-turbo"
 
+    # Encrypts the API keys users give for their own model (AI_PLAN.md §6a).
+    # Any long random string; blank turns the feature off. Changing it makes
+    # the stored keys unreadable, and those users have to enter them again.
+    ai_keys_secret: str = ""
+
     # Seconds one request may spend on model calls, inside Vercel's 60 s limit.
     ai_request_budget_seconds: float = 50.0
     # How long a live request may wait for a provider's per-minute budget

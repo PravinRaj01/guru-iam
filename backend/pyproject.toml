@@ -15,6 +15,7 @@ dependencies = [
     "pwdlib[argon2,bcrypt]>=0.2",
     "pyjwt>=2.9",
     "python-multipart>=0.0.18",  # multipart uploads (voice transcription)
+    "cryptography>=44",  # Fernet: users' own model keys, encrypted at rest
 ]
 
 [project.optional-dependencies]
