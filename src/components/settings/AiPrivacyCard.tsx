@@ -6,10 +6,14 @@ import { ChevronDown, ExternalLink, ShieldCheck } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
+// What each part puts in its prompt (backend/app/services/ai/features.py,
+// proactive.py, agent.py). Keep it in step when a prompt changes.
 const SENT: [string, string][] = [
   ["Coach", "your message, the last 10 messages, and the records it looks up for you, under your display name"],
-  ["Journal and trigger checks", "the text you wrote"],
-  ["Wearables and check-ins", "averages and trends, not your raw readings"],
+  ["Journal, trigger and coping checks", "the text you wrote"],
+  ["Motivation and goal ideas", "your days sober, what you're recovering from, your goal titles and recent mood and urge levels"],
+  ["Wearables", "your latest reading and the last 7 days' averages, with your average urge"],
+  ["Check-ins from the coach", "what the app noticed, such as missed days or a lower mood, and your display name"],
   ["Community posts and comments", "the text, checked before it's shown"],
   ["Voice notes", "the recording"],
 ];
