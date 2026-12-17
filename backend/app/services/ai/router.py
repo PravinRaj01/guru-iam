@@ -3,6 +3,9 @@ classifies the message as data, action, support or chat; the keyword heuristic
 below runs every time too.
 
 - A crisis message is always `support`, with no model call.
+- On the shared models, a message where exactly one category's keywords match
+  (and that isn't an answer to the coach's question) is routed by them, with
+  no model call either (#43).
 - When the classifier fails, the heuristic decides. Only when it finds no
   keyword either does the request get every tool (`all`), where the Edge
   Function sent every failed classification.
@@ -51,7 +54,9 @@ class RouteReply(BaseModel):
 @dataclass
 class RouteDecision:
     route: Route
-    source: Literal["model", "heuristic", "crisis", "fallback"]
+    # keywords: clear enough to skip the classifier; heuristic: the classifier
+    # failed and the keywords decided; fallback: neither, so every tool.
+    source: Literal["model", "keywords", "heuristic", "crisis", "fallback"]
     heuristic: Route | None
     latency_ms: int = 0
     completion: Completion | None = None
@@ -99,13 +104,33 @@ _PATTERNS = {
 _TIE_ORDER: tuple[Route, ...] = ("support", "action", "data")
 
 
+def _hits(message: str) -> dict[Route, int]:
+    return {route: sum(bool(p.search(message)) for p in pats) for route, pats in _PATTERNS.items()}
+
+
 def heuristic_route(message: str) -> Route | None:
     """The category with the most keyword hits, or None when nothing matches."""
-    hits = {route: sum(bool(p.search(message)) for p in pats) for route, pats in _PATTERNS.items()}
+    hits = _hits(message)
     best = max(hits.values())
     if best == 0:
         return None
     return next(route for route in _TIE_ORDER if hits[route] == best)
+
+
+# The coach's last sentence was a question (an emoji or quote may follow it).
+_ENDS_ON_QUESTION = re.compile(r"[?？][^\w.!?\n]*$")
+
+
+def clear_route(message: str, previous_reply: str | None) -> Route | None:
+    """The keywords' answer when it's clear enough to skip the classifier
+    (#43): exactly one category matches, and the coach's last message didn't
+    end on a question, since an answer to one ("Run 5k, 30 days") needs the
+    context only the classifier sees. On the eval sets (2026-12-17) one
+    category matched 34 of 68 messages, and it was right on all 34."""
+    if previous_reply and _ENDS_ON_QUESTION.search(previous_reply.strip()):
+        return None
+    matched = [route for route, n in _hits(message).items() if n]
+    return matched[0] if len(matched) == 1 else None
 
 
 # --- the classifier ---------------------------------------------------------
@@ -123,10 +148,20 @@ async def classify(
     previous_reply: str | None,
     crisis: bool,
     deadline: Deadline,
+    keywords_first: bool = True,
 ) -> RouteDecision:
+    """`keywords_first=False` asks the classifier every time (the router eval
+    measures each model that way)."""
     heuristic = heuristic_route(message)
     if crisis:
         return RouteDecision("support", "crisis", heuristic)
+    # On the shared models a clear message costs no request: Groq's free tier
+    # is 100 a day per model, for every user together (#43). Someone's own
+    # model has its own quota and sees the context, so it routes every message.
+    if keywords_first and llm_gateway.current_own_model() is None:
+        clear = clear_route(message, previous_reply)
+        if clear is not None:
+            return RouteDecision(clear, "keywords", heuristic)
     started = time.monotonic()
     try:
         completion = await llm_gateway.complete(

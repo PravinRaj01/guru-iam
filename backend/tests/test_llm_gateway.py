@@ -301,6 +301,7 @@ async def test_all_quota_exhausted_says_so(fake_ai: FakeAI) -> None:
         await gw.complete(USER, entries(GROQ_SMALL, GEMINI))
     assert caught.value.quota_exhausted
     assert "free AI quota" in caught.value.user_message
+    assert "Settings → AI model" in caught.value.user_message
 
     # An hour's cooldown, not 30 s
     fake_ai.clock.now += 120

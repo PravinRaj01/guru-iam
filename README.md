@@ -50,13 +50,15 @@ flowchart TD
 | Layer | What it does | Why |
 |-------|--------------|-----|
 | **0. Safety** | Matches crisis phrases in English, Malay and Tamil. A match skips the router, logs one `ai_interventions` row and puts checked crisis lines under the reply. | It needs no model, so a crisis gets the lines even when no AI provider is set up. |
-| **1. Router** | A small model labels the message data, action, support, chat or all. A keyword heuristic takes over when it fails. | Each route offers only the tools it needs (data 9, action 13, support 5, chat none), which keeps prompts small. |
+| **1. Router** | A small model labels the message data, action, support, chat or all. When one route's keywords clearly match, the keywords decide and no model is called; they also take over when the model fails. | Each route offers only the tools it needs (data 9, action 13, support 5, chat none), which keeps prompts small. |
 | **2. Language** | A Malay or Tamil profile setting wins. Otherwise Tamil script, or whole-word Malay or Tanglish keywords, decide. | Malay and Tamil go to SEA-LION, which is trained on Southeast Asian languages. |
 | **3. Agent** | Chat turns make one call with no tools. Other routes run a tool loop: at most 4 steps, repeated calls cached, a tool that fails twice switched off, then one call without tools for the reply. | Cost and time stay bounded inside Vercel's 60 s limit. |
 
 ### Models
 
-Each chain is a setting, tried in order. A model that errors, times out or reaches its free-tier limit hands the request to the next one. If every model fails, the reply is built from the tool results.
+Each chain is a setting, tried in order. A model that errors, times out or reaches its free-tier limit hands the request to the next one. If every model fails, the reply is built in code: the tool results, coping steps on a support turn, or a line saying what couldn't be done.
+
+The free tiers are shared by everyone using the app. Groq allows 100 requests a day and 8,000 tokens a minute per model, and Gemini 3.5 Flash Lite 15 requests a minute (their own limits, seen 2026-12-17). A coach question about the user's data takes two gpt-oss-120b requests, so after about 50 of those in a day the coach answers on gpt-oss-20b and then Gemini, which in the evals took 8 to 9 s a turn instead of about 2 s. Anyone can avoid the shared limits with their own model (Settings → AI model).
 
 | Use | Setting | Default chain |
 |-----|---------|---------------|

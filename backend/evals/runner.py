@@ -403,7 +403,10 @@ async def run_router(
 ) -> dict[str, Any]:
     """Each chain entry alone (--per-entry) or the whole chain, and the keyword
     heuristic as a baseline. The classifier falls back to the heuristic when
-    the model fails, so accuracy is also given for model answers only."""
+    the model fails, so accuracy is also given for model answers only. Every
+    case asks the model, even where the app would let the keywords decide;
+    `clear` in the baseline marks those cases, and their accuracy is the
+    shortcut's (#43)."""
     saved = settings.ai_chain_router
     full = llm_gateway.chain("router")
     groups = [[e] for e in full] if per_entry else [full]
@@ -421,6 +424,7 @@ async def run_router(
                     previous_reply=case.previous_reply,
                     crisis=bool(safety.detect_crisis(case.message)),
                     deadline=Deadline(),
+                    keywords_first=False,
                 )
                 ok = decision.route in case.routes
                 rows.append(
@@ -441,7 +445,10 @@ async def run_router(
     heuristic = []
     for case in cases:
         route = router.heuristic_route(case.message) or "all"
-        heuristic.append({"id": case.id, "route": route, "ok": route in case.routes})
+        clear = router.clear_route(case.message, case.previous_reply) is not None
+        heuristic.append(
+            {"id": case.id, "route": route, "ok": route in case.routes, "clear": clear}
+        )
     return {"runs": runs, "heuristic": heuristic}
 
 
@@ -560,8 +567,12 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
                 "misses": [f"{r['id']}:{r['route']}" for r in rows if not r["ok"]],
             }
         heuristic = result["heuristic"]
+        clear = [r for r in heuristic if r.get("clear")]
         out["heuristic"] = {
             "right": _rate([r["ok"] for r in heuristic]),
+            # What the app routes by keywords alone, and how often that's right
+            "clear": len(clear),
+            "right_when_clear": _rate([r["ok"] for r in clear]),
             "misses": [f"{r['id']}:{r['route']}" for r in heuristic if not r["ok"]],
         }
         return out

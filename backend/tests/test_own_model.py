@@ -452,6 +452,29 @@ async def test_a_failing_own_model_never_falls_back(
     assert fake_ai.calls == []
 
 
+async def test_the_own_model_routes_even_a_clear_message(
+    client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
+) -> None:
+    """The keyword shortcut saves the shared free tier (#43). Someone's own
+    model has its own quota, so it's asked, and its answer wins."""
+    me = await signup(client)
+    await _save(client, me)
+    before = len(endpoint.bodies())
+    endpoint.reply('{"route": "chat"}', "Forty-five days. Well done!")
+    conversation = (await client.post(f"{API}/conversations", headers=bearer(me), json={})).json()
+
+    response = await client.post(
+        f"{API}/ai/chat",
+        headers=bearer(me),
+        json={"conversation_id": conversation["id"], "message": "How many days sober am I?"},
+    )
+
+    assert response.json()["agent_metrics"]["router_category"] == "chat"  # not the keywords' data
+    router_call = endpoint.bodies()[before]
+    assert "Classify the user's latest message" in router_call["messages"][0]["content"]
+    assert fake_ai.calls == []
+
+
 async def test_the_coach_says_when_the_own_model_fails(
     client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
