@@ -304,7 +304,7 @@ def test_no_matches_still_gets_coping_steps() -> None:
 @pytest.mark.parametrize(
     ("route", "expected"),
     [
-        ("data", "I couldn't look that up just now."),
+        ("data", "I couldn't get that for you just now."),
         ("action", "so nothing was changed."),
         ("chat", "I'm here for you, but I couldn't answer just now."),
     ],

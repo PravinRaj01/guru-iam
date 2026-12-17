@@ -96,9 +96,9 @@ SHORT_REPLY: dict[Language, str] = {
 # When no tool result can be shown: what was asked decides what's said.
 COULD_NOT: dict[str, dict[Language, str]] = {
     "data": {
-        "en": "I couldn't look that up just now. Please try again in a moment.",
-        "ms": "Saya tidak dapat menyemaknya sekarang. Sila cuba lagi sebentar nanti.",
-        "ta": "இப்போது அதைப் பார்க்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலுங்கள்.",
+        "en": "I couldn't get that for you just now. Please try again in a moment.",
+        "ms": "Saya tidak dapat memberikannya kepada anda sekarang. Sila cuba lagi sebentar nanti.",
+        "ta": "இப்போது அதை உங்களுக்குத் தர முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலுங்கள்.",
     },
     "action": {
         "en": "I couldn't do that just now, so nothing was changed. Please try again in a moment.",
