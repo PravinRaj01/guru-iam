@@ -46,7 +46,8 @@ interface ChatViewProps {
   isRecording: boolean;
   isProcessing: boolean;
   handleVoiceToggle: () => void;
-  /** Where voice notes go, already translated; blocked when they can't go anywhere. */
+  /** Where voice notes go, already translated (empty while unknown); blocked while unknown
+   * and when they can't go anywhere. */
   voice: { blocked: boolean; notice: string };
 }
 
@@ -237,8 +238,8 @@ const ChatView = memo(({
               size="icon"
               variant={isRecording ? "destructive" : "outline"}
               className={`h-12 w-12 shrink-0 ${isRecording ? 'animate-pulse' : ''}`}
-              title={voice.blocked ? voice.notice : isRecording ? "Stop recording" : "Start voice recording"}
-              aria-label={voice.blocked ? voice.notice : isRecording ? "Stop recording" : "Start voice recording"}
+              title={voice.blocked && voice.notice ? voice.notice : isRecording ? "Stop recording" : "Start voice recording"}
+              aria-label={voice.blocked && voice.notice ? voice.notice : isRecording ? "Stop recording" : "Start voice recording"}
             >
               {isProcessing ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

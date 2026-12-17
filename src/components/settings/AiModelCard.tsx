@@ -483,7 +483,17 @@ function Status({ settings, onSetup }: { settings: AiModelSettings; onSetup: () 
           </dd>
         </dl>
       )}
-      {!settings.available ? (
+      {own && !settings.available && (
+        // The server lost AI_KEYS_SECRET after this was saved: the AI can't run
+        // until the user goes back, so the way back stays.
+        <Alert variant="destructive">
+          <AlertDescription>
+            Own models are turned off on this server, so your AI can't run. Go back to the shared models to use it
+            again.
+          </AlertDescription>
+        </Alert>
+      )}
+      {!own && !settings.available ? (
         <p className="text-sm text-muted-foreground">Using your own model isn't set up on this server yet.</p>
       ) : confirming ? (
         <div className="space-y-2 rounded-lg border border-border/60 p-3">
@@ -502,9 +512,11 @@ function Status({ settings, onSetup }: { settings: AiModelSettings; onSetup: () 
         </div>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button type="button" variant={own ? "outline" : "default"} onClick={onSetup}>
-            {own ? "Change my model" : "Use my own model"}
-          </Button>
+          {settings.available && (
+            <Button type="button" variant={own ? "outline" : "default"} onClick={onSetup}>
+              {own ? "Change my model" : "Use my own model"}
+            </Button>
+          )}
           {own && (
             <Button type="button" variant="ghost" onClick={() => setConfirming(true)}>
               Go back to the shared models

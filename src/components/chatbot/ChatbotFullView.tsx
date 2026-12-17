@@ -87,6 +87,7 @@ const ChatbotFullView = ({
   
   const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecording(handleTranscription);
   const voice = useVoiceDestination();
+  const voiceNotice = voice.notice ? t(voice.notice) : "";
 
   const handleVoiceToggle = () => {
     if (isRecording) {
@@ -399,8 +400,8 @@ const ChatbotFullView = ({
               size="icon"
               variant={isRecording ? "destructive" : "outline"}
               className={`h-11 w-11 shrink-0 ${isRecording ? 'animate-pulse' : ''}`}
-              title={voice.blocked ? t(voice.notice) : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
-              aria-label={voice.blocked ? t(voice.notice) : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
+              title={voice.blocked && voiceNotice ? voiceNotice : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
+              aria-label={voice.blocked && voiceNotice ? voiceNotice : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
             >
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -426,7 +427,7 @@ const ChatbotFullView = ({
           </div>
         </form>
         <p className="text-xs text-muted-foreground text-center mt-2">
-          {t(voice.notice)}
+          {voiceNotice}
         </p>
       </div>
     </div>

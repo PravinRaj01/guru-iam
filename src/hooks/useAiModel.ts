@@ -20,15 +20,19 @@ export const useAiModel = () => {
 };
 
 export interface VoiceDestination {
-  /** True when voice notes can't be sent anywhere: own model without transcription. */
+  /** True while it isn't known yet, and when voice notes can't go anywhere
+   * (own model without a transcription model). */
   blocked: boolean;
-  notice: TranslationKey;
+  /** Null when it isn't known: no notice is better than a wrong one. */
+  notice: TranslationKey | null;
 }
 
 /** Where a voice note goes, said next to the mic button (AI_PLAN.md §9a). */
 export const useVoiceDestination = (): VoiceDestination => {
-  const { data } = useAiModel();
-  if (data?.mode === "own") {
+  const { data, isLoading } = useAiModel();
+  if (isLoading) return { blocked: true, notice: null };
+  if (!data) return { blocked: false, notice: null }; // couldn't be read; the server still routes it
+  if (data.mode === "own") {
     return data.transcribe_model
       ? { blocked: false, notice: "chatbot.voiceOwn" }
       : { blocked: true, notice: "chatbot.voiceOff" };

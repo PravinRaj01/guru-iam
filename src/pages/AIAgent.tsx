@@ -78,7 +78,7 @@ const AIAgent = () => {
   const { t } = useLanguage();
   const voiceDestination = useVoiceDestination();
   const voice = useMemo(
-    () => ({ blocked: voiceDestination.blocked, notice: t(voiceDestination.notice) }),
+    () => ({ blocked: voiceDestination.blocked, notice: voiceDestination.notice ? t(voiceDestination.notice) : "" }),
     [voiceDestination.blocked, voiceDestination.notice, t],
   );
 
