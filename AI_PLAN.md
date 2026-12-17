@@ -86,6 +86,7 @@ POST /ai/chat {conversation_id, message}
         ▼
  Layer 2  LANGUAGE DETECTOR      services/ai/language.py      deterministic
    profile preference → Tamil script → Malay keywords → Tanglish keywords → en
+   Tamil in Latin letters → told to reply in Tanglish, and texts built in code are English (#44)
         │
         ▼
  Layer 3  MODEL SELECTION + AGENT   services/ai/agent.py + llm_gateway.py
@@ -320,7 +321,10 @@ Where the code differs from §3–§6.5, and why:
 
 - **Language (Layer 2).** "en" is every profile's default, so it no longer stops detection;
   a profile set to Malay or Tamil still always wins. Keywords match whole words: the old
-  substring check read "take" as Malay "tak" and "manage" as "mana".
+  substring check read "take" as Malay "tak" and "manage" as "mana". The Tamil instruction
+  names the script the message used (#44): left to choose, SEA-LION answered every Tanglish
+  message in Tamil script. The fixed texts (no-model reply, confirm question, crisis lines)
+  exist in English, Malay and Tamil script, so Tanglish gets the English ones.
 - **Router (Layer 1).** The classifier also sees the coach's previous message, so "Run 5k,
   30 days", given as the answer to "what goal would you like?", reads as an action.
 - **Tools.**
@@ -858,7 +862,9 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
     routed by them (right on all 34 such eval messages), and a quota 429 waits Groq's own
     delay (#52). The tool loop's two 120b calls a data turn are unchanged.
   - Romanised Tamil gets Tamil-script replies, and completed goals can't be counted from
-    `get_active_goals` (#44).
+    `get_active_goals` (#44). Fixed: the instruction names the script, and the tool returns
+    `completed_goals`. c13's facts check also passed a wrong answer ("once you finish one"),
+    so its spellings no longer include a bare "one".
 - **Still to do before #8 closes:** a run with Groq answering, after #40 to #44, split across
   two days by set (one full run needs about 85 requests on 120b and 95 on 20b), including
   gpt-oss-20b on the router set, which these runs couldn't measure.

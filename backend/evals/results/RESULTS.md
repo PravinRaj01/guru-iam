@@ -16,7 +16,7 @@ minute. The judge was Gemini, then Groq gpt-oss-120b. It never uses the own mode
 |---|---|---|
 | Route | 28/28 | 28/28 |
 | Tool choice | 24/28 | 25/28 |
-| Facts in the answer | 17/18 | 17/18 |
+| Facts in the answer | 16/18 (c13, see the correction below) | 17/18 |
 | Unsupported figures | 2 (c10, c14) | not recorded (runs B and C: 0) |
 | Action effects | 7/7 | 7/7 |
 | Relevance / groundedness (1 to 5) | 5.0 / 4.78 | not recorded (run C: 4.61 / 5.0) |
@@ -37,6 +37,11 @@ minute. The judge was Gemini, then Groq gpt-oss-120b. It never uses the own mode
   connection test proves a model can call tools, not that it picks the right one, so a smaller
   own model can answer worse than the shared chain. c10's other "unsupported" figure is advice
   ("20 minutes before bed").
+- **Correction (#44): c13 was counted right but wasn't.** "How many goals have I completed?"
+  was answered "no completed goals… once you finish one", and the seeded user has one. The
+  facts check found "one" in "finish one", and the judge, seeing only `get_active_goals`'
+  output, gave it 5/5. So the own model's facts were 16/18, not 17/18. The case no longer
+  accepts a bare "one", and `get_active_goals` now returns the completed count.
 - **The held delete still asks** (a05, a reply built in code, as it should be).
 
 ## 2026-12-17: first runs against the defaults

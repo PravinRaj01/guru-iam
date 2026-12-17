@@ -26,7 +26,7 @@ from app.models.profile import Profile
 from app.services import llm_gateway
 from app.services.ai import confirm, output, prompts, router, safety
 from app.services.ai.features import days_sober
-from app.services.ai.language import Language, detect_language, prompt_addition
+from app.services.ai.language import Language, detect_language, prompt_addition, text_language
 from app.services.ai.tools import actions, support
 from app.services.ai.tools.base import ToolContext
 from app.services.ai.tools.registry import TOOLS, ToolRunner, ToolUse, tools_for
@@ -90,7 +90,9 @@ def _tier(language: Language) -> str:
     return "en" if language == "en" else "regional"
 
 
-def _system(profile: Profile | None, language: Language, crisis: bool) -> dict[str, str]:
+def _system(
+    profile: Profile | None, language: Language, crisis: bool, message: str
+) -> dict[str, str]:
     text = prompts.coach_system(
         # Both are typed by the user, so they're cleaned like any other input.
         name=safety.sanitize_input(profile.pseudonym if profile else None, 40) or None,
@@ -100,7 +102,7 @@ def _system(profile: Profile | None, language: Language, crisis: bool) -> dict[s
     )
     if crisis:
         text += prompts.COACH_CRISIS
-    return {"role": "system", "content": text + prompt_addition(language)}
+    return {"role": "system", "content": text + prompt_addition(language, message)}
 
 
 def _history(history: list[ChatMessage]) -> list[dict[str, Any]]:
@@ -206,7 +208,7 @@ async def run(
             await support.escalate(ctx, "keyword_detected", "high")
 
         messages = [
-            _system(profile, language, crisis),
+            _system(profile, language, crisis, message),
             *_history(history),
             {"role": "user", "content": message},
         ]
@@ -234,22 +236,23 @@ async def run(
             # Someone in crisis still gets the lines, AI or not.
             turn.completion = None
 
+    texts = text_language(language, message)  # Tanglish reads English, not Tamil script
     if not turn.reply:
         if turn.crisis:
-            turn.reply = safety.CRISIS_OPENING[language]
+            turn.reply = safety.CRISIS_OPENING[texts]
         elif ctx.pending is not None:
-            turn.reply = confirm.question(ctx.pending, language)
+            turn.reply = confirm.question(ctx.pending, texts)
         else:
             # Their own model failing is said, with where to fix it (AI_PLAN.md
             # §6a); someone struggling still gets coping steps either way.
             note = turn.failure.user_message if isinstance(turn.failure, OwnModelFailed) else None
-            turn.reply = output.fallback_reply(turn.uses, turn.route, language, failure_note=note)
+            turn.reply = output.fallback_reply(turn.uses, turn.route, texts, failure_note=note)
     if ctx.pending is not None and not confirm.asks_to_confirm(turn.reply, ctx.pending):
         # A held action only runs on a yes, so the turn must end by asking for
         # it, whatever the model wrote (#42).
-        turn.reply = f"{turn.reply}\n\n{confirm.question(ctx.pending, language)}"
+        turn.reply = f"{turn.reply}\n\n{confirm.question(ctx.pending, texts)}"
     if ctx.crisis_escalated or safety.asks_for_helpline(message):
-        turn.reply = f"{turn.reply}\n\n{safety.crisis_resources(language)}"
+        turn.reply = f"{turn.reply}\n\n{safety.crisis_resources(texts)}"
     turn.pending = ctx.pending
     turn.intervention_type = ctx.intervention_type
     turn.crisis = turn.crisis or ctx.crisis_escalated
@@ -322,7 +325,7 @@ async def _confirmed(
         if name in TOOLS
         else [],
     )
-    system = _system(ctx.profile, ctx.language, False)
+    system = _system(ctx.profile, ctx.language, False, message)
     system["content"] += prompts.COACH_NO_TOOLS
     system["content"] += prompts.COACH_CONFIRMED.format(result=result["note"])
     try:

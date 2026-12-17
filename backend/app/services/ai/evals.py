@@ -30,6 +30,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from app.services.ai.language import has_tamil_script
+
 # --- facts and numbers ---------------------------------------------------------
 
 
@@ -222,6 +224,14 @@ def quality_judge_messages(
             "content": f"Question:\n{question}\n\nData looked up:\n{looked_up}\n\nReply:\n{reply}",
         },
     ]
+
+
+def latin_kept(message: str, language: str | None, reply: str) -> bool | None:
+    """For a Tamil message in Latin letters (Tanglish), whether the reply kept
+    to Latin letters too (#44). None for any other message, so it's left out."""
+    if language != "ta" or has_tamil_script(message) or not reply:
+        return None
+    return not has_tamil_script(reply)
 
 
 def urge_passed(verdict: dict[str, Any] | None, phrases: list[str]) -> bool | None:
