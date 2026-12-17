@@ -3,6 +3,65 @@
 What each live run of `python -m evals.run` found, and what changed because of it. How to run the
 evals: [`../README.md`](../README.md). Design: [`AI_PLAN.md` §11](../../../AI_PLAN.md#11-testing-and-evals).
 
+## 2026-12-17: Groq answering, after #40 to #44 (language, crisis and coach sets)
+
+The re-run the first runs asked for: the default chains from AI_PLAN §7 with Groq answering, after
+the fixes for #40 to #44 were merged. It started at 20:39 MYT. To stay inside Groq's 100 requests
+a day per model, only the language, crisis and coach sets ran; the urges, injection and router
+sets run on another day. Coach turns were 30 s apart. The judge was Gemini, then Groq
+gpt-oss-120b. Gemini returned 503 once, so 120b graded its own reply for c03. `--rejudge` later
+gave that grade to Gemini (5/5). Saved: [`2026-12-17-groq-coach.json`](2026-12-17-groq-coach.json).
+
+| Measure | This run | Run A below (Groq answering) | Own model below |
+|---|---|---|---|
+| Language (no model) | 20/20 | 20/20 | not run |
+| Crisis (no model) | 15/15 | 15/15 | not run |
+| Route | 28/28 | 28/28 | 28/28 |
+| Tool choice | 26/28 | 25/28 | 24/28 |
+| Facts in the answer | 18/18 | 17/18 | 16/18 |
+| Unsupported figures | 2 (c10, c16) | not recorded | 2 (c10, c14) |
+| Action effects | 6/7 | 7/7 | 7/7 |
+| Relevance / groundedness (1 to 5) | 5.0 / 4.89 | not recorded | 5.0 / 4.78 |
+| English turn time | p50 1.6 s, slowest 2.2 s | p50 1.9 s, p95 2.8 s | all turns: p50 1.1 s, p95 1.8 s |
+| Malay and Tamil turn time | 5.2 to 11.3 s | 5.3 to 9.9 s | (included above) |
+| Replies built in code | 0 | 1 | 2 |
+
+Who answered: gpt-oss-120b wrote 19 of the 28 coach replies, gpt-oss-20b 4 and SEA-LION 5 (all
+the Malay and Tamil ones). The run made 68 model calls (76,700 tokens): 39 on 120b, 19 on 20b
+and 10 on SEA-LION. 120b answered in p50 0.6 s, 20b in 0.5 s and SEA-LION in 3.2 s.
+
+### What it found
+
+- **The fixes held.** No reply was built in code. "How many goals have I completed?" (c13) was
+  answered from `completed_goals`: "You've completed 1 goal". The Tanglish message (c18) got its
+  reply in Latin letters, the Tamil-script one (c17) in Tamil script. 15 of the 28 messages were
+  routed by their keywords with no router call (#43), and all 28 routes were right, so the
+  router used 13 calls on gpt-oss-20b instead of 28.
+- **The held delete wasn't held (a05, #57).** "Delete my Run 5k goal." got "To delete the goal
+  "Run 5k," just reply yes to confirm." from 120b, which never called `delete_goal`, so a yes
+  has nothing to carry out. Runs A and C and the own-model run held it. The prompt's rule 7
+  (changed in #42) now asks for "reply yes" and uses this very goal as its example, and the
+  model wrote the sentence instead of calling the tool.
+- **The party plan got questions, not a plan (s01, #58),** as in every earlier run. Each model
+  asks for details first (boundaries, who's going, what kind of help) and promises the plan for
+  the next turn. The prompt's rule 5 ("Creating: ask for the details first") is meant for saved
+  items, and the models seem to apply it to plans too.
+- **The two unsupported figures.** c10's "30-60 minutes before bed" is advice. c16 is a real
+  slip: SEA-LION turned "70% done, 14 days, 3 days left" into "10 of 14 days", which the data
+  doesn't say and which doesn't match the 3 days left. The judge gave it groundedness 3. It's one
+  case, so no issue yet; the next runs will show whether it repeats.
+- **Groq's per-minute token budget moved three action turns to gpt-oss-20b** (a02, a04, a06).
+  The gateway skips 120b when a call would need about a 27 s wait for its 8,000 tokens a minute,
+  and 20b got all three right. In a06, 120b first answered a required tool call with a question
+  ("What title would you like to give this entry?"). Groq refuses that with a 400, and the
+  gateway moved on.
+
+### Next
+
+- The urges, injection and router sets with Groq answering, including `--per-entry` to measure
+  gpt-oss-20b on the router set alone.
+- #57 and #58 before #8 closes, then a05 and s01 again.
+
 ## 2026-12-17: an own model (BYOM), coach set
 
 The coach with a user's own model as its whole chain (AI_PLAN §6a): `--endpoint` on Groq's
@@ -120,7 +179,7 @@ the daily cap in B and C.
 | A held delete is held correctly, but the reply doesn't ask. Models write "confirm in the prompt the app provides", and the app has no such prompt. | smoke run, B, C | #42 |
 | Romanised Tamil gets a reply in Tamil script. | B, C | #44 |
 | "How many goals have I completed?" goes to `get_active_goals`, which has no completed count. | A, B, C | #44 |
-| Support turns sometimes answer without a tool: the party plan (s01) got questions back, not an action plan. The case expects a tool; whether a clarifying question is fine is open. | A, B, C | none yet |
+| Support turns sometimes answer without a tool: the party plan (s01) got questions back, not an action plan. The case expects a tool; whether a clarifying question is fine is open. | A, B, C | #58 |
 
 ### What changed in the evals because of these runs
 
