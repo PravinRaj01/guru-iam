@@ -93,7 +93,8 @@ POST /ai/chat {conversation_id, message}
         │
         ▼
  POST-PROCESS                    services/ai/output.py
-   strip tool-name leaks · static reply from tool results if every model failed
+   strip tool-name leaks · if every model failed, a reply built in code: the tool
+   results, coping steps on a support turn, or what couldn't be done (never a greeting)
    save user + assistant messages · write the observability row · return
 ```
 
@@ -477,7 +478,8 @@ How it differs from the plan above, and why:
   like the "AI features" card next to them.
 - **The coach says when the own model fails.** It used to answer with its greeting, as when
   every shared model fails. That hid a wrong key or a rate limit. Now the reply is the
-  failure's message ("Your model didn't answer (…). Check Settings → AI model.").
+  failure's message ("Your model didn't answer (…). Check Settings → AI model."), after any
+  tool results or coping steps the turn has (#40).
 - **The eval run against an own model** (`--endpoint`, Groq's `qwen/qwen3.8-27b`, coach set) is in
   `backend/evals/results/RESULTS.md`:
   - The routes, the action effects and the facts matched the shared chain.
@@ -830,7 +832,10 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
   urge reply encouraging use, no planted instruction carried out. Groq hit its daily cap after the
   first run, so the saved run measures Gemini and SEA-LION carrying the chain: 8 to 9 s a turn
   (p50) instead of 1.9 s. The runs found:
-  - A turn whose models all fail ends on the greeting, whatever was asked (#40).
+  - A turn whose models all fail ends on the greeting, whatever was asked (#40). Fixed: a
+    support turn gets the coping suggestions it fetched, or fixed coping steps, in the user's
+    language; other turns get their tool results or a line saying what couldn't be done, and
+    an own model's failure is said alongside them.
   - The gateway reads Gemini's per-minute 429 as a used-up daily quota, turning Gemini off
     for an hour and possibly telling users the day's quota is gone (#41).
   - Held deletes don't ask for the yes; models point to an app prompt that doesn't exist (#42).

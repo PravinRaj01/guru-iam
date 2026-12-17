@@ -194,7 +194,19 @@ def test_sanitize_output_strips_tool_leaks() -> None:
     assert output.sanitize_output(text) == "You are doing well."
 
 
-def test_fallback_from_tools_uses_the_last_good_result() -> None:
+GREETING = "How can I help you today?"  # the old fallback, which hid every failure
+
+
+def coping(level: str = "high", helped: list[str] | None = None) -> ToolUse:
+    result = {
+        "stress_level": level,
+        "suggestions": ["Do the 5-4-3-2-1 grounding exercise", "Call your sponsor"],
+        "helped_before": helped or [],
+    }
+    return ToolUse("suggest_coping_activity", {"stress_level": level}, True, False, result)
+
+
+def test_fallback_uses_the_last_good_result() -> None:
     uses = [
         ToolUse(
             "get_active_goals",
@@ -205,8 +217,117 @@ def test_fallback_from_tools_uses_the_last_good_result() -> None:
         ),
         ToolUse("get_recent_moods", {}, False, False, {"error": "failed"}),
     ]
-    assert "**Run 5k**: 40% done" in output.fallback_from_tools(uses)
-    assert output.fallback_from_tools([]) == output.GREETING
+    assert "**Run 5k**: 40% done" in output.fallback_reply(uses, "data")
+
+
+def test_fallback_turns_coping_suggestions_into_a_reply() -> None:
+    reply = output.fallback_reply([coping(helped=["Breathing"])], "support")
+
+    assert reply.startswith(output.SUPPORT_OPENING["en"])
+    assert "- Do the 5-4-3-2-1 grounding exercise" in reply
+    assert "What's helped you before: Breathing." in reply
+    assert reply.endswith(output.SHORT_REPLY["en"])
+
+
+def test_fallback_on_support_puts_coping_before_stats_or_done() -> None:
+    progress = ToolUse(
+        "get_user_progress",
+        {},
+        True,
+        False,
+        {"days_sober": 45, "current_streak": 45, "level": 3, "xp": 350},
+    )
+    logged = ToolUse("log_intervention", {}, True, False, {"logged": True})
+
+    after_coping = output.fallback_reply([coping(), progress, logged], "support")
+    without_coping = output.fallback_reply([progress, logged], "support")
+
+    assert "grounding exercise" in after_coping
+    assert without_coping.startswith(output.SUPPORT_OPENING["en"])
+    for reply in (after_coping, without_coping):
+        assert "45 days" not in reply and "Done." not in reply
+
+
+@pytest.mark.parametrize("language", ["en", "ms", "ta"])
+def test_a_support_turn_with_nothing_never_ends_on_the_greeting(language: str) -> None:
+    failed = ToolUse("suggest_coping_activity", {}, False, False, {"error": "failed"})
+
+    for uses in ([], [failed]):
+        reply = output.fallback_reply(uses, "support", language)  # type: ignore[arg-type]
+        assert GREETING not in reply
+        assert reply.startswith(output.SUPPORT_OPENING[language])  # type: ignore[index]
+        assert output.SUPPORT_STEPS[language][0] in reply  # type: ignore[index]
+
+
+def test_malay_and_tamil_get_their_own_steps_and_what_helped() -> None:
+    reply = output.fallback_reply([coping(helped=["Jalan kaki"])], "support", "ms")
+
+    assert output.SUPPORT_STEPS["ms"][1] in reply
+    assert "grounding" not in reply  # the tool's English suggestions aren't shown
+    assert "Yang pernah membantu anda: Jalan kaki." in reply
+
+
+def test_fallback_shows_an_action_plan_and_peer_matches() -> None:
+    plan = ToolUse(
+        "create_action_plan",
+        {},
+        True,
+        False,
+        {
+            "plan_for": "the party",
+            "steps": ["1. Bring a soft drink", "2. Leave by 10"],
+            "timeline_days": None,
+        },
+    )
+    matches = ToolUse(
+        "get_community_support_matches",
+        {},
+        True,
+        False,
+        {"matches": [{"pseudonym": "Sunrise", "level": 2, "streak_days": 30}]},
+    )
+
+    plan_reply = output.fallback_reply([plan], "support")
+    match_reply = output.fallback_reply([matches], "support")
+
+    assert plan_reply.startswith("Here's a plan for the party:\n\n1. Bring a soft drink")
+    assert "Give it" not in plan_reply
+    assert "- **Sunrise** (30 days sober)" in match_reply
+    assert "Community page" in match_reply
+
+
+def test_no_matches_still_gets_coping_steps() -> None:
+    empty = ToolUse("get_community_support_matches", {}, True, False, {"matches": []})
+    assert output.fallback_reply([empty], "support").startswith(output.SUPPORT_OPENING["en"])
+
+
+@pytest.mark.parametrize(
+    ("route", "expected"),
+    [
+        ("data", "I couldn't get that for you just now."),
+        ("action", "so nothing was changed."),
+        ("chat", "I'm here for you, but I couldn't answer just now."),
+    ],
+)
+def test_other_turns_say_what_couldnt_be_done(route: str, expected: str) -> None:
+    reply = output.fallback_reply([], route)
+    assert expected in reply and GREETING not in reply
+    assert "coping tools" not in reply
+
+
+def test_a_turn_the_router_couldnt_place_also_offers_a_way_through() -> None:
+    reply = output.fallback_reply([], "all", "ms")
+    assert reply.startswith(output.COULD_NOT["chat"]["ms"])
+    assert reply.endswith(output.HARD_TIME["ms"])
+
+
+def test_an_own_model_failure_is_said_with_the_coping_steps() -> None:
+    note = "Your model didn't answer (HTTP 401). Check Settings → AI model."
+
+    assert output.fallback_reply([], "data", failure_note=note) == note
+    support = output.fallback_reply([coping()], "support", failure_note=note)
+    assert "grounding exercise" in support and support.endswith(note)
+    assert output.SHORT_REPLY["en"] not in support
 
 
 def test_plain_messages_turn_tool_turns_into_text() -> None:
