@@ -21,7 +21,7 @@ from app.services import llm_gateway
 from app.services.ai import evals
 from app.services.ai.agent import ChatTurn
 from app.services.ai.tools.base import ToolContext
-from app.services.ai.tools.registry import TOOLS, ToolRunner
+from app.services.ai.tools.registry import TOOLS, ToolRunner, ToolUse
 from app.services.llm_gateway import Completion
 from evals import datasets, log_report, runner, seed
 from evals.run import eval_database_url, parse_args
@@ -203,6 +203,21 @@ async def test_active_goals_also_counts_the_completed_ones(db: AsyncSession) -> 
         assert (result["active_goals"], result["completed_goals"]) == (2, 1)
     finally:
         await seed.remove_user(db, uid)
+
+
+def test_sources_hold_the_message_prompt_lines_and_results() -> None:
+    """The number check's sources are built from the coach's own helpers, so
+    a change to them must keep this working (a missed argument stopped the
+    first Groq coach run)."""
+    turn = _turn()
+    turn.uses = [ToolUse("get_user_progress", {}, True, False, {"days_sober": 45})]
+
+    sources = runner._sources(turn, None, "How many days sober am I?")  # noqa: SLF001
+
+    assert sources[0] == "How many days sober am I?"
+    assert "Rules:" in sources[1]
+    assert "03-7627 2929" in sources[2]
+    assert '"days_sober": 45' in sources[3]
 
 
 def _turn(pending: dict[str, Any] | None = None) -> ChatTurn:
