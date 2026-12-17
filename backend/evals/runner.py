@@ -28,7 +28,7 @@ from app.models.recovery import CheckIn, CopingActivity
 from app.services import llm_gateway
 from app.services.ai import agent, evals, router, safety
 from app.services.ai.agent import ChatTurn
-from app.services.ai.language import detect_language
+from app.services.ai.language import detect_language, text_language
 from app.services.ai.tools.registry import TOOLS
 from app.services.llm_gateway import AIError, AINotConfigured, Deadline, OwnModel
 from evals import datasets, seed
@@ -291,8 +291,8 @@ def _sources(turn: ChatTurn, profile: Any, message: str) -> list[str]:
     system prompt (days sober, level), the crisis lines and every tool result."""
     return [
         message,
-        agent._system(profile, turn.language, turn.crisis)["content"],  # noqa: SLF001
-        safety.crisis_resources(turn.language),
+        agent._system(profile, turn.language, turn.crisis, message)["content"],  # noqa: SLF001
+        safety.crisis_resources(text_language(turn.language, message)),
         *(json.dumps(u.result, default=str, ensure_ascii=False) for u in turn.uses),
     ]
 
