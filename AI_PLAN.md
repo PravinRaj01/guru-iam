@@ -455,6 +455,27 @@ How it differs from the plan above, and why:
   users' AI answers 503 with "Enter it again" until they do, rather than falling back.
 - **Resetting or deleting the account deletes the model** with the rest of the user's rows.
 
+### 6a.2 As built: the screen (PR 5b, 2026-12-17)
+
+- **Settings → AI model** (`src/components/settings/AiModelCard.tsx`):
+  - A status block shows shared or own, the address, the model, the key's last four
+    characters, voice notes and the last passed test.
+  - "Use my own model" opens the three steps: where it runs (presets for Groq, Gemini,
+    OpenRouter, OpenAI, or Other) → which models → test, then switch.
+  - A test result counts only for the exact settings it was run with.
+  - The Gemini preset says to use a key from a project with billing, because the free
+    quota may use what's sent.
+  - Going back to the shared models asks first, inline.
+- **Settings → AI and privacy** (`AiPrivacyCard.tsx`) carries §9a's note: who answers, what
+  each part sends, what's removed and what isn't, and each provider's terms (folded). It
+  ends with a link to the AI model card.
+- **The voice buttons** on the coach page and the chat head say where a recording goes:
+  Groq, or the user's own model. With an own model and no transcription model the mic is
+  turned off and says why. A transcription error now shows the server's message.
+- **The voice notices are translated** into Malay and Tamil (`chatbot.voice*`). They need
+  the same native-speaker check as the crisis texts. The two Settings cards are in English,
+  like the "AI features" card next to them.
+
 ## 7. Models (checked live 2026-12-16)
 
 These are defaults in `config.py`. The evals (§11) confirm them before #8 is closed.
@@ -652,13 +673,13 @@ messages about addiction and mental health.
    "honest gaps", and summarises what each provider's terms say. BYOM (§6a) is there for
    anyone who wants their data off the shared free tiers.
 
-   **What the terms say** (checked 2026-12-16; recheck before the note ships):
+   **What the terms say** (checked 2026-12-16, rechecked 2026-12-17 before the note shipped):
 
    | Provider | Source | Uses prompts to improve? | Kept? |
    |---|---|---|---|
    | Gemini, unpaid quota | Gemini API Additional Terms, effective 2026-03-23 (`aistudio.google.com/docs/terms`) | **Yes**: content and responses improve Google's products, and human reviewers may read them (with the data disconnected from the account and key first). Google advises not sending sensitive or personal information on the unpaid quota. Paid-tier rules apply to all use from the EEA, Switzerland and the UK. | no period stated |
    | Gemini, paid (billing account) | same | No; logged for a limited time only to detect misuse | limited period |
-   | Groq | `console.groq.com/docs/your-data` | No training on inputs or outputs | no inference data by default; zero data retention can be turned on in Data Controls |
+   | Groq | `console.groq.com/docs/your-data` | No training on inputs or outputs | no inference data by default, but logs may be kept up to 30 days to troubleshoot a failure or investigate abuse; zero data retention can be turned on in Data Controls |
    | SEA-LION | Terms of Use, 2024-11-19 (`sea-lion.ai/terms-of-use`) | May use content "to develop and improve our Services"; no statement about training | no period stated |
 
    **Two follow-ups from this:**
