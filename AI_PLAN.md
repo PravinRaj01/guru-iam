@@ -865,9 +865,12 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
     `get_active_goals` (#44). Fixed: the instruction names the script, and the tool returns
     `completed_goals`. c13's facts check also passed a wrong answer ("once you finish one"),
     so its spellings no longer include a bare "one".
-- **Still to do before #8 closes:** a run with Groq answering, after #40 to #44, split across
-  two days by set (one full run needs about 85 requests on 120b and 95 on 20b), including
-  gpt-oss-20b on the router set, which these runs couldn't measure.
+- **Re-run with Groq answering, after #40 to #44** (language, crisis and coach sets): route 28/28,
+  tool choice 26/28, facts 18/18, no reply built in code, English turns p50 1.6 s. Two misses
+  got issues: a held delete the model asked about without calling the tool (#57), and a
+  plan request answered with questions only (#58).
+- **Still to do before #8 closes:** #57 and #58, and the urges, injection and router sets with
+  Groq answering, including gpt-oss-20b on the router set, which no run has measured yet.
 
 ## 12. Delivery
 
