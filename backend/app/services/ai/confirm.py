@@ -22,6 +22,7 @@ import re
 from typing import Any
 
 from app.models.chat import ChatMessage
+from app.services.ai.language import Language
 from app.services.ai.tools.base import said_by_user
 
 PENDING_KEY = "pending_action"
@@ -107,15 +108,67 @@ def asked_about(
     return all(said_by_user(value, [question]) for value in (changes or {}).values())
 
 
-_QUESTIONS = {
-    "delete_goal": 'Should I delete the goal "{title}"?',
-    "update_goal": 'Should I change the goal "{title}"?',
-    "delete_journal_entry": 'Should I delete the journal entry "{title}"?',
-    "edit_journal_entry": 'Should I change the journal entry "{title}"?',
+# The app's own question, for when no model worded the reply or the model's
+# reply didn't ask (#42). The Malay and Tamil ones need a native speaker's check.
+_QUESTIONS: dict[Language, dict[str, str]] = {
+    "en": {
+        "delete_goal": 'Should I delete the goal "{title}"?',
+        "update_goal": 'Should I change the goal "{title}"?',
+        "delete_journal_entry": 'Should I delete the journal entry "{title}"?',
+        "edit_journal_entry": 'Should I change the journal entry "{title}"?',
+        "": "Should I go ahead?",
+    },
+    "ms": {
+        "delete_goal": 'Patutkah saya padam matlamat "{title}"?',
+        "update_goal": 'Patutkah saya tukar matlamat "{title}"?',
+        "delete_journal_entry": 'Patutkah saya padam catatan jurnal "{title}"?',
+        "edit_journal_entry": 'Patutkah saya tukar catatan jurnal "{title}"?',
+        "": "Patutkah saya teruskan?",
+    },
+    "ta": {
+        "delete_goal": '"{title}" இலக்கை நீக்கட்டுமா?',
+        "update_goal": '"{title}" இலக்கை மாற்றட்டுமா?',
+        "delete_journal_entry": '"{title}" நாட்குறிப்புப் பதிவை நீக்கட்டுமா?',
+        "edit_journal_entry": '"{title}" நாட்குறிப்புப் பதிவை மாற்றட்டுமா?',
+        "": "தொடரட்டுமா?",
+    },
+}
+_REPLY_YES: dict[Language, str] = {
+    "en": "Reply yes to confirm.",
+    "ms": "Balas ya untuk mengesahkan.",
+    "ta": 'உறுதிப்படுத்த "ஆம்" என்று பதிலளியுங்கள்.',
 }
 
 
-def question(pending: dict[str, Any]) -> str:
-    """The question to ask when no model could word it."""
-    template = _QUESTIONS.get(str(pending.get("tool")), "Should I go ahead?")
-    return template.format(title=pending.get("target_title") or "") + " Reply yes to confirm."
+def question(pending: dict[str, Any], language: Language = "en") -> str:
+    """The app's question about a held action, and how to answer it."""
+    templates = _QUESTIONS[language]
+    template = templates.get(str(pending.get("tool")), templates[""])
+    title = pending.get("target_title") or ""
+    return f"{template.format(title=title)} {_REPLY_YES[language]}"
+
+
+# "Reply yes", "say yes", "balas ya", "ஆம் என்று": the reply says how to confirm.
+_SAYS_REPLY_YES = re.compile(
+    r"\b(reply|say|type|answer|respond|balas|jawab|taip)(\s+with|\s+dengan)?\W{0,3}(yes|ya)\b"
+    r"|ஆம்\W{0,3}என்று",
+    re.IGNORECASE,
+)
+# The last sentence ends on a question; an emoji, quote or bracket may follow it.
+_LAST_QUESTION = re.compile(r"[^.!?\n]*[?？][^\w.!?\n]*$")
+
+
+def asks_to_confirm(reply: str, pending: dict[str, Any]) -> bool:
+    """Whether the coach's reply asks the user about the held action: it says
+    to reply yes, or it ends on a question that names the change or the item.
+    "I've asked for confirmation" or "confirm in the prompt the app provides"
+    doesn't: the app has no prompt, the user confirms by typing yes (#42)."""
+    if _SAYS_REPLY_YES.search(reply):
+        return True
+    match = _LAST_QUESTION.search(reply.strip())
+    if not match:
+        return False
+    sentence = match.group(0)
+    verb = _ASKS_DELETE if str(pending.get("tool")).startswith("delete") else _ASKS_CHANGE
+    title = str(pending.get("target_title") or "")
+    return bool(verb.search(sentence)) or (bool(title) and said_by_user(title, [sentence]))

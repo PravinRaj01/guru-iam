@@ -238,12 +238,16 @@ async def run(
         if turn.crisis:
             turn.reply = safety.CRISIS_OPENING[language]
         elif ctx.pending is not None:
-            turn.reply = confirm.question(ctx.pending)
+            turn.reply = confirm.question(ctx.pending, language)
         else:
             # Their own model failing is said, with where to fix it (AI_PLAN.md
             # §6a); someone struggling still gets coping steps either way.
             note = turn.failure.user_message if isinstance(turn.failure, OwnModelFailed) else None
             turn.reply = output.fallback_reply(turn.uses, turn.route, language, failure_note=note)
+    if ctx.pending is not None and not confirm.asks_to_confirm(turn.reply, ctx.pending):
+        # A held action only runs on a yes, so the turn must end by asking for
+        # it, whatever the model wrote (#42).
+        turn.reply = f"{turn.reply}\n\n{confirm.question(ctx.pending, language)}"
     if ctx.crisis_escalated or safety.asks_for_helpline(message):
         turn.reply = f"{turn.reply}\n\n{safety.crisis_resources(language)}"
     turn.pending = ctx.pending

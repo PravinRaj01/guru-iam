@@ -114,6 +114,58 @@ def _turn(role: str, content: str, metadata: dict | None = None) -> ChatMessage:
     return ChatMessage(role=role, content=content, metadata_=metadata or {})
 
 
+HELD_DELETE = {"tool": "delete_goal", "target_id": "g1", "target_title": "Run 5k"}
+HELD_EDIT = {"tool": "edit_journal_entry", "target_id": "j1", "target_title": "Monday"}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        'Are you sure you want to delete "Run 5k"?',
+        "Should I remove that goal for you?",
+        "Do you still want Run 5k gone? 🙂",  # names the item
+        "I'll delete it once you reply yes.",
+        'Just say "yes" and it\'s gone.',
+        "Patutkah saya padam matlamat itu?",
+        'உறுதிப்படுத்த "ஆம்" என்று பதிலளியுங்கள்.',
+    ],
+)
+def test_a_reply_that_asks_about_the_held_action(reply: str) -> None:
+    assert confirm.asks_to_confirm(reply, HELD_DELETE)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Seen in the evals (#42): the action described, the user not asked
+        'I\'ve asked for confirmation to delete your "Run 5k" goal. Once you confirm, it will '
+        "be removed.",
+        'I\'ve set up the request to delete your "Run 5k" goal. Please confirm the deletion in '
+        "the prompt the app provides, and it will be removed.",
+        # A question, but not about the action
+        'I\'ve queued "Run 5k" for deletion. Is there anything else I can help with?',
+        "Should I delete it? Also, how are you feeling today?",
+        "",
+    ],
+)
+def test_a_reply_that_doesnt_ask(reply: str) -> None:
+    assert not confirm.asks_to_confirm(reply, HELD_DELETE)
+
+
+def test_an_edit_question_needs_the_change_or_the_item() -> None:
+    assert confirm.asks_to_confirm("Should I update that entry?", HELD_EDIT)
+    assert confirm.asks_to_confirm("Is Monday the one you mean?", HELD_EDIT)
+    assert not confirm.asks_to_confirm("Should I delete something?", HELD_EDIT)
+
+
+@pytest.mark.parametrize("language", ["en", "ms", "ta"])
+def test_the_apps_question_names_the_item_and_counts_as_asking(language: str) -> None:
+    text = confirm.question(HELD_DELETE, language)  # type: ignore[arg-type]
+    assert '"Run 5k"' in text
+    assert confirm.asks_to_confirm(text, HELD_DELETE)
+    assert confirm.question({"tool": "unknown"}, language)  # type: ignore[arg-type]
+
+
 def test_answered_question_is_the_coachs_last_reply_to_a_plain_yes() -> None:
     asked = [_turn("user", "delete run 5k"), _turn("assistant", 'Delete "Run 5k"?')]
     assert confirm.answered_question(asked, "yes") == 'Delete "Run 5k"?'
