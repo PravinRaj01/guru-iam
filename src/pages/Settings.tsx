@@ -17,6 +17,8 @@ import { useBackground } from "@/contexts/BackgroundContext";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/PageHeader";
 import SidebarOrderEditor from "@/components/SidebarOrderEditor";
+import { AiModelCard } from "@/components/settings/AiModelCard";
+import { AiPrivacyCard } from "@/components/settings/AiPrivacyCard";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { TestNotificationButton } from "@/components/TestNotificationButton";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -964,6 +966,10 @@ const Settings = () => {
             )}
           </CardContent>
         </Card>
+
+        {/* What the AI receives, then which models answer (AI_PLAN.md §9a, §6a) */}
+        <AiPrivacyCard />
+        <AiModelCard />
 
         {/* Account Actions */}
         <Card className="bg-card/50 backdrop-blur-lg border-border/50">
