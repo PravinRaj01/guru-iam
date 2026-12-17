@@ -1,4 +1,5 @@
-"""Proactive AI interventions and the AI call log used by the admin pages."""
+"""Proactive AI interventions, the AI call log used by the admin pages, and
+users' own model settings."""
 
 import uuid
 from datetime import datetime
@@ -9,7 +10,7 @@ from sqlalchemy import Boolean, ForeignKey, Index, Integer, Numeric, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, UUIDPk, created_at_required
+from app.db.base import Base, UUIDPk, created_at_required, updated_at_required
 
 
 class AIIntervention(UUIDPk, Base):
@@ -80,3 +81,28 @@ class AIObservabilityLog(UUIDPk, Base):
     # What the router's keyword heuristic would have chosen; rows where it
     # disagrees with the model are candidate eval cases.
     router_heuristic: Mapped[str | None] = mapped_column(Text)
+
+
+class UserAIModel(Base):
+    """A user's own OpenAI-compatible endpoint (AI_PLAN.md §6a). While a row
+    exists, all of their AI goes there and nowhere else. Switching back to the
+    shared models deletes the row, key included. The key is Fernet-encrypted
+    with AI_KEYS_SECRET and never sent back to the browser."""
+
+    __tablename__ = "user_ai_models"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    base_url: Mapped[str] = mapped_column(Text, nullable=False)
+    api_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
+    key_hint: Mapped[str] = mapped_column(Text, nullable=False)  # the key's last 4 characters
+    chat_model: Mapped[str] = mapped_column(Text, nullable=False)
+    transcribe_model: Mapped[str | None] = mapped_column(Text)
+    json_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    test_report: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'[]'::jsonb")
+    )
+    checked_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = created_at_required()
+    updated_at: Mapped[datetime] = updated_at_required()

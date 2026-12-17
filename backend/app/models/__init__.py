@@ -1,7 +1,7 @@
 """Every model, imported so `Base.metadata` is complete for Alembic."""
 
 from app.db.base import Base
-from app.models.ai import AIIntervention, AIObservabilityLog
+from app.models.ai import AIIntervention, AIObservabilityLog, UserAIModel
 from app.models.chat import ChatMessage, Conversation
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
@@ -50,5 +50,6 @@ __all__ = [
     "Trigger",
     "User",
     "UserAchievement",
+    "UserAIModel",
     "UserRole",
 ]

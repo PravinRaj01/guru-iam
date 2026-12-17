@@ -423,6 +423,38 @@ So the key is stored encrypted on the server, as Synapsed does.
 **Screen:** a Settings card in Synapsed's three-step form (endpoint → models → test,
 "Step N of 3" with a progress bar). It goes through the `ux-laws` skill.
 
+### 6a.1 As built: the backend (PR 5a, 2026-12-17)
+
+| Piece | Where |
+|---|---|
+| Address check, pinned connection, key encryption, loading the model per request | `app/services/ai/own_model.py` |
+| The connection test | `app/services/ai/own_model_setup.py` |
+| `GET`/`PUT`/`DELETE /ai/model`, `POST /ai/model/test` | `app/api/routers/ai_models.py` |
+| The table | `user_ai_models`, migration `0004` |
+
+How it differs from the plan above, and why:
+
+- **No `enabled` column.** Switching back to the shared models deletes the row, key
+  included, so there's no switched-off key lying around. The table has a `test_report`
+  column instead: the last test's results, for the Settings card.
+- **Every `/ai` route loads the user's model first**, through a router-level dependency
+  (`deps.use_own_model`). It sets the model for that request, or clears it, so one user's
+  model can't carry over to the next request. Moderation passes `allow_own_model=False`.
+- **Tests are limited to 10 an hour per user.** Each one makes up to five calls to an
+  address the user chose. Saving counts as a test, because it runs the test again.
+- **The whole test has 40 seconds,** each call 15, so it ends inside Vercel's 60-second
+  limit. A check that doesn't get its turn says "Not tried: the test ran out of time".
+- **A stored key is reused only for the address it was saved with.** Changing the address
+  means typing the key again, so the key can't be sent to a new host.
+- **Pasted full endpoints are trimmed.** `…/v1/chat/completions` and
+  `…/v1/audio/transcriptions` become `…/v1`, and a trailing slash goes.
+- **A transcription model, when given, must pass its check.** Voice input with no
+  transcription model stops with a message instead of using Groq.
+- **Without `AI_KEYS_SECRET` the feature is off:** `GET` says `available: false` and the
+  other routes answer 503. If the secret changes or goes, stored keys can't be read: those
+  users' AI answers 503 with "Enter it again" until they do, rather than falling back.
+- **Resetting or deleting the account deletes the model** with the rest of the user's rows.
+
 ## 7. Models (checked live 2026-12-16)
 
 These are defaults in `config.py`. The evals (§11) confirm them before #8 is closed.
@@ -802,12 +834,11 @@ One issue (#8), split into five PRs. Each leaves the app working.
      `RESULTS.md`. Split from 3c on 2026-12-16 because it's a large backend piece of its own.
 4. **Proactive check.** The shared service, the on-demand route, intervention
    acknowledgement, and the dashboard card.
-5. **Bring your own model (§6a).**
-   - the `user_ai_models` table and routes
-   - the connection test
-   - the Settings card and the "AI and privacy" note
-   - the voice-button disclosure
-   - the evals run once against a BYOM endpoint
+5. **Bring your own model (§6a)**, in two PRs (split 2026-12-17, as 3 was):
+   - **5a.** Backend: the `user_ai_models` table and routes, the connection test, and
+     routing every `/ai` call to the user's model (§6a.1).
+   - **5b.** The Settings card and the "AI and privacy" note, the voice-button disclosure,
+     and the evals run once against a BYOM endpoint.
 
 Screens that change (the chat surfaces, Wearables, the dashboard card, the BYOM card) go through the
 `ux-laws` skill and get checked in light, dark and at phone width.

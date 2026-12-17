@@ -131,6 +131,26 @@ class OwnModelFailed(AllProvidersFailed):
         return f"Your model didn't answer ({reason}). Check Settings → AI model."
 
 
+class NoOwnTranscription(OwnModelFailed):
+    """The user's own model has no transcription model, so voice input can't
+    run: the shared Whisper would get their audio."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+
+    @property
+    def user_message(self) -> str:
+        return (
+            "Voice input needs a transcription model. Add one in Settings → AI model, "
+            "or switch back to the shared models."
+        )
+
+
+class EndpointRefused(Exception):
+    """Raised by the own-model sender when the user's address may not be called
+    (not https, or it resolves to a private address). The message is for the user."""
+
+
 class _Failure(Exception):
     def __init__(self, kind: ErrorKind, detail: str = "", retry_after: float | None = None):
         super().__init__(detail)
@@ -294,6 +314,7 @@ class OwnModel:
     api_key: str
     chat_model: str
     json_mode: bool = False
+    transcribe_model: str | None = None
 
     @property
     def label(self) -> str:
@@ -320,6 +341,17 @@ def current_own_model() -> OwnModel | None:
 def register_own_model_sender(sender: OwnModelSender | None) -> None:
     global _own_sender
     _own_sender = sender
+
+
+# Sends a recording to a user's endpoint: (model, audio, filename, content type,
+# time limit). Registered with the sender above.
+OwnTranscriber = Callable[[OwnModel, bytes, str, str, float], Awaitable[httpx.Response]]
+_own_transcriber: OwnTranscriber | None = None
+
+
+def register_own_transcriber(transcriber: OwnTranscriber | None) -> None:
+    global _own_transcriber
+    _own_transcriber = transcriber
 
 
 # --- process state, and a seam for tests ----------------------------------
@@ -643,6 +675,9 @@ async def _call(
     started = _clock()
     try:
         response = await _send(entry, body, time_limit)
+    except EndpointRefused as exc:
+        span.fail(exc).end()
+        raise _Failure(ErrorKind.NOT_CONFIGURED, str(exc)) from exc
     except httpx.TimeoutException as exc:
         span.fail(exc).end()
         raise _Failure(ErrorKind.TIMEOUT, f"no answer in {time_limit:.0f}s") from exc
@@ -879,27 +914,37 @@ class Transcription:
     text: str
     model: str
     latency_ms: int
+    provider: str = "groq"
 
     @property
     def label(self) -> str:
-        return f"groq:{self.model}"
+        return f"{self.provider}:{self.model}"
 
 
 async def transcribe(
     audio: bytes, filename: str, content_type: str, *, time_limit: float = 30.0
 ) -> Transcription:
-    """Speech to text with Groq Whisper (AI_TRANSCRIBE_MODEL). Audio can't be
-    scrubbed before it's transcribed (AI_PLAN.md §9a): the voice button says so.
-    Raises AINotConfigured or AllProvidersFailed."""
-    spec = PROVIDERS["groq"]
-    if not spec.api_key:
-        raise AINotConfigured("Voice transcription isn't set up on this server.")
-    model = settings.ai_transcribe_model
-    label = f"groq:{model}"
+    """Speech to text with Groq Whisper (AI_TRANSCRIBE_MODEL), or with the
+    user's own transcription model when they have one. Audio can't be scrubbed
+    before it's transcribed (AI_PLAN.md §9a): the voice button says so.
+    Raises AINotConfigured, AllProvidersFailed, OwnModelFailed or
+    NoOwnTranscription."""
+    own = _own_model.get()
+    if own is not None:
+        if not own.transcribe_model:
+            raise NoOwnTranscription()
+        if _own_transcriber is None:
+            raise AINotConfigured("Own models aren't available on this server.")
+        provider, model = "own", own.transcribe_model
+    else:
+        if not PROVIDERS["groq"].api_key:
+            raise AINotConfigured("Voice transcription isn't set up on this server.")
+        provider, model = "groq", settings.ai_transcribe_model
+    label = f"{provider}:{model}"
     span = tracing.current_trace().span(
         "transcribe", type="llm", input={"bytes": len(audio), "content_type": content_type}
     )
-    span.set(model=model, provider="groq")
+    span.set(model=model, provider=provider)
     started = _clock()
 
     def failed(kind: ErrorKind, detail: str) -> AllProvidersFailed:
@@ -908,18 +953,26 @@ async def transcribe(
             logger.error("AI config error: %s", attempt)
         else:
             logger.warning("AI provider failed: %s", attempt)
-        return AllProvidersFailed([attempt])
+        # The user's own model gets its own message, pointing at Settings.
+        return OwnModelFailed([attempt]) if own is not None else AllProvidersFailed([attempt])
 
     try:
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(time_limit, connect=10.0), transport=_transport
-        ) as client:
-            response = await client.post(
-                f"{spec.base_url}/audio/transcriptions",
-                headers={"Authorization": f"Bearer {spec.api_key}"},
-                data={"model": model, "response_format": "json"},
-                files={"file": (filename, audio, content_type)},
-            )
+        if own is not None and _own_transcriber is not None:
+            response = await _own_transcriber(own, audio, filename, content_type, time_limit)
+        else:
+            spec = PROVIDERS["groq"]
+            async with httpx.AsyncClient(
+                timeout=httpx.Timeout(time_limit, connect=10.0), transport=_transport
+            ) as client:
+                response = await client.post(
+                    f"{spec.base_url}/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {spec.api_key}"},
+                    data={"model": model, "response_format": "json"},
+                    files={"file": (filename, audio, content_type)},
+                )
+    except EndpointRefused as exc:
+        span.fail(exc).end()
+        raise failed(ErrorKind.NOT_CONFIGURED, str(exc)) from None
     except httpx.TimeoutException as exc:
         span.fail(exc).end()
         raise failed(ErrorKind.TIMEOUT, f"no answer in {time_limit:.0f}s") from None
@@ -938,7 +991,7 @@ async def transcribe(
         raise failed(ErrorKind.BAD_OUTPUT, "unreadable response") from None
     latency_ms = int((_clock() - started) * 1000)
     span.end(output={"text": text} if tracing.include_text() else {"chars": len(text)})
-    return Transcription(text, model, latency_ms)
+    return Transcription(text, model, latency_ms, provider)
 
 
 # --- model health (AI_PLAN.md §5) -------------------------------------------

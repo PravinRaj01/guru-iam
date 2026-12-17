@@ -203,3 +203,40 @@ class InterventionUpdate(_Request):
 
     action_taken: InterventionAction | None = None
     was_helpful: bool | None = None
+
+
+# --- the user's own model (AI_PLAN.md §6a) -----------------------------------
+
+
+class OwnModelIn(_Request):
+    base_url: str = Field(min_length=9, max_length=300)
+    # Leave out to keep the stored key; only allowed for the same address.
+    api_key: str | None = Field(None, max_length=500)
+    chat_model: str = Field(min_length=1, max_length=200)
+    transcribe_model: str | None = Field(None, max_length=200)
+
+
+class OwnModelCheck(BaseModel):
+    key: str
+    label: str
+    required: bool
+    ok: bool
+    detail: str
+
+
+class OwnModelSettings(BaseModel):
+    mode: Literal["shared", "own"]
+    # False when the server has no AI_KEYS_SECRET: the card says own models
+    # aren't available instead of offering a form that can't save.
+    available: bool
+    base_url: str | None = None
+    key_hint: str | None = None  # the key's last four characters, never the key
+    chat_model: str | None = None
+    transcribe_model: str | None = None
+    checked_at: datetime | None = None
+    test_report: list[OwnModelCheck] = []
+
+
+class OwnModelTest(BaseModel):
+    passed: bool
+    checks: list[OwnModelCheck]

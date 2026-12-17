@@ -120,6 +120,7 @@ async def enforce_limits(
     user_id: uuid.UUID,
     function_names: tuple[str, ...],
     limits: tuple[Limit, ...],
+    message: str = LIMITED_MESSAGE,
 ) -> None:
     """Raises 429 when the user has used any of `limits` up on these functions."""
     now = datetime.now(UTC)
@@ -127,6 +128,6 @@ async def enforce_limits(
         if await recent_count(db, user_id, function_names, now - limit.window) >= limit.count:
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail=LIMITED_MESSAGE,
+                detail=message,
                 headers={"Retry-After": str(int(limit.window.total_seconds()))},
             )

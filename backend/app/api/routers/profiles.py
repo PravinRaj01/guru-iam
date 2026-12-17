@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import delete, select
 
 from app.api.deps import CurrentUser, DbSession
-from app.models.ai import AIIntervention, AIObservabilityLog
+from app.models.ai import AIIntervention, AIObservabilityLog, UserAIModel
 from app.models.chat import ChatMessage, Conversation
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.goals import Goal, GoalCompletion, UserAchievement
@@ -60,6 +60,7 @@ RESET_MODELS = (
     Supporter,
     PushSubscription,
     OnlineMember,
+    UserAIModel,  # the stored key goes too
 )
 
 

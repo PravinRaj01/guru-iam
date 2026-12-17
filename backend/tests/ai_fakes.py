@@ -15,6 +15,7 @@ import pytest
 
 from app.core.config import settings
 from app.services import llm_gateway, moderation
+from app.services.ai import own_model
 
 HOSTS = {
     "api.groq.com": "groq",
@@ -112,6 +113,10 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeAI]:
     monkeypatch.setattr(llm_gateway, "_sleep", clock.sleep)
     llm_gateway.reset_state()
     llm_gateway.set_transport(fake)
+    # No own-model sender unless a test installs one (tests/test_own_model.py
+    # puts the real one back with a fake endpoint).
+    llm_gateway.register_own_model_sender(None)
+    llm_gateway.register_own_transcriber(None)
     moderation.clear_cache()
     fake.clock = clock  # type: ignore[attr-defined]
     try:
@@ -120,5 +125,5 @@ def fake_ai(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeAI]:
         llm_gateway.set_transport(None)
         llm_gateway.reset_state()
         llm_gateway.use_own_model(None)
-        llm_gateway.register_own_model_sender(None)
+        own_model.register()  # the real senders, as the app has them
         moderation.clear_cache()
