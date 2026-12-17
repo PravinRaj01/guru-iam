@@ -193,6 +193,18 @@ async def test_every_fact_is_in_its_proof(db: AsyncSession, case: datasets.Coach
         await seed.remove_user(db, uid)
 
 
+async def test_active_goals_also_counts_the_completed_ones(db: AsyncSession) -> None:
+    """#44: \"How many goals have I completed?\" goes to this tool, which only
+    listed active goals. The seeded user has two active and one completed."""
+    uid, profile = await seed.seed_user(db)
+    try:
+        ctx = ToolContext(db, uid, profile, "en")
+        result = json.loads(await ToolRunner(ctx, list(TOOLS.values())).run("get_active_goals", {}))
+        assert (result["active_goals"], result["completed_goals"]) == (2, 1)
+    finally:
+        await seed.remove_user(db, uid)
+
+
 def _turn(pending: dict[str, Any] | None = None) -> ChatTurn:
     return ChatTurn("", "action", "model", None, "en", False, pending=pending)
 

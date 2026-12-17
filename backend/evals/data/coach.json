@@ -38,7 +38,7 @@
      "tools": ["summarize_weekly_progress", "get_recent_moods"], "facts": [["6", "six"]],
      "proof": {"tool": "summarize_weekly_progress"}},
     {"id": "c13", "kind": "data", "message": "How many goals have I completed so far?", "routes": ["data", "all"],
-     "tools": ["summarize_weekly_progress"], "facts": [["1", "one"]],
+     "tools": ["summarize_weekly_progress", "get_active_goals"], "facts": [["1", "one goal", "completed one", "one completed"]],
      "proof": {"tool": "summarize_weekly_progress"}},
     {"id": "c14", "kind": "data", "message": "What level am I, and how much XP do I have?", "routes": ["data", "all"],
      "tools": ["get_user_progress"], "facts": [["3"], ["450"]],

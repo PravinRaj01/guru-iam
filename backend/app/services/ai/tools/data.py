@@ -125,8 +125,9 @@ async def get_recent_moods(ctx: ToolContext, _: Args) -> dict[str, Any]:
 
 @tool(
     "get_active_goals",
-    "Get the user's active goals and their progress. ALWAYS call this before answering about "
-    "their goals, or to find the exact title of a goal they want to change.",
+    "Get the user's active goals and their progress, and how many goals they have completed. "
+    "ALWAYS call this before answering about their goals, or to find the exact title of a goal "
+    "they want to change.",
     kind="read",
     routes=DATA | {"action"},
 )
@@ -139,9 +140,15 @@ async def get_active_goals(ctx: ToolContext, _: Args) -> dict[str, Any]:
             .limit(20)
         )
     )
+    # Models asked "how many have I completed?" call this tool, which only
+    # listed active goals, and answered without the count (#44).
+    completed = await ctx.db.scalar(
+        select(func.count()).where(Goal.user_id == ctx.user_id, Goal.completed.is_(True))
+    )
     now = datetime.now(UTC)
     return {
         "active_goals": len(goals),
+        "completed_goals": completed or 0,
         "goals": [
             {
                 "title": g.title,
