@@ -114,9 +114,11 @@ class AllProvidersFailed(AIError):
     @property
     def user_message(self) -> str:
         if self.quota_exhausted:
+            # Groq's day frees up request by request, so "later" is true; the
+            # user's own model has no shared limit (#43).
             return (
-                "Today's free AI quota is used up. It resets within a day; "
-                "trying again before then won't help."
+                "Today's free AI quota is used up. It comes back gradually over the day, "
+                "so try again later, or use your own model in Settings → AI model."
             )
         return "AI is busy right now. Please try again in a minute."
 
@@ -231,7 +233,9 @@ class ProviderSpec:
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
-    # Free tier: 8,000 tokens/min and 1,000 requests/day per model.
+    # Free tier: 8,000 tokens a minute and 100 requests a day per model, for
+    # the whole app (Groq's own 429, 2026-12-17; it was thought to be 1,000).
+    # The day is a rolling window: a request frees up 24 hours after it was made.
     "groq": ProviderSpec(
         "groq",
         "https://api.groq.com/openai/v1",
