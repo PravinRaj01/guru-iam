@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -40,6 +40,8 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
+import { useVoiceDestination } from "@/hooks/useAiModel";
+import { useLanguage } from "@/contexts/LanguageContext";
 import ConversationList from "@/components/ai-agent/ConversationList";
 import ChatView from "@/components/ai-agent/ChatView";
 
@@ -73,6 +75,12 @@ const AIAgent = () => {
   }, []);
   
   const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecording(handleTranscription);
+  const { t } = useLanguage();
+  const voiceDestination = useVoiceDestination();
+  const voice = useMemo(
+    () => ({ blocked: voiceDestination.blocked, notice: t(voiceDestination.notice) }),
+    [voiceDestination.blocked, voiceDestination.notice, t],
+  );
 
   // Initialize conversation - check for conversation param from deep link
   useEffect(() => {
@@ -361,6 +369,7 @@ const AIAgent = () => {
                 isRecording={isRecording}
                 isProcessing={isProcessing}
                 handleVoiceToggle={handleVoiceToggle}
+                voice={voice}
               />
             </div>
           )
@@ -402,6 +411,7 @@ const AIAgent = () => {
                 isRecording={isRecording}
                 isProcessing={isProcessing}
                 handleVoiceToggle={handleVoiceToggle}
+                voice={voice}
               />
             </ResizablePanel>
           </ResizablePanelGroup>

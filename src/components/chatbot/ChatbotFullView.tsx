@@ -11,6 +11,7 @@ import { Bot } from "lucide-react";
 import { renameConversation } from "@/services/chatService";
 import { useQueryClient } from "@tanstack/react-query";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
+import { useVoiceDestination } from "@/hooks/useAiModel";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
   DropdownMenu,
@@ -85,6 +86,7 @@ const ChatbotFullView = ({
   };
   
   const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecording(handleTranscription);
+  const voice = useVoiceDestination();
 
   const handleVoiceToggle = () => {
     if (isRecording) {
@@ -393,11 +395,12 @@ const ChatbotFullView = ({
             <Button
               type="button"
               onClick={handleVoiceToggle}
-              disabled={streaming || isProcessing}
+              disabled={streaming || isProcessing || voice.blocked}
               size="icon"
               variant={isRecording ? "destructive" : "outline"}
               className={`h-11 w-11 shrink-0 ${isRecording ? 'animate-pulse' : ''}`}
-              title={isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
+              title={voice.blocked ? t(voice.notice) : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
+              aria-label={voice.blocked ? t(voice.notice) : isRecording ? t("chatbot.listening") : t("chatbot.placeholder")}
             >
               {isProcessing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -423,7 +426,7 @@ const ChatbotFullView = ({
           </div>
         </form>
         <p className="text-xs text-muted-foreground text-center mt-2">
-          {t("chatbot.poweredBy")}
+          {t(voice.notice)}
         </p>
       </div>
     </div>
