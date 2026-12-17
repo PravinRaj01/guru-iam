@@ -14,10 +14,10 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated, Any, NoReturn
 
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, use_own_model
 from app.models.ai import AIIntervention
 from app.models.journal import JournalEntry
 from app.models.profile import Profile
@@ -46,7 +46,8 @@ from app.services.ai import features, observability, proactive
 from app.services.ai.features import Outcome
 from app.services.llm_gateway import AIError, AINotConfigured, AllProvidersFailed
 
-router = APIRouter(prefix="/ai", tags=["ai"])
+# Every route here runs on the user's own model when they have one (§6a).
+router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(use_own_model)])
 
 
 NOT_CONFIGURED = "AI isn't set up on this server."

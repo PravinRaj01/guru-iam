@@ -14,10 +14,10 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, use_own_model
 from app.models.chat import ChatMessage, Conversation
 from app.models.profile import Profile
 from app.schemas.ai import AgentMetrics, ChatRequest, ChatResponse
@@ -29,7 +29,8 @@ from app.services.ai.observability import clip
 from app.services.ai.tools.registry import TOOLS, ToolUse
 from app.services.llm_gateway import AINotConfigured
 
-router = APIRouter(prefix="/ai", tags=["ai"])
+# Every route here runs on the user's own model when they have one (§6a).
+router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(use_own_model)])
 
 FUNCTION_NAME = "chat-with-ai"  # the Edge Function's name, so the admin pages keep working
 NOT_CONFIGURED = "AI isn't set up on this server."

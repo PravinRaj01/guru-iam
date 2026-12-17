@@ -68,3 +68,15 @@ require_moderator = _require_any_role(AppRole.admin, AppRole.moderator)
 
 CurrentUser = Annotated[User, Depends(require_user)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+async def use_own_model(current_user: CurrentUser, db: DbSession) -> None:
+    """On every route that can call a model: the user's own model for this
+    request when they have one (AI_PLAN.md §6a), the shared providers when not.
+    It's set on every such request, so nothing carries over from an earlier one."""
+    from app.services.ai import own_model  # the AI stack loads only where it's used
+
+    try:
+        await own_model.use_for(db, current_user.id)
+    except own_model.OwnModelError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.message) from None
