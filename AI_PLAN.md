@@ -276,7 +276,11 @@ and XP in the browser. Until that moves to the server (#35), a check-in from the
    doesn't delete. It stores a **pending action** in the assistant message's `metadata`
    (`{"pending_action": {"tool", "target_id", "target_title"}}`) and returns
    "ask the user to confirm deleting 'Run 5k'".
-2. The reply asks the user to confirm.
+2. The reply asks the user to confirm. The server makes sure of it (#42): if the model's
+   reply doesn't tell the user to reply yes, or end on a question naming the change or the
+   item, the app's own question is added in the user's language ("Should I delete the goal
+   "Run 5k"? Reply yes to confirm."). Models wrote "I've asked for confirmation" or
+   "confirm in the prompt the app provides", and the app has no prompt.
 3. On the next message, Layer 1 first checks the last assistant message for a pending
    action:
    - **An affirmative reply** (en "yes / ok / sure / go ahead / do it", ms
@@ -841,6 +845,8 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
     for an hour and possibly telling users the day's quota is gone (#41). Fixed: a 429 is a
     daily quota only when it names a daily limit, and a rate limit waits the delay in the body.
   - Held deletes don't ask for the yes; models point to an app prompt that doesn't exist (#42).
+    Fixed: a turn with a held action always ends by asking, and the prompt and the tool's
+    note say the user confirms by replying yes in the chat.
   - Groq's free tier is 100 requests a day per model, not 1,000 (#43).
   - Romanised Tamil gets Tamil-script replies, and completed goals can't be counted from
     `get_active_goals` (#44).
