@@ -287,7 +287,7 @@ async def test_journal_text_stays_out_of_the_log(
 
 
 async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
-    fake_ai.reply(GROQ20, route("action"), chat("Done, it's gone."))
+    fake_ai.reply(GROQ20, chat("Done, it's gone."))  # a clear action: no router call (#43)
     fake_ai.reply(
         GROQ120,
         tools(call("delete_goal", {"goal_title": "Run 5k"})),
@@ -385,7 +385,7 @@ async def test_a_yes_to_another_question_still_asks_before_deleting(
 async def test_a_confirmed_action_that_fails_changes_nothing(
     client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    fake_ai.reply(GROQ20, route("action"), chat("Sorry, that didn't work."))
+    fake_ai.reply(GROQ20, chat("Sorry, that didn't work."))
     fake_ai.reply(GROQ120, tools(call("delete_goal", {"goal_title": "Run 5k"})), chat("Sure?"))
     me, conversation = await start(client)
     await goal(client, me, "Run 5k")
@@ -639,25 +639,58 @@ async def test_no_ai_is_a_503_and_saves_no_messages(
     assert row["error_message"]
 
 
+async def test_a_clear_message_is_routed_without_the_router_model(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    """#43: Groq's free tier is 100 requests a day per model, for everyone."""
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat("You have one goal."))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "What are my goals?")).json()
+
+    assert body["response"] == "You have one goal."
+    assert body["agent_metrics"]["router_category"] == "data"
+    assert fake_ai.labels() == [GROQ120, GROQ120]  # the tool loop only
+    assert body["agent_metrics"]["router_latency_ms"] == 0
+    [row] = await log_rows(engine, me)
+    assert (row["router_category"], row["router_heuristic"]) == ("data", "data")
+
+
+async def test_an_unclear_message_still_asks_the_router(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("chat"), chat("Here's one."))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Tell me something nice")).json()
+
+    assert body["agent_metrics"]["router_category"] == "chat"
+    assert fake_ai.labels() == [GROQ20, GROQ20]  # the router, then the chat reply
+
+
 async def test_router_failure_falls_back_to_the_heuristic(
     client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
 ) -> None:
     fake_ai.reply(GROQ20, error(500))
     fake_ai.reply(GEMINI, error(503))
-    fake_ai.reply(GROQ120, tools(call("get_user_progress")), chat("You're doing well."))
+    fake_ai.reply(GROQ120, chat("Let's take it one step at a time."))
     me, conversation = await start(client)
 
-    body = (await say(client, me, conversation, "Show me my progress")).json()
+    # Support and action both match, so the router is asked; it fails, and the
+    # keywords' tie goes to support.
+    body = (await say(client, me, conversation, "I'm stressed, can you add a goal")).json()
 
-    assert body["agent_metrics"]["router_category"] == "data"
+    assert body["agent_metrics"]["router_category"] == "support"
+    assert fake_ai.labels()[:2] == [GROQ20, GEMINI]
     [row] = await log_rows(engine, me)
-    assert (row["router_category"], row["router_heuristic"]) == ("data", "data")
+    assert (row["router_category"], row["router_heuristic"]) == ("support", "support")
 
 
 async def test_every_model_failing_still_answers_from_the_tools(
     client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
 ) -> None:
-    fake_ai.reply(GROQ20, route("data"), error(500))
+    fake_ai.reply(GROQ20, error(500))
     fake_ai.reply(GROQ120, tools(call("get_active_goals")), error(500))
     fake_ai.reply(GEMINI, error(503))
     me, conversation = await start(client)

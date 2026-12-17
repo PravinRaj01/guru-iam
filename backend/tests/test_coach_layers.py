@@ -8,7 +8,7 @@ from app.models.chat import ChatMessage
 from app.services.ai import confirm, output, safety
 from app.services.ai.agent import _system, plain_messages
 from app.services.ai.language import detect_language
-from app.services.ai.router import heuristic_route
+from app.services.ai.router import clear_route, heuristic_route
 from app.services.ai.tools.base import match_title, said_by_user
 from app.services.ai.tools.registry import ToolUse
 
@@ -83,6 +83,25 @@ def test_language(text: str, preferred: str | None, expected: str) -> None:
 )
 def test_heuristic(text: str, route: str | None) -> None:
     assert heuristic_route(text) == route
+
+
+@pytest.mark.parametrize(
+    ("text", "previous", "route"),
+    [
+        ("How many days sober am I?", None, "data"),
+        ("I'm having a really strong craving tonight", None, "support"),
+        ("Padam matlamat Run 5k saya", None, "action"),
+        ("How many days sober am I?", "Nice work today.", "data"),
+        # Two routes match: the classifier decides
+        ("Log my check-in: good mood, low urges", None, None),
+        ("hello there", None, None),
+        # An answer to the coach's question needs the context
+        ("Track my mood every day", "What goal would you like to set?", None),
+        ("Track my mood every day", "What goal would you like to set? 🙂", None),
+    ],
+)
+def test_clear_route(text: str, previous: str | None, route: str | None) -> None:
+    assert clear_route(text, previous) == route
 
 
 @pytest.mark.parametrize(
