@@ -30,7 +30,13 @@ from app.services.ai.language import Language, detect_language, prompt_addition
 from app.services.ai.tools import actions, support
 from app.services.ai.tools.base import ToolContext
 from app.services.ai.tools.registry import TOOLS, ToolRunner, ToolUse, tools_for
-from app.services.llm_gateway import AINotConfigured, AllProvidersFailed, Completion, Deadline
+from app.services.llm_gateway import (
+    AINotConfigured,
+    AllProvidersFailed,
+    Completion,
+    Deadline,
+    OwnModelFailed,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -233,6 +239,10 @@ async def run(
             turn.reply = safety.CRISIS_OPENING[language]
         elif ctx.pending is not None:
             turn.reply = confirm.question(ctx.pending)
+        elif isinstance(turn.failure, OwnModelFailed):
+            # Their own model didn't answer: say so and where to fix it, rather
+            # than a greeting that hides it (AI_PLAN.md §6a).
+            turn.reply = turn.failure.user_message
         else:
             turn.reply = output.fallback_from_tools(turn.uses)
     if ctx.crisis_escalated or safety.asks_for_helpline(message):

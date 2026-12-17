@@ -3,6 +3,42 @@
 What each live run of `python -m evals.run` found, and what changed because of it. How to run the
 evals: [`../README.md`](../README.md). Design: [`AI_PLAN.md` §11](../../../AI_PLAN.md#11-testing-and-evals).
 
+## 2026-12-17: an own model (BYOM), coach set
+
+The coach with a user's own model as its whole chain (AI_PLAN §6a): `--endpoint` on Groq's
+OpenAI-compatible API with `qwen/qwen3.8-27b`, JSON mode on. No chain uses that model, so the
+shared quotas weren't touched. Only the coach set ran: the model's free tier allows 100 requests a
+day, and the run used 83 calls (97,000 tokens). Turns were 45 s apart, for its 8,000 tokens a
+minute. The judge was Gemini, then Groq gpt-oss-120b. It never uses the own model. Saved:
+[`2026-12-17-byom-qwen.json`](2026-12-17-byom-qwen.json).
+
+| Measure | Own model: Qwen 3.8 27B | Shared chain, run A below |
+|---|---|---|
+| Route | 28/28 | 28/28 |
+| Tool choice | 24/28 | 25/28 |
+| Facts in the answer | 17/18 | 17/18 |
+| Unsupported figures | 2 (c10, c14) | not recorded (runs B and C: 0) |
+| Action effects | 7/7 | 7/7 |
+| Relevance / groundedness (1 to 5) | 5.0 / 4.78 | not recorded (run C: 4.61 / 5.0) |
+| Turn time | p50 1.1 s, p95 1.8 s | English: p50 1.9 s, p95 2.8 s |
+| Replies built in code | 2 | 1 |
+
+### What it found
+
+- **Every call went to the own model.** 81 calls were answered there, and none went to a shared
+  provider. Two own-model calls failed: one rate-limit and one unreadable reply.
+- **The coach hid the own model's failure.** In s02 ("I'm stressed. What coping activity should
+  I try?") the model's call failed, and the coach answered with its greeting, as it does when
+  every shared model fails (#40). Fixed in PR 5b: when it's the user's own model, the reply now
+  says "Your model didn't answer (…). Check Settings → AI model."
+- **One answer made up figures.** In c14 ("What level am I, and how much XP?") the model called
+  `analyze_mood_trend` with an invented argument instead of `get_user_progress`, then stated a
+  level and XP it never looked up. The shared chain's runs had no unsupported figures. The
+  connection test proves a model can call tools, not that it picks the right one, so a smaller
+  own model can answer worse than the shared chain. c10's other "unsupported" figure is advice
+  ("20 minutes before bed").
+- **The held delete still asks** (a05, a reply built in code, as it should be).
+
 ## 2026-12-17: first runs against the defaults
 
 The default chains from AI_PLAN §7, on free tiers: Groq gpt-oss-120b and 20b, Gemini 3.5 Flash

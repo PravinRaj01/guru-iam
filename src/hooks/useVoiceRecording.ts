@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from 'react';
 import { transcribeAudio } from '@/services/aiService';
+import { ApiError } from '@/services/apiClient';
 import { useToast } from '@/hooks/use-toast';
 
 export const useVoiceRecording = (onTranscription: (text: string) => void) => {
@@ -74,11 +75,15 @@ export const useVoiceRecording = (onTranscription: (text: string) => void) => {
           variant: "default",
         });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error processing audio:', error);
       toast({
         title: "Transcription Error",
-        description: "Failed to process voice recording. Please try again.",
+        // The server says why, e.g. that the user's own model didn't answer.
+        description:
+          error instanceof ApiError && error.message
+            ? error.message
+            : "Failed to process voice recording. Please try again.",
         variant: "destructive",
       });
     } finally {

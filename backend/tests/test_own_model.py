@@ -452,6 +452,28 @@ async def test_a_failing_own_model_never_falls_back(
     assert fake_ai.calls == []
 
 
+async def test_the_coach_says_when_the_own_model_fails(
+    client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
+) -> None:
+    """Not the greeting the coach builds when every shared model fails: the
+    user has to learn that their model didn't answer, and where to fix it."""
+    me = await signup(client)
+    await _save(client, me)
+    endpoint.status = 401
+    conversation = (await client.post(f"{API}/conversations", headers=bearer(me), json={})).json()
+    response = await client.post(
+        f"{API}/ai/chat",
+        headers=bearer(me),
+        json={"conversation_id": conversation["id"], "message": "How many days sober am I?"},
+    )
+    assert response.status_code == 200, response.text
+    reply = response.json()["response"]
+    assert reply.startswith("Your model didn't answer (HTTP 401")
+    assert "Settings → AI model" in reply
+    assert response.json()["agent_metrics"]["model_used"] == "fallback-static"
+    assert fake_ai.calls == []
+
+
 async def test_an_address_that_turns_private_is_refused_and_not_logged(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
