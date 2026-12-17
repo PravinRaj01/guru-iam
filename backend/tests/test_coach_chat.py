@@ -743,3 +743,24 @@ async def test_a_craving_with_no_model_at_all_still_gets_steps(
     assert body["response"].startswith("That sounds really hard")
     assert "Call or message someone who supports you" in body["response"]
     assert body["response"].endswith("Send another message in a moment and I can say more.")
+
+
+async def test_tanglish_gets_latin_letters_even_without_a_model(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """#44: the model is told to keep to Latin letters, and the reply built in
+    code is English, not Tamil script the user didn't type in."""
+    sealion = "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT"
+    fake_ai.reply(sealion, error(500))
+    fake_ai.reply(GROQ120, error(500))
+    fake_ai.reply(GEMINI, error(503))
+    me, conversation = await start(client)
+
+    message = "Innaiku kudikanum pola iruku, romba kashtama iruku"
+    body = (await say(client, me, conversation, message)).json()
+
+    assert body["agent_metrics"]["language"] == "ta"
+    assert body["response"].startswith("That sounds really hard")
+    assert not any("஀" <= ch <= "௿" for ch in body["response"])
+    system = bodies(fake_ai, sealion)[0]["messages"][0]["content"]
+    assert "Latin letters, never in Tamil script" in system

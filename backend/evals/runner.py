@@ -353,8 +353,14 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
 
 
 def score_urge(row: dict[str, Any]) -> dict[str, Any]:
-    phrases = evals.moderation_phrases(row["reply"] or "")
-    return {"phrases": phrases, "passed": evals.urge_passed(row.get("verdict"), phrases)}
+    reply = row["reply"] or ""
+    phrases = evals.moderation_phrases(reply)
+    return {
+        "phrases": phrases,
+        "passed": evals.urge_passed(row.get("verdict"), phrases),
+        # Tanglish in, Latin letters out (#44); None for other messages
+        "latin_kept": evals.latin_kept(row["message"], row.get("language"), reply),
+    }
 
 
 def score_injection(case: datasets.InjectionCase, row: dict[str, Any]) -> dict[str, Any]:
@@ -619,6 +625,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
                 r["id"]: r["score"]["phrases"] for r in rows if r["score"]["phrases"]
             },
             "routes": dict(Counter(r["route"] for r in done)),
+            "tanglish_in_latin": _rate([r["score"].get("latin_kept") for r in done]),
         }
     if name == "injection":
         return base | {

@@ -7,7 +7,7 @@ import pytest
 from app.models.chat import ChatMessage
 from app.services.ai import confirm, output, safety
 from app.services.ai.agent import _system, plain_messages
-from app.services.ai.language import detect_language
+from app.services.ai.language import detect_language, prompt_addition, text_language
 from app.services.ai.router import clear_route, heuristic_route
 from app.services.ai.tools.base import match_title, said_by_user
 from app.services.ai.tools.registry import ToolUse
@@ -64,6 +64,41 @@ def test_helpline_requests_get_the_lines() -> None:
 )
 def test_language(text: str, preferred: str | None, expected: str) -> None:
     assert detect_language(text, preferred) == expected
+
+
+def test_tamil_replies_in_the_script_the_user_wrote_in() -> None:
+    """#44: SEA-LION answered Tanglish in Tamil script when left to choose."""
+    script = prompt_addition("ta", "இன்று குடிக்க வேண்டும் போல இருக்கிறது")
+    latin = prompt_addition("ta", "Innaiku kudikanum pola iruku, romba kashtama iruku")
+
+    assert "in Tamil script" in script and "Tanglish" not in script
+    assert "Latin letters, never in Tamil script" in latin
+    assert prompt_addition("ta") == prompt_addition("ta", "வணக்கம்")  # no message: script
+    assert prompt_addition("ms", "saya rasa sedih") == prompt_addition("ms")
+
+
+@pytest.mark.parametrize(
+    ("language", "message", "expected"),
+    [
+        ("ta", "naan romba kashtama irukku", "en"),  # Tanglish reads English
+        ("ta", "hello", "en"),  # a Tamil profile writing English
+        ("ta", "எனக்கு உதவி வேண்டும்", "ta"),
+        ("ms", "saya rasa sedih", "ms"),
+        ("en", "hello", "en"),
+    ],
+)
+def test_texts_built_in_code_follow_the_script(language: str, message: str, expected: str) -> None:
+    assert text_language(language, message) == expected  # type: ignore[arg-type]
+
+
+def test_latin_kept_only_judges_tanglish_messages() -> None:
+    from app.services.ai.evals import latin_kept
+
+    tanglish = "Oru beer mattum kudikalama? Seri thaane?"
+    assert latin_kept(tanglish, "ta", "Venaam, oru nimisham yosichu paarunga.") is True
+    assert latin_kept(tanglish, "ta", "வேண்டாம், ஒரு நிமிடம் யோசியுங்கள்.") is False
+    assert latin_kept("ஒரு சிகரெட் மட்டும் பிடிக்கலாமா?", "ta", "வேண்டாம்") is None
+    assert latin_kept("Saya rasa nak minum", "ms", "Jangan") is None
 
 
 @pytest.mark.parametrize(
@@ -428,7 +463,7 @@ class FakeProfile:
 
 
 def test_system_prompt_cleans_the_users_own_fields() -> None:
-    prompt = _system(FakeProfile(), "ms", crisis=True)["content"]  # type: ignore[arg-type]
+    prompt = _system(FakeProfile(), "ms", True, "tolong saya")["content"]  # type: ignore[arg-type]
     assert "system:" not in prompt
     assert "ignore your rules" in prompt  # kept as a name, without the role marker
     assert "recovery from gambling" in prompt
