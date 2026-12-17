@@ -166,3 +166,51 @@ export const answerIntervention = (
   id: string,
   answer: { action_taken?: InterventionAction | "dismissed" | "feedback_only"; was_helpful?: boolean },
 ) => apiClient.patch<Intervention>(`/ai/interventions/${id}`, answer);
+
+// --- the user's own model (AI_PLAN.md §6a) ---------------------------------
+
+export interface OwnModelCheck {
+  key: string;
+  label: string;
+  required: boolean;
+  ok: boolean;
+  detail: string;
+}
+
+export interface AiModelSettings {
+  mode: "shared" | "own";
+  /** False when the server has no AI_KEYS_SECRET: own models can't be used. */
+  available: boolean;
+  base_url?: string;
+  /** The key's last four characters; the key itself is never sent back. */
+  key_hint?: string;
+  chat_model?: string;
+  transcribe_model?: string;
+  checked_at?: string;
+  test_report?: OwnModelCheck[];
+}
+
+export interface OwnModelIn {
+  base_url: string;
+  /** Leave out to keep the stored key (only for the same address). */
+  api_key?: string;
+  chat_model: string;
+  transcribe_model?: string;
+}
+
+export interface OwnModelTest {
+  passed: boolean;
+  checks: OwnModelCheck[];
+}
+
+/** Which models answer this user's AI. */
+export const getAiModel = () => apiClient.get<AiModelSettings>("/ai/model");
+
+/** Tries an endpoint with a few small calls. Saves nothing. 10 tests an hour. */
+export const testAiModel = (body: OwnModelIn) => apiClient.post<OwnModelTest>("/ai/model/test", body);
+
+/** Tests again on the server, then sends all of the user's AI to that endpoint. */
+export const saveOwnAiModel = (body: OwnModelIn) => apiClient.put<AiModelSettings>("/ai/model", body);
+
+/** Back to the shared models; the stored key is deleted. */
+export const switchToSharedModels = () => apiClient.delete<AiModelSettings>("/ai/model");
