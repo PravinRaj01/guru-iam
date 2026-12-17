@@ -651,3 +651,40 @@ async def test_every_model_failing_still_answers_from_the_tools(
     assert len(await messages(client, me, conversation)) == 2
     [row] = await log_rows(engine, me)
     assert row["error_message"] and row["model_used"] == "fallback-static"
+
+
+async def test_a_craving_keeps_its_coping_suggestions_when_every_model_fails(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """The live case behind #40: the coping tool ran, the reply call failed,
+    and the user got the greeting."""
+    fake_ai.reply(GROQ20, route("support"), error(500))
+    fake_ai.reply(
+        GROQ120, tools(call("suggest_coping_activity", {"stress_level": "high"})), error(500)
+    )
+    fake_ai.reply(GEMINI, error(503))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "I really want a drink tonight")).json()
+
+    reply = body["response"]
+    assert reply.startswith("That sounds really hard")
+    assert "- Check HALT: are you Hungry, Angry, Lonely or Tired?" in reply
+    assert "How can I help you today?" not in reply
+    assert body["agent_metrics"]["model_used"] == "fallback-static"
+
+
+async def test_a_craving_with_no_model_at_all_still_gets_steps(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, error(500))
+    fake_ai.reply(GROQ120, error(500))
+    fake_ai.reply(GEMINI, error(503))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "The cravings are bad today")).json()
+
+    assert body["agent_metrics"]["router_category"] == "support"
+    assert body["response"].startswith("That sounds really hard")
+    assert "Call or message someone who supports you" in body["response"]
+    assert body["response"].endswith("Send another message in a moment and I can say more.")

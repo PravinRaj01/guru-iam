@@ -239,12 +239,11 @@ async def run(
             turn.reply = safety.CRISIS_OPENING[language]
         elif ctx.pending is not None:
             turn.reply = confirm.question(ctx.pending)
-        elif isinstance(turn.failure, OwnModelFailed):
-            # Their own model didn't answer: say so and where to fix it, rather
-            # than a greeting that hides it (AI_PLAN.md §6a).
-            turn.reply = turn.failure.user_message
         else:
-            turn.reply = output.fallback_from_tools(turn.uses)
+            # Their own model failing is said, with where to fix it (AI_PLAN.md
+            # §6a); someone struggling still gets coping steps either way.
+            note = turn.failure.user_message if isinstance(turn.failure, OwnModelFailed) else None
+            turn.reply = output.fallback_reply(turn.uses, turn.route, language, failure_note=note)
     if ctx.crisis_escalated or safety.asks_for_helpline(message):
         turn.reply = f"{turn.reply}\n\n{safety.crisis_resources(language)}"
     turn.pending = ctx.pending
