@@ -63,6 +63,11 @@ export function AiPrivacyCard() {
             Groq and Google Gemini answer most requests, each standing in when the other is busy. Chats in Malay or
             Tamil go to SEA-LION first. All three are used on their free tiers.
           </p>
+          <p className="text-sm text-muted-foreground">
+            Groq&apos;s free tier allows 100 requests a day per model, shared by everyone using the app. On a busy day
+            the coach moves on to Gemini, which can take several seconds longer. Your own model, below, has its own
+            limits that no one else uses.
+          </p>
         </Region>
 
         <Region title="What each part sends">

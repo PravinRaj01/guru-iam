@@ -78,6 +78,8 @@ POST /ai/chat {conversation_id, message}
         ▼
  Layer 1  INTENT ROUTER          services/ai/router.py
    pending confirmation? → answer it without a model (§6.4)
+   one route's keywords clearly match (shared models, not after the coach's question)
+     → that route, no model call (#43)
    else LLM classifier → data | action | support | chat   (cheap fast model, 4 s budget)
    classifier fails → keyword heuristic (not "all 26 tools")
         │
@@ -186,7 +188,8 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   2 s, after which the chain moves on. Groq also caps the free tier at 100 requests a day
   per model (its own 429 said so on 2026-12-17; this plan first said 1,000). The chains fall
   through to Gemini when it's spent, which a coach data turn's two 120b calls do after about
-  50 turns a day (#43).
+  50 turns a day (#43). The router spends a 20b request only when the keywords aren't clear
+  (§3), which leaves more of 20b for the tool chain, where it's the second entry.
 - **Deadline.** Each request carries a budget of 50 s, inside Vercel's 60 s limit. Each call's
   timeout is the lower of the provider's timeout (router 4 s, others 20 s) and the time
   left. A provider isn't started with less than 5 s left.
@@ -517,6 +520,9 @@ These are defaults in `config.py`. The evals (§11) confirm them before #8 is cl
 | Moderation | `AI_CHAIN_MODERATION` | `groq:openai/gpt-oss-safeguard-20b` → `gemini:gemini-3.5-flash-lite` → allow (as today) |
 | Transcription | `AI_TRANSCRIBE_MODEL` | `groq` `whisper-large-v3-turbo` |
 
+- **Free-tier limits, seen in the providers' own 429s on 2026-12-17:** Groq allows 100
+  requests a day and 8,000 tokens a minute per model, for the whole app; Gemini 3.5 Flash
+  Lite allows 15 requests a minute. Groq's day is a rolling window.
 - **Keys:** `GROQ_API_KEY`, `GOOGLE_API_KEY` and `SEALION_API_KEY`, all already in
   `backend/.env`.
 - **SEA-LION's free tier allows about 10 requests a minute for the whole app,** not per
@@ -847,7 +853,10 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
   - Held deletes don't ask for the yes; models point to an app prompt that doesn't exist (#42).
     Fixed: a turn with a held action always ends by asking, and the prompt and the tool's
     note say the user confirms by replying yes in the chat.
-  - Groq's free tier is 100 requests a day per model, not 1,000 (#43).
+  - Groq's free tier is 100 requests a day per model, not 1,000 (#43). Fixed as far as the
+    router goes: on the shared models a message whose keywords match exactly one route is
+    routed by them (right on all 34 such eval messages), and a quota 429 waits Groq's own
+    delay (#52). The tool loop's two 120b calls a data turn are unchanged.
   - Romanised Tamil gets Tamil-script replies, and completed goals can't be counted from
     `get_active_goals` (#44).
 - **Still to do before #8 closes:** a run with Groq answering, after #40 to #44, split across
