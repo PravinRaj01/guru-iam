@@ -475,6 +475,16 @@ How it differs from the plan above, and why:
 - **The voice notices are translated** into Malay and Tamil (`chatbot.voice*`). They need
   the same native-speaker check as the crisis texts. The two Settings cards are in English,
   like the "AI features" card next to them.
+- **The coach says when the own model fails.** It used to answer with its greeting, as when
+  every shared model fails. That hid a wrong key or a rate limit. Now the reply is the
+  failure's message ("Your model didn't answer (…). Check Settings → AI model.").
+- **The eval run against an own model** (`--endpoint`, Groq's `qwen/qwen3.8-27b`, coach set) is in
+  `backend/evals/results/RESULTS.md`:
+  - The routes, the action effects and the facts matched the shared chain.
+  - Every call stayed on the own model.
+  - It found the hidden failure above.
+  - One answer made up figures after picking the wrong tool. A smaller model can pass the
+    connection test and still answer worse.
 
 ## 7. Models (checked live 2026-12-16)
 
