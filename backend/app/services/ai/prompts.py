@@ -315,3 +315,65 @@ def coach_system(*, name: str | None, days: int, addiction: str | None, level: i
         addiction=addiction or "an addiction",
         level=level or 1,
     )
+
+
+# --- the proactive check (AI_PLAN.md §8) ------------------------------------
+
+PROACTIVE = """You are a caring AI recovery coach in the iam-sober app, checking in with {name} \
+because their recent data suggests they may be having a harder time. {context}{urgent}
+
+Be warm but not alarming. Offer 2 or 3 specific, small things they could do now. Keep it \
+under 100 words, in plain text: no markdown, no lists, no headings. Don't mention scores or \
+how the app noticed. Never write phone numbers. Reply with the message only."""
+
+PROACTIVE_CONTEXTS = {
+    "multiple_relapses": (
+        "They have had more than one relapse recently. Be extra compassionate: setbacks are "
+        "part of recovery. Offer concrete support without judgment."
+    ),
+    "recent_relapse": (
+        "They had a relapse recently. Be compassionate: a setback doesn't erase their "
+        "progress. Offer concrete support without judgment."
+    ),
+    "high_urges": "Their urges have been strong. Help them through the next few hours.",
+    "declining_mood": "Their recent moods have been low. Acknowledge that gently.",
+    "high_stress": "Their stress readings have been high. Help them ease it.",
+    "journal_sentiment_decline": (
+        "Their recent journal entries sound heavy. Acknowledge their feelings and offer gentle "
+        "support."
+    ),
+    "missed_check_ins": (
+        "They haven't done a daily check-in recently. Invite them to take a moment to reflect."
+    ),
+    "chat_inactivity": (
+        "They haven't talked with you in a few days. Invite them back without pressure."
+    ),
+    "journal_inactivity": (
+        "They haven't written in their journal lately. Gently suggest it, without pushing."
+    ),
+}
+
+PROACTIVE_URGENT = (
+    " This looks like a hard stretch: be especially warm, and remind them that support is "
+    "there in the app whenever they need it."
+)
+
+
+def proactive_system(*, name: str, primary: str, urgent: bool) -> str:
+    return PROACTIVE.format(
+        name=name,
+        context=PROACTIVE_CONTEXTS.get(primary, "Write a supportive check-in message."),
+        urgent=PROACTIVE_URGENT if urgent else "",
+    )
+
+
+def proactive_request(signals: list[tuple[str, str]]) -> str:
+    """`signals` are (description, severity) pairs."""
+    lines = "\n".join(f"- {description} ({severity})" for description, severity in signals)
+    return f"What the app noticed:\n{lines}\n\nWrite the check-in message."
+
+
+PROACTIVE_FALLBACK = (
+    "Hey {name}, I noticed you might be going through a challenging time. Remember, you're "
+    "not alone in this. Would you like to talk, try a coping exercise, or just check in?"
+)

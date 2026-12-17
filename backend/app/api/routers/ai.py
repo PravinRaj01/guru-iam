@@ -9,13 +9,16 @@ the error goes back.
 """
 
 import time
+import uuid
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Annotated, Any, NoReturn
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.models.ai import AIIntervention
 from app.models.journal import JournalEntry
 from app.models.profile import Profile
 from app.schemas.ai import (
@@ -25,10 +28,13 @@ from app.schemas.ai import (
     CopingResponse,
     GoalsRequest,
     GoalsResponse,
+    InterventionRead,
+    InterventionUpdate,
     MeditationRequest,
     MeditationResponse,
     MoodPatterns,
     MotivationResponse,
+    ProactiveCheckResponse,
     SentimentRequest,
     SentimentResponse,
     TranscriptionResponse,
@@ -36,7 +42,7 @@ from app.schemas.ai import (
     TriggerResponse,
 )
 from app.services import llm_gateway, tracing
-from app.services.ai import features, observability
+from app.services.ai import features, observability, proactive
 from app.services.ai.features import Outcome
 from app.services.llm_gateway import AIError, AINotConfigured, AllProvidersFailed
 
@@ -320,3 +326,88 @@ async def transcribe(
     log.model_used = result.label
     await db.commit()
     return {"text": result.text}
+
+
+@router.post(
+    "/proactive-check", response_model=ProactiveCheckResponse, response_model_exclude_none=True
+)
+async def proactive_check(current_user: CurrentUser, db: DbSession) -> dict[str, Any]:
+    """The dashboard asks every few minutes whether the coach should check in.
+    It answers with the latest check-in the user hasn't answered, or makes a
+    new one when their data shows enough risk and the cooldown has passed
+    (app/services/ai/proactive.py). POST, because it can save a row and call a
+    model. The cooldown also bounds model calls to one an hour per user."""
+    profile = await db.get(Profile, current_user.id)
+    if not proactive.enabled(profile):
+        return {"needs_intervention": False, "risk_score": 0.0, "signals_detected": 0}
+    existing = await proactive.pending(db, current_user.id)
+    if existing is not None:
+        return {"needs_intervention": True, "intervention": existing, "is_existing": True}
+
+    signals = await proactive.collect_signals(db, current_user.id, profile)
+    assessment = proactive.assess(signals)
+    quiet = {
+        "needs_intervention": False,
+        "risk_score": assessment.score,
+        "signals_detected": len(signals),
+    }
+    if not assessment.needed:
+        return quiet
+    if not await proactive.claim(db, current_user.id) or await proactive.cooling_down(
+        db, current_user.id, profile, assessment
+    ):
+        return quiet
+
+    started = time.monotonic()
+    async with tracing.trace("ai.proactive-check", tags=["feature"]):
+        outcome = await proactive.message(profile, assessment)
+    intervention = proactive.new_intervention(current_user.id, assessment, outcome.value)
+    db.add(intervention)
+    observability.record(
+        db,
+        user_id=current_user.id,
+        function_name="proactive-check",
+        started=started,
+        completion=outcome.completion,
+        error=outcome.error,
+        # Signal names only; the message can describe the user's situation.
+        input_summary=", ".join(s.type for s in signals),
+        response_summary=f"message, {len(outcome.value)} chars"
+        if outcome.from_ai
+        else "fixed answer: no model answered",
+        intervention_type=assessment.kind,
+    )
+    await db.commit()
+    await db.refresh(intervention)
+    return {
+        "needs_intervention": True,
+        "intervention": intervention,
+        "risk_signals": [vars(s) for s in signals],
+        "risk_score": assessment.score,
+    }
+
+
+@router.patch("/interventions/{intervention_id}", response_model=InterventionRead)
+async def answer_intervention(
+    intervention_id: uuid.UUID,
+    payload: InterventionUpdate,
+    current_user: CurrentUser,
+    db: DbSession,
+) -> AIIntervention:
+    """Marks one of the user's check-ins answered, with what they did and
+    whether it helped. Another user's check-in is a 404."""
+    intervention = await db.scalar(
+        select(AIIntervention).where(
+            AIIntervention.id == intervention_id, AIIntervention.user_id == current_user.id
+        )
+    )
+    if intervention is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Check-in not found")
+    if not intervention.was_acknowledged:
+        intervention.was_acknowledged = True
+        intervention.acknowledged_at = datetime.now(UTC)
+    for field in payload.model_fields_set:
+        setattr(intervention, field, getattr(payload, field))
+    await db.commit()
+    await db.refresh(intervention)
+    return intervention

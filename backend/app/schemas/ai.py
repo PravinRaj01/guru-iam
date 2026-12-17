@@ -2,6 +2,7 @@
 returned, so the components read them unchanged."""
 
 import uuid
+from datetime import datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -147,3 +148,58 @@ class ChatResponse(BaseModel):
     # Both saved turns, so the page can replace its optimistic bubble.
     user_message: ChatMessageRead
     message: ChatMessageRead
+
+
+# --- the proactive check (AI_PLAN.md §8) ------------------------------------
+
+InterventionAction = Literal[
+    "talk_to_coach",
+    "try_coping_tool",
+    "try_meditation",
+    "do_check_in",
+    "write_journal",
+    "dismissed",
+    "feedback_only",
+]
+
+
+class InterventionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    trigger_type: str
+    risk_score: float | None
+    message: str
+    suggested_actions: list[str]
+    was_acknowledged: bool | None
+    acknowledged_at: datetime | None
+    action_taken: str | None
+    was_helpful: bool | None
+    created_at: datetime
+
+
+class RiskSignalRead(BaseModel):
+    type: str
+    severity: str
+    weight: float
+    description: str
+
+
+class ProactiveCheckResponse(BaseModel):
+    """The Edge Function's three shapes: an unanswered check-in
+    (`is_existing`), a new one (`risk_signals`, `risk_score`), or none
+    (`risk_score`, `signals_detected`)."""
+
+    needs_intervention: bool
+    intervention: InterventionRead | None = None
+    is_existing: bool | None = None
+    risk_signals: list[RiskSignalRead] | None = None
+    risk_score: float | None = None
+    signals_detected: int | None = None
+
+
+class InterventionUpdate(_Request):
+    """What the user did with a check-in. Sending it marks the check-in answered."""
+
+    action_taken: InterventionAction | None = None
+    was_helpful: bool | None = None
