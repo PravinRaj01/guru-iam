@@ -4,6 +4,7 @@ AI route to the user's endpoint, with no fallback to the shared providers.
 
 The user's endpoint is a fake transport; DNS answers come from `ADDRESSES`."""
 
+import gzip
 import json
 from collections.abc import Iterator
 
@@ -126,6 +127,9 @@ async def _logs(engine: AsyncEngine, user_id: str) -> list[dict]:
         ("https://models.example.org/v1", ["127.0.0.1"], "private or local"),
         ("https://models.example.org/v1", ["169.254.169.254"], "private or local"),
         ("https://models.example.org/v1", ["::1"], "private or local"),
+        ("https://models.example.org/v1", ["::ffff:127.0.0.1"], "private or local"),
+        ("https://models.example.org/v1", ["64:ff9b::7f00:1"], "private or local"),
+        ("https://models.example.org/v1", ["::a9fe:a9fe"], "private or local"),
         ("https://models.example.org/v1", [PUBLIC_IP, "192.168.1.2"], "private or local"),
         ("https://nowhere.invalid/v1", None, "couldn't be found"),
     ],
@@ -150,6 +154,27 @@ async def test_the_connection_goes_to_the_checked_address(endpoint: FakeEndpoint
     assert request.headers["host"] == HOST
     assert request.extensions["sni_hostname"] == HOST
     assert request.headers["authorization"] == f"Bearer {KEY}"
+
+
+async def test_a_public_nat64_address_is_allowed(endpoint: FakeEndpoint) -> None:
+    ADDRESSES[HOST] = ["64:ff9b::5db8:d822"]  # wraps 93.184.216.34
+    assert await own_model.check_endpoint(BASE) == "64:ff9b::5db8:d822"
+
+
+async def test_an_oversized_answer_is_stopped(endpoint: FakeEndpoint) -> None:
+    endpoint.replies = [httpx.Response(200, content=b"x" * (own_model.MAX_RESPONSE + 1))]
+    with pytest.raises(OwnModelError) as caught:
+        await own_model.post(f"{BASE}/chat/completions", KEY, json={}, time_limit=5)
+    assert caught.value.message == own_model.TOO_LARGE
+
+
+async def test_a_compressed_answer_is_read(endpoint: FakeEndpoint) -> None:
+    body = json.dumps(chat("OK")).encode()
+    endpoint.replies = [
+        httpx.Response(200, headers={"content-encoding": "gzip"}, content=gzip.compress(body))
+    ]
+    response = await own_model.post(f"{BASE}/chat/completions", KEY, json={}, time_limit=5)
+    assert response.json() == chat("OK")
 
 
 async def test_redirects_arent_followed(endpoint: FakeEndpoint) -> None:
@@ -218,8 +243,8 @@ async def test_the_connection_test(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["passed"] is True
-    assert [c["key"] for c in body["checks"]] == ["chat", "json", "tools"]
-    assert body["checks"][1]["detail"] == "JSON mode works."
+    assert [c["key"] for c in body["checks"]] == ["address", "chat", "json", "tools"]
+    assert body["checks"][2]["detail"] == "JSON mode works."
     assert all(b["model"] == "my-model" for b in endpoint.bodies())
     assert fake_ai.calls == []
 
@@ -235,7 +260,7 @@ async def test_json_without_json_mode(client: httpx.AsyncClient, endpoint: FakeE
     endpoint.refuse_json_mode = True
     me = await signup(client)
     body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())).json()
-    json_check = body["checks"][1]
+    json_check = body["checks"][2]
     assert json_check["ok"] is True
     assert "isn't supported" in json_check["detail"]
 
@@ -274,8 +299,8 @@ async def test_a_private_address_makes_no_calls(
             "label": "The address can be reached",
             "required": True,
             "ok": False,
-            "detail": f"{HOST} is a private or local address. iam-sober can only call "
-            "endpoints on the public internet.",
+            "detail": "The address is private or local. iam-sober can only call endpoints "
+            "on the public internet.",
         }
     ]
     assert endpoint.requests == []
@@ -292,7 +317,7 @@ async def test_saving_stores_the_key_encrypted_and_never_returns_it(
     assert body["base_url"] == BASE
     assert body["key_hint"] == "abcd"
     assert body["chat_model"] == "my-model"
-    assert [c["key"] for c in body["test_report"]] == ["chat", "json", "tools"]
+    assert [c["key"] for c in body["test_report"]] == ["address", "chat", "json", "tools"]
     assert KEY not in response.text
     assert KEY not in (await client.get(MODEL_URL, headers=bearer(me))).text
 
@@ -425,6 +450,25 @@ async def test_a_failing_own_model_never_falls_back(
     assert "Your model didn't answer" in response.json()["detail"]
     assert "Settings → AI model" in response.json()["detail"]
     assert fake_ai.calls == []
+
+
+async def test_an_address_that_turns_private_is_refused_and_not_logged(
+    client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint, fake_ai: FakeAI
+) -> None:
+    """The name is checked before every call, and the failure that's logged
+    doesn't name the host."""
+    me = await signup(client)
+    await _save(client, me)
+    endpoint.requests.clear()
+    ADDRESSES[HOST] = ["10.0.0.7"]
+    response = await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "x"})
+    assert response.status_code == 503
+    assert "private or local" in response.json()["detail"]
+    assert endpoint.requests == []
+    assert fake_ai.calls == []
+    logs = await _logs(engine, me["user"]["id"])
+    assert logs[-1]["function_name"] == "detect-triggers"
+    assert all(HOST not in log["whole"] for log in logs)
 
 
 async def test_an_unreadable_key_stops_the_ai(

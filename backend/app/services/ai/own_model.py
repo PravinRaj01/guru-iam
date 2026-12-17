@@ -67,17 +67,28 @@ async def _resolve(host: str, port: int) -> list[str]:
     return [info[4][0] for info in infos]
 
 
+# IPv6 forms that carry an IPv4 address in their last 32 bits: NAT64 and the old
+# IPv4-compatible form. `is_global` judges the wrapper, not the address inside.
+_WRAPS_IPV4 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("::/96"))
+
+
 def _public(address: str) -> bool:
     try:
-        return ipaddress.ip_address(address.split("%")[0]).is_global
+        ip = ipaddress.ip_address(address.split("%")[0])
     except ValueError:
         return False
+    if isinstance(ip, ipaddress.IPv6Address) and any(ip in net for net in _WRAPS_IPV4):
+        return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF).is_global
+    return ip.is_global
 
 
 async def check_endpoint(url: str) -> str:
     """Refuses anything but an https address whose name resolves only to public
     addresses, so a user can't make the server call localhost, a private
-    network or a cloud metadata address. Returns the address to connect to."""
+    network or a cloud metadata address. Returns the address to connect to.
+
+    The messages leave the host out: at call time they become the failure's
+    detail, which is logged, and logs never record the address."""
     parsed = urlparse(url)
     if parsed.scheme != "https" or not parsed.hostname:
         raise OwnModelError("The address must start with https://.")
@@ -86,16 +97,19 @@ async def check_endpoint(url: str) -> str:
     try:
         addresses = await _resolve(parsed.hostname, parsed.port or 443)
     except (OSError, UnicodeError) as exc:
-        raise OwnModelError(f"{parsed.hostname} couldn't be found.") from exc
+        raise OwnModelError("The address couldn't be found.") from exc
     if not addresses or not all(_public(a) for a in addresses):
         raise OwnModelError(
-            f"{parsed.hostname} is a private or local address. iam-sober can only call "
-            "endpoints on the public internet."
+            "The address is private or local. iam-sober can only call endpoints on the "
+            "public internet."
         )
     return addresses[0]
 
 
 # --- calls -----------------------------------------------------------------------
+
+MAX_RESPONSE = 2 * 1024 * 1024  # far above any chat or transcription answer
+TOO_LARGE = "The answer was larger than 2 MB, so it was stopped."
 
 _transport: httpx.AsyncBaseTransport | None = None
 
@@ -118,26 +132,44 @@ async def post(
     """POSTs to the user's endpoint at the address `check_endpoint` approved.
     TLS (SNI and the certificate check) and the Host header still use the name,
     so the endpoint needs a certificate for it as before. Redirects aren't
-    followed: one could point anywhere."""
+    followed: one could point anywhere. The answer is read up to MAX_RESPONSE
+    bytes, so an endpoint can't fill the server's memory."""
     address = await check_endpoint(url)
     parsed = urlparse(url)
     netloc = f"[{address}]" if ":" in address else address
     if parsed.port:
         netloc += f":{parsed.port}"
     pinned = urlunparse(parsed._replace(netloc=netloc))
-    async with httpx.AsyncClient(
-        timeout=httpx.Timeout(time_limit, connect=min(10.0, time_limit)),
-        transport=_transport,
-        follow_redirects=False,
-    ) as client:
-        return await client.post(
+    async with (
+        httpx.AsyncClient(
+            timeout=httpx.Timeout(time_limit, connect=min(10.0, time_limit)),
+            transport=_transport,
+            follow_redirects=False,
+        ) as client,
+        client.stream(
+            "POST",
             pinned,
             json=json,
             files=files,
             data=data,
             headers={"Authorization": f"Bearer {api_key}", "Host": parsed.netloc},
             extensions={"sni_hostname": parsed.hostname},
-        )
+        ) as response,
+    ):
+        body = bytearray()
+        async for chunk in response.aiter_bytes():
+            body += chunk
+            if len(body) > MAX_RESPONSE:
+                raise OwnModelError(TOO_LARGE)
+    # Already decoded, so the encoding headers go.
+    headers = [
+        (k, v)
+        for k, v in response.headers.multi_items()
+        if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+    ]
+    return httpx.Response(
+        response.status_code, headers=headers, content=bytes(body), request=response.request
+    )
 
 
 async def send_chat(model: OwnModel, body: dict, time_limit: float) -> httpx.Response:

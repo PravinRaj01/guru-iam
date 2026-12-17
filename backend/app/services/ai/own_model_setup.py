@@ -81,13 +81,16 @@ def _silence_wav() -> bytes:
 async def run_checks(model: OwnModel) -> tuple[OwnModel, list[Check]]:
     """Tests the endpoint. Returns the model with what the test found (whether
     JSON mode works) and the checks. Touches no database."""
+    address = Check("address", "The address can be reached", True)
     try:
         await own_model.check_endpoint(model.base_url)
     except OwnModelError as exc:
-        return model, [Check("address", "The address can be reached", True, False, exc.message)]
+        address.detail = exc.message
+        return model, [address]
+    address.ok, address.detail = True, "A public https address."
 
     ends = time.monotonic() + TEST_SECONDS
-    checks: list[Check] = []
+    checks: list[Check] = [address]
 
     def time_left() -> float:
         return min(CALL_SECONDS, ends - time.monotonic())
