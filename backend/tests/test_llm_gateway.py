@@ -148,6 +148,128 @@ def test_classify_http_error(status: int, body, kind: str) -> None:
     assert gw.classify_http_error(status, json.dumps(body)) == kind
 
 
+# Gemini's OpenAI-compatible endpoint, as it answered on 2026-12-17 after 15
+# requests in a minute (the Help links left out). It sends no Retry-After header.
+GEMINI_MINUTE_429 = """[{
+  "error": {
+    "code": 429,
+    "message": "You exceeded your current quota, please check your plan and billing details. \
+\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_\
+requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per \
+minute limit exceeded on Free Tier.\\nPlease retry in 43.632500656s.",
+    "status": "RESOURCE_EXHAUSTED",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+        "violations": [
+          {
+            "description": "Generate content requests per minute limit exceeded on Free Tier.",
+            "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+            "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+            "quotaDimensions": {"model": "gemini-3.5-flash-lite", "location": "global"},
+            "quotaValue": "15"
+          }
+        ]
+      },
+      {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "43s"}
+    ]
+  }
+}]"""
+GEMINI_DAY_429 = GEMINI_MINUTE_429.replace("per minute", "per day").replace("PerMinute", "PerDay")
+GROQ_MINUTE_429 = (
+    '{"error": {"message": "Rate limit reached for model `openai/gpt-oss-120b` on tokens per '
+    'minute (TPM): Limit 8000, Used 7000, Requested 1500. Please try again in 3.75s.", '
+    '"type": "tokens", "code": "rate_limit_exceeded"}}'
+)
+GROQ_DAY_429 = (
+    '{"error": {"message": "Rate limit reached for model `openai/gpt-oss-120b` on requests per '
+    'day (RPD): Limit 100, Used 100, Requested 1. Please try again in 14m24.3s.", '
+    '"type": "requests", "code": "rate_limit_exceeded"}}'
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "kind"),
+    [
+        (GEMINI_MINUTE_429, "rate-limit"),
+        (GEMINI_DAY_429, "quota-exhausted"),
+        (GROQ_MINUTE_429, "rate-limit"),
+        (GROQ_DAY_429, "quota-exhausted"),
+        # No limit named: the wait decides
+        (
+            '{"error": {"message": "Too many requests. Please try again in 20m0s."}}',
+            "quota-exhausted",
+        ),
+        ('{"error": {"message": "Too many requests. Please retry in 5s."}}', "rate-limit"),
+        ('{"error": {"message": "Quota exceeded for metric: requests"}}', "rate-limit"),
+    ],
+)
+def test_a_429_is_a_daily_quota_only_when_it_says_so(body: str, kind: str) -> None:
+    assert gw.classify_http_error(429, body) == kind
+
+
+@pytest.mark.parametrize(
+    ("text", "seconds"),
+    [
+        (GEMINI_MINUTE_429, 43.632500656),
+        ('"retryDelay": "43s"', 43.0),
+        (GROQ_DAY_429, 864.3),
+        ("Please try again in 120ms", 0.12),
+        ("Please try again in 1h2m", 3720.0),
+        ("Please try again later", None),
+        ("", None),
+    ],
+)
+def test_retry_delay_reads_the_wait_in_the_body(text: str, seconds: float | None) -> None:
+    assert gw.retry_delay(text) == (pytest.approx(seconds) if seconds is not None else None)
+
+
+async def test_geminis_minute_limit_waits_its_delay_not_an_hour(fake_ai: FakeAI) -> None:
+    """#41: a burst over Gemini's requests per minute turned it off for an hour."""
+    fake_ai.reply(GEMINI, httpx.Response(429, text=GEMINI_MINUTE_429))
+    fake_ai.reply(SEALION, chat("sea-lion answers"))
+    chain = entries(GEMINI, SEALION)
+
+    first = await gw.complete(USER, chain)
+    assert first.failed_before[0].kind == ErrorKind.RATE_LIMIT
+
+    fake_ai.clock.now += 40  # still inside the 43.6 s it asked for
+    assert (await gw.complete(USER, chain)).failed_before[0].kind == ErrorKind.COOLING_DOWN
+
+    fake_ai.clock.now += 5
+    fake_ai.reply(GEMINI, chat("gemini is back"))
+    assert (await gw.complete(USER, chain)).label == GEMINI
+
+
+async def test_a_quota_429_waits_the_delay_groq_gives(fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ_BIG, httpx.Response(429, text=GROQ_DAY_429))
+    fake_ai.reply(GEMINI, chat("gemini answers"))
+    chain = entries(GROQ_BIG, GEMINI)
+
+    first = await gw.complete(USER, chain)
+    assert first.failed_before[0].kind == ErrorKind.QUOTA_EXHAUSTED
+
+    fake_ai.clock.now += 860  # still cooling: Groq isn't called
+    await gw.complete(USER, chain)
+    assert fake_ai.labels().count(GROQ_BIG) == 1
+
+    fake_ai.clock.now += 5  # 14m24.3s have passed: one request has freed up
+    fake_ai.reply(GROQ_BIG, chat("groq is back"))
+    assert (await gw.complete(USER, chain)).label == GROQ_BIG
+
+
+async def test_a_short_wait_on_a_daily_quota_still_cools_an_hour(fake_ai: FakeAI) -> None:
+    short = GEMINI_DAY_429.replace("43.632500656s", "5s").replace('"43s"', '"5s"')
+    fake_ai.reply(GEMINI, httpx.Response(429, text=short))
+    fake_ai.reply(SEALION, chat("sea-lion answers"))
+    chain = entries(GEMINI, SEALION)
+
+    await gw.complete(USER, chain)
+    fake_ai.clock.now += 120  # past the 5 s it gave, but a day's quota cools an hour
+    await gw.complete(USER, chain)
+    assert fake_ai.labels().count(GEMINI) == 1
+
+
 async def test_rate_limit_falls_through_and_cools_down(fake_ai: FakeAI) -> None:
     fake_ai.reply(
         GROQ_SMALL, error(429, {"error": {"code": "rate_limit_exceeded"}}, **{"retry-after": "12"})

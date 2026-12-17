@@ -136,7 +136,8 @@ class ErrorBodies(httpx.AsyncBaseTransport):
                 {
                     "host": request.url.host,
                     "status": response.status_code,
-                    "body": _IDS.sub("<id>", " ".join(body.split()))[:300],
+                    # Gemini names the limit after about 900 characters (#41)
+                    "body": _IDS.sub("<id>", " ".join(body.split()))[:1500],
                 }
             )
         return response
