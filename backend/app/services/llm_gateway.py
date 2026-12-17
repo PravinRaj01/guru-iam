@@ -430,7 +430,17 @@ class Completion:
 
 # --- reading provider responses ---------------------------------------------
 
-_QUOTA_HINTS = ("per day", "perday", "(rpd)", "(tpd)", "daily", "quota exceeded for metric")
+# A 429 is a used-up daily quota only when it names a daily limit. Gemini
+# writes "Quota exceeded for metric" for its per-minute limit too, so that
+# phrase says nothing (#41). With neither kind named, a long wait means a quota.
+_DAY_HINTS = ("per day", "perday", "(rpd)", "(tpd)", "daily")
+_MINUTE_HINTS = ("per minute", "perminute", "(rpm)", "(tpm)")
+QUOTA_DELAY = 600.0
+# Gemini: "Please retry in 43.6s." and "retryDelay": "43s"; Groq: "Please try
+# again in 14m24.3s" (or "120ms").
+_RETRY_IN = re.compile(r'(?:retry in|try again in|"retrydelay":\s*")\s*([\d.hms]+)', re.I)
+_DURATION_PART = re.compile(r"(\d+(?:\.\d+)?)(ms|h|m|s)")
+_UNIT_SECONDS = {"h": 3600.0, "m": 60.0, "s": 1.0, "ms": 0.001}
 _MODEL_HINTS = (
     "model_not_found",
     "does not exist",
@@ -466,14 +476,26 @@ def _http_detail(response: httpx.Response) -> str:
     return f"HTTP {status}" + (f" {code}" if code and code != status else "")
 
 
+def retry_delay(text: str) -> float | None:
+    """The wait, in seconds, that a provider's error body asks for."""
+    match = _RETRY_IN.search(text)
+    parts = _DURATION_PART.findall(match.group(1)) if match else []
+    return sum(float(n) * _UNIT_SECONDS[unit] for n, unit in parts) if parts else None
+
+
+def _is_daily_quota(lower: str) -> bool:
+    if any(h in lower for h in _DAY_HINTS):
+        return True
+    if any(h in lower for h in _MINUTE_HINTS):
+        return False
+    delay = retry_delay(lower)
+    return delay is not None and delay >= QUOTA_DELAY
+
+
 def classify_http_error(status: int, text: str) -> ErrorKind:
     lower = text.lower()
     if status == 429:
-        return (
-            ErrorKind.QUOTA_EXHAUSTED
-            if any(h in lower for h in _QUOTA_HINTS)
-            else ErrorKind.RATE_LIMIT
-        )
+        return ErrorKind.QUOTA_EXHAUSTED if _is_daily_quota(lower) else ErrorKind.RATE_LIMIT
     if status == 413 or "context_length" in lower or "context window" in lower:
         return ErrorKind.TOO_LARGE  # another model's window may take it
     if status == 404:
@@ -498,11 +520,15 @@ def classify_http_error(status: int, text: str) -> ErrorKind:
 
 
 def _retry_after(response: httpx.Response) -> float | None:
+    """The Retry-After header (Groq), else the wait in the body (Gemini sends
+    no header)."""
     value = response.headers.get("retry-after", "")
     try:
-        return float(value) if value else None
+        if value:
+            return float(value)
     except ValueError:
-        return None
+        pass
+    return retry_delay(response.text)
 
 
 def _parse_tool_calls(raw_calls: list[dict[str, Any]]) -> list[ToolCall]:
@@ -882,7 +908,14 @@ async def complete(
                     exc.kind,
                 )
             elif exc.kind == ErrorKind.QUOTA_EXHAUSTED:
-                _cooldown_until[entry.label] = (_clock() + QUOTA_COOLDOWN, exc.kind)
+                # Groq's day is a rolling window: "try again in 14m24s" is when
+                # a request frees up (#43). A short wait on a daily quota isn't
+                # believed: an hour, as before.
+                wait = exc.retry_after or 0
+                _cooldown_until[entry.label] = (
+                    _clock() + (wait if wait >= 60 else QUOTA_COOLDOWN),
+                    exc.kind,
+                )
             elif exc.kind == ErrorKind.AUTH:
                 rejected_providers.add(entry.provider)
             if exc.kind in CONFIG_ERRORS:
