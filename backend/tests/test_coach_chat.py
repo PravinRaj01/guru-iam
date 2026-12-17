@@ -315,6 +315,28 @@ async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI
     assert [label for label, _ in fake_ai.calls[calls_before:]] == [GROQ20]
 
 
+async def test_a_held_delete_always_ends_by_asking(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """#42: the model described the hold instead of asking, so the user didn't
+    know to reply yes."""
+    told = (
+        "I've asked for confirmation to delete your \"Run 5k\" goal. Once you confirm, it's gone."
+    )
+    fake_ai.reply(GROQ20, route("action"), error(500))
+    fake_ai.reply(GROQ120, tools(call("delete_goal", {"goal_title": "Run 5k"})), chat(told))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+
+    assert body["response"].startswith(told)
+    assert body["response"].endswith('Should I delete the goal "Run 5k"? Reply yes to confirm.')
+    assert body["message"]["metadata"]["pending_action"]["tool"] == "delete_goal"
+    note = bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"]
+    assert "reply yes" in note and "no prompt of its own" in note
+
+
 async def test_a_yes_to_the_coachs_own_question_isnt_asked_twice(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:

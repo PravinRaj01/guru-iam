@@ -500,8 +500,9 @@ def _confirm_note(what: str) -> dict[str, Any]:
     return {
         "needs_confirmation": True,
         "note": (
-            f"Nothing has been changed yet. Ask the user to confirm that you should {what}. "
-            "The app carries it out when they reply yes."
+            f"Nothing has been changed yet. End your reply by asking the user, in their "
+            f"language, whether you should {what}, and to reply yes to confirm. The app "
+            "carries it out only when they reply yes in this chat; it shows no prompt of its own."
         ),
     }
 
