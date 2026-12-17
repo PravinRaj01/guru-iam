@@ -154,8 +154,8 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
 
   | Kind | Seen as | Then |
   |---|---|---|
-  | `rate-limit` | 429 | cool down that model; next entry |
-  | `quota-exhausted` | 429 saying the daily quota is spent (pivotin-'s `QuotaExhaustedError`) | cool down for an hour, not 30 s; next entry |
+  | `rate-limit` | 429 for a per-minute limit, or one that names no limit and asks for under 10 minutes | cool down that model for the wait it asks; next entry |
+  | `quota-exhausted` | 429 that names a daily limit (pivotin-'s `QuotaExhaustedError`): `per day`, `PerDay`, `RPD`, `TPD`, `daily`. Gemini's "Quota exceeded for metric" doesn't count: it says that for its per-minute limit too (#41) | cool down for the wait it asks if that's a minute or more (Groq's rolling day: "try again in 14m24s"), else an hour; next entry |
   | `overloaded`, `server`, `timeout`, `network` | 503, other 5xx, no answer | next entry |
   | `bad-output` | empty, cut off, or not the JSON asked for after one repair try (below) | next entry |
   | `auth` | 401/403 | skip that provider's other models too; logged as a config error |
@@ -164,7 +164,8 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   | `too-large` | 413, or the context length exceeded | next entry; another model's window may take it |
   | `blocked` | the provider's safety filter | next entry; logged |
 
-- **Cooldown.** After a 429, that model is skipped for its `retry-after`, or 30 s. It's per
+- **Cooldown.** After a 429, that model is skipped for its `Retry-After` header (Groq), else the
+  wait in the body (Gemini: "Please retry in 43.6s", `retryDelay`), else 30 s. It's per
   model because Groq and Gemini count their free limits per model. It's also per serverless
   instance, so it's best effort.
 - **JSON replies are validated, then repaired once** (pivotin-'s `runAgent`). A feature that
@@ -837,7 +838,8 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
     language; other turns get their tool results or a line saying what couldn't be done, and
     an own model's failure is said alongside them.
   - The gateway reads Gemini's per-minute 429 as a used-up daily quota, turning Gemini off
-    for an hour and possibly telling users the day's quota is gone (#41).
+    for an hour and possibly telling users the day's quota is gone (#41). Fixed: a 429 is a
+    daily quota only when it names a daily limit, and a rate limit waits the delay in the body.
   - Held deletes don't ask for the yes; models point to an app prompt that doesn't exist (#42).
   - Groq's free tier is 100 requests a day per model, not 1,000 (#43).
   - Romanised Tamil gets Tamil-script replies, and completed goals can't be counted from
