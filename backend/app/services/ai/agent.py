@@ -54,10 +54,10 @@ FINAL_NOTE = (
     "results above."
 )
 HOLD_NOTE = (
-    "You asked the user to reply yes, but no tool has been called, so nothing is waiting for "
-    "their yes and it would change nothing. If you know which item they mean, call the tool "
-    "for it now: it changes nothing until they reply yes. If you don't know which item, ask "
-    "which one, without asking them to reply yes."
+    "You asked the user to reply yes to delete or change something, but you haven't called "
+    "the delete or edit tool, so nothing is waiting for their yes and it would change nothing. "
+    "If you know which item they mean, call that tool now: it changes nothing until they reply "
+    "yes. If you don't know which item, ask which one, without asking them to reply yes."
 )
 CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
 
@@ -316,7 +316,7 @@ async def _tool_loop(
         or ctx.pending is not None
         or turn.steps >= MAX_STEPS
         or not confirm.HOLDING_TOOLS & {t.name for t in tools}
-        or not confirm.says_reply_yes(answer.text)
+        or not confirm.asks_yes_to_delete_or_change(answer.text)
     ):
         return
     # It asked for a yes without calling the tool: nothing is held, so the yes

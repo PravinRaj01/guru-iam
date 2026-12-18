@@ -228,6 +228,21 @@ def test_says_reply_yes(reply: str, says: bool) -> None:
     assert confirm.says_reply_yes(reply) is says
 
 
+@pytest.mark.parametrize(
+    "reply, asks",
+    [
+        ('To delete the goal "Run 5k", just reply yes to confirm.', True),
+        ("Should I rename it to Morning run? Reply yes.", True),
+        ("Balas ya untuk padam matlamat itu.", True),
+        # Creating isn't held, so a yes asked for before it isn't one
+        ('Should I add the goal "Run 5k" for 30 days? Reply yes to confirm.', False),
+        ("Should I delete it?", False),  # no yes asked for
+    ],
+)
+def test_asks_yes_to_delete_or_change(reply: str, asks: bool) -> None:
+    assert confirm.asks_yes_to_delete_or_change(reply) is asks
+
+
 def test_the_holding_tools_are_the_ones_the_app_asks_about() -> None:
     assert confirm.HOLDING_TOOLS <= TOOLS.keys()
     assert {name for name in confirm._QUESTIONS["en"] if name} == confirm.HOLDING_TOOLS

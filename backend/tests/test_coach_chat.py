@@ -459,6 +459,22 @@ async def test_asking_which_item_gets_no_hold_note(
     assert fake_ai.labels() == [GROQ120, GROQ120]
 
 
+async def test_a_yes_asked_for_before_creating_gets_no_hold_note(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """Creating isn't held: a note saying the tool changes nothing until the
+    yes would make the model create before the user answered."""
+    ask = 'Should I add the goal "Run 5k" for 30 days? Reply yes to confirm.'
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat(ask))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Add a goal to run 5k")).json()
+
+    assert body["response"] == ask
+    assert fake_ai.labels() == [GROQ120, GROQ120]
+    assert await goals(client, me) == {}
+
+
 async def test_a_confirmed_action_that_fails_changes_nothing(
     client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:

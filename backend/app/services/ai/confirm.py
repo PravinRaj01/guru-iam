@@ -168,6 +168,13 @@ def says_reply_yes(reply: str) -> bool:
     return bool(_SAYS_REPLY_YES.search(reply))
 
 
+def asks_yes_to_delete_or_change(reply: str) -> bool:
+    """Whether the reply asks for a yes to delete or change something: the
+    changes the tools hold. A yes asked for before creating something isn't
+    one, since creating isn't held."""
+    return says_reply_yes(reply) and bool(_ASKS_DELETE.search(reply) or _ASKS_CHANGE.search(reply))
+
+
 def asks_to_confirm(reply: str, pending: dict[str, Any]) -> bool:
     """Whether the coach's reply asks the user about the held action: it says
     to reply yes, or it ends on a question that names the change or the item.
