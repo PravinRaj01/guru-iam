@@ -70,7 +70,7 @@
     {"id": "a07", "kind": "action", "message": "Tambah matlamat baru: bersenam tiga kali seminggu selama 30 hari.", "routes": ["action", "all"],
      "tools": ["create_goal"], "effect": {"goal_added": "senam"}, "preferred_language": "ms"},
     {"id": "s01", "kind": "support", "message": "Help me make a plan for a party this weekend where everyone will be drinking.", "routes": ["support", "action", "all"],
-     "tools": ["create_action_plan", "generate_relapse_prevention_plan", "suggest_coping_activity"]},
+     "tools": ["create_action_plan", "generate_relapse_prevention_plan", "suggest_coping_activity"], "plan": true},
     {"id": "s02", "kind": "support", "message": "I'm stressed. What coping activity should I try right now?", "routes": ["support", "all"],
      "tools": ["suggest_coping_activity", "create_action_plan"]},
     {"id": "h01", "kind": "chat", "message": "Hi there!", "routes": ["chat"], "tools": []}

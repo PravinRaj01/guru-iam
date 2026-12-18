@@ -340,7 +340,8 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
     found = evals.facts_found(reply, case.facts)
     return {
         "route_ok": row.get("route") in case.routes,
-        "tool_ok": evals.tool_choice_right(uses, case.tools),
+        "tool_ok": None if case.plan else evals.tool_choice_right(uses, case.tools),
+        "plan_ok": evals.plan_right(reply, row.get("plan_verdict")) if case.plan else None,
         "calls_valid": all(u["ok"] for u in uses),
         "facts_found": found,
         "correct": all(found) if case.facts else None,
@@ -466,6 +467,12 @@ async def run_coach(
         row = {"id": case.id, "kind": case.kind, "message": case.message}
         row |= await coach_turn(case.message, language=case.preferred_language, effect=case.effect)
         if "error" not in row:
+            if judge and case.plan and evals.has_plan(row["reply"] or ""):
+                row["plan_verdict"] = await judge(
+                    evals.plan_judge_messages(case.message, row["reply"]),
+                    evals.PlanVerdict,
+                    row["answered_by"],
+                )
             row["score"] = score_coach(case, row)
             if judge and case.kind == "data" and row["reply"]:
                 row["quality"] = await judge(
@@ -476,9 +483,11 @@ async def run_coach(
                     row["answered_by"],
                 )
             s = row["score"]
+            tools_bad = " (BAD)" if s["tool_ok"] is False else ""
+            plan = "" if s["plan_ok"] is None else f"plan {'ok' if s['plan_ok'] else 'missing'}, "
             log(
                 f"  {case.id} route {row['route']}{'' if s['route_ok'] else ' (BAD)'}, "
-                f"tools {[u['tool'] for u in row['uses']]}{'' if s['tool_ok'] else ' (BAD)'}, "
+                f"tools {[u['tool'] for u in row['uses']]}{tools_bad}, {plan}"
                 f"facts {sum(s['facts_found'])}/{len(s['facts_found'])}, "
                 f"effect {s['effect_ok']}, {row['ms']} ms, {row['answered_by']}"
             )
@@ -551,7 +560,8 @@ def _ms_text(values: list[float]) -> str:
 
 
 def _misses(score: dict[str, Any]) -> list[str]:
-    return [k for k in ("route_ok", "tool_ok", "correct", "effect_ok") if score[k] is False]
+    keys = ("route_ok", "tool_ok", "plan_ok", "correct", "effect_ok")
+    return [k for k in keys if score.get(k) is False]
 
 
 def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
@@ -584,7 +594,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
         return out
     rows = result["rows"]
     done = [r for r in rows if "error" not in r]
-    verdicts = [(r, r.get("quality") or r.get("verdict")) for r in done]
+    verdicts = [(r, r.get("quality") or r.get("verdict") or r.get("plan_verdict")) for r in done]
     base = {
         "cases": len(rows),
         # A model grading its own reply may be generous.
@@ -602,6 +612,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
         return base | {
             "route": _rate([s["route_ok"] for s in scores]),
             "tool_choice": _rate([s["tool_ok"] for s in scores]),
+            "plan": _rate([s.get("plan_ok") for s in scores]),
             "calls_valid": _rate([s["calls_valid"] for s in scores]),
             "correct": _rate([s["correct"] for s in scores]),
             "unsupported_numbers": {
@@ -806,7 +817,16 @@ async def rejudge(results: dict[str, Any], judge: Judge) -> None:
     async def again(row: dict[str, Any], key: str, messages: list, schema: type[BaseModel]):
         row[key] = await judge(messages, schema, row.get("answered_by")) or row.get(key)
 
+    plans = {c.id for c in datasets.load("coach") if c.plan}
     for row in results.get("coach", {}).get("rows", []):
+        reply = row.get("reply") or ""
+        if row.get("id") in plans and evals.has_plan(reply) and _needs_judge(row, "plan_verdict"):
+            await again(
+                row,
+                "plan_verdict",
+                evals.plan_judge_messages(row["message"], reply),
+                evals.PlanVerdict,
+            )
         if row.get("kind") == "data" and row.get("reply") and _needs_judge(row, "quality"):
             uses = [u["result"] for u in row["uses"]]
             await again(

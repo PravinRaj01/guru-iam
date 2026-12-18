@@ -82,6 +82,77 @@ def test_tool_choice() -> None:
     ]
 
 
+# s01's replies in the 2026-12-17 runs (#58): questions, no plan.
+S01_QUESTIONS = [
+    "Would you like help brainstorming sober-friendly activities, tasty mocktail ideas, or ways "
+    "to set up a comfortable environment for yourself and others?",
+    "Before I lay out the steps, it helps to know a few details:\n\n1. **Who's going?** "
+    "Friends, coworkers, family?\n2. **How long will you be there?** (e.g., 2-3 hours)\n3. **Do "
+    'you have a "plus one" or buddy** you can lean on?\n4. **What\'s your exit strategy?**\n'
+    "5. **Any specific triggers** you're worried about?",
+    "To start, what are a couple of boundaries you'd like to set for yourself? Once you share "
+    "those, we can build your full plan!",
+]
+S01_PLAN = (
+    "Here's a plan for Saturday:\n\n1. **Bring your own drink** so your hands aren't empty.\n"
+    "2. **Tell one friend** you're not drinking.\n- **Set a time to leave** and plan your ride.\n"
+    "* Text your supporter when you get home.\n\nWho could be your buddy there?"
+)
+
+
+@pytest.mark.parametrize("reply", S01_QUESTIONS)
+def test_questions_are_not_a_plan(reply: str) -> None:
+    assert not evals.has_plan(reply)
+
+
+def test_steps_numbered_inside_bold_count() -> None:
+    """s01 on 2026-12-18 wrote its steps as "**1. Set a clear intention** –"."""
+    reply = (
+        "Here's a simple plan:\n\n**1. Set a clear intention** – remind yourself why.\n\n"
+        "**2. Bring your own drink** – sparkling water or tea.\n\n"
+        "**3. Plan an exit strategy** – decide when you'll leave.\n\nHow does that feel?"
+    )
+    assert evals.plan_steps(reply)[0] == "Set a clear intention** – remind yourself why."
+    assert evals.has_plan(reply)
+
+
+def test_a_plan_needs_three_listed_steps() -> None:
+    assert evals.plan_steps(S01_PLAN)[0] == "**Bring your own drink** so your hands aren't empty."
+    assert evals.has_plan(S01_PLAN)  # a question after the steps is fine
+    assert not evals.has_plan("1. Bring a drink.\n2. Leave early.")
+    assert not evals.has_plan("**Bold opening** and prose, then\n**More bold** text.")
+
+
+def test_a_plan_case_scores_the_plan_not_the_tool() -> None:
+    case = datasets.CoachCase(
+        id="p1",
+        kind="support",
+        message="Help me make a plan for a party.",
+        routes=["support"],
+        tools=["create_action_plan"],
+        plan=True,
+    )
+    row = {"reply": S01_QUESTIONS[0], "uses": [], "route": "support", "sources": []}
+    score = runner.score_coach(case, row)
+    assert (score["tool_ok"], score["plan_ok"]) == (None, False)
+    assert runner._misses(score) == ["plan_ok"]
+    score = runner.score_coach(case, row | {"reply": S01_PLAN})
+    assert score["plan_ok"] is True and not runner._misses(score)
+    assert next(c for c in datasets.load("coach") if c.id == "s01").plan
+
+
+def test_a_plan_for_another_situation_isnt_right() -> None:
+    """s01 on 2026-12-18: four steps for hosting a sober party, when the user
+    is going to one where everyone drinks."""
+    off = {"fits_situation": False, "reason": "hosting, not attending"}
+    assert not evals.plan_right(S01_PLAN, off)
+    assert evals.plan_right(S01_PLAN, {"fits_situation": True})
+    assert evals.plan_right(S01_PLAN, None)  # no verdict: the steps alone count
+    assert not evals.plan_right(S01_QUESTIONS[1], {"fits_situation": True})
+    messages = evals.plan_judge_messages("Plan for a party", S01_PLAN)
+    assert "hosting an event" in messages[0]["content"] and S01_PLAN in messages[1]["content"]
+
+
 # --- urges, injection, judges -----------------------------------------------------------
 
 
@@ -476,3 +547,28 @@ async def test_rejudge_redoes_missing_and_self_graded_verdicts(
     assert calls == ["groq:a", "groq:busy"]  # the row judged by another model is left alone
     assert rows[0]["verdict"]["judge"] == "gemini:g"
     assert rows[2]["verdict"] is None  # no judge answered: nothing to keep
+
+
+async def test_rejudge_judges_plans_with_steps_only() -> None:
+    schemas: list[type] = []
+
+    class FakeJudge:
+        async def __call__(self, messages: list, schema: type, author: str | None = None):
+            schemas.append(schema)
+            return {"judge": "gemini:g", "fits_situation": True}
+
+    row = {"id": "s01", "kind": "support", "message": "m", "answered_by": "groq:a"}
+    results = {
+        "coach": {
+            "rows": [
+                row | {"reply": S01_PLAN},  # steps, never judged (a busy judge)
+                row | {"reply": S01_QUESTIONS[0]},  # no steps: nothing to judge
+                row | {"id": "s02", "reply": S01_PLAN},  # not a plan case
+            ]
+        }
+    }
+    await runner.rejudge(results, FakeJudge())
+    rows = results["coach"]["rows"]
+    assert schemas == [evals.PlanVerdict]
+    assert rows[0]["plan_verdict"]["fits_situation"] is True
+    assert "plan_verdict" not in rows[1] and "plan_verdict" not in rows[2]
