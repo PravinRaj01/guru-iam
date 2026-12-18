@@ -44,7 +44,7 @@ backend/
     services/
       llm_gateway.py          # Groq, Gemini, SEA-LION with fallback
       ai/*.py                 # one module per ported AI function; chat_agent/ for chat-with-ai
-      push.py                 # pywebpush with a new VAPID key pair
+      push.py                 # web push: http_ece encryption, VAPID via PyJWT, async httpx
       google_health.py        # OAuth, token refresh, data fetch (§8a)
   scripts/
     copy_supabase_data.py     # auth.users + every table, FK order, row-count check
@@ -149,7 +149,10 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
 
 ## §8 Notifications and scheduled jobs
 
-- `push.py` uses `pywebpush` with a **new** VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). The backup has no push subscriptions, so nothing breaks. A 404 or 410 from a push service deletes that subscription.
+- `push.py` sends with a **new** VAPID key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`; `scripts/generate_vapid_keys.py` makes it). It encrypts with `http_ece` (RFC 8291 aes128gcm), signs the VAPID token with PyJWT and posts with async httpx. `pywebpush` was the plan; it uses `http_ece` underneath too, but brings `requests`, `aiohttp` and `py-vapid` with it. Sending with httpx keeps one HTTP client in the backend and lets tests use a fake transport, as the AI gateway's do. The backup has no push subscriptions, so nothing breaks. A 404 or 410 from a push service deletes that subscription.
+- A subscription's endpoint must be https on a known push service (FCM, Mozilla, Apple, Windows), so nobody can make the server post to an internal address.
+- On load, `usePushNotifications` drops a browser subscription made with another key (Supabase's) so the switch offers to turn push on again, and saves a current one again so the server has it.
+- The Settings test button keeps "now" and "in 30 seconds". The server waits inside the request, so longer delays don't fit in Vercel's 60 s limit.
 - Cron endpoints are idempotent: `notification_deliveries` records (user, kind, local date), so running a job twice sends nothing twice. Each one keeps the timezone logic of the function it replaces.
 - **Schedule, decided in #9.** The live jobs run every minute, because the send functions match the user's chosen time to the exact minute (inventory §6). Calling the API every minute would also wake the Neon database every minute, so it never suspends and uses up the free plan's compute hours. Recommended instead: one `/cron/notifications` endpoint every 15 minutes that sends anything whose chosen time falls in the last 15 minutes, with `dedupe_key` stopping repeats. Reminders can then arrive up to 15 minutes after the chosen time.
 - cron-job.org jobs (with the recommendation):
