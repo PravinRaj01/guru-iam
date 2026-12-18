@@ -52,7 +52,7 @@ class VapidKey(BaseModel):
 
 
 class TestPush(BaseModel):
-    # "In 30 s" lets someone close the app and see the notification arrive.
+    # "In 30 s" lets someone switch away from the app and see it arrive.
     # Longer waits don't fit in Vercel's 60 s request limit.
     delay_seconds: Literal[0, 30] = 0
 

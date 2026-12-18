@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { auth } from "@/services/authService";
+import { apiClient } from '@/services/apiClient';
 import { useToast } from '@/hooks/use-toast';
 
 /**
@@ -15,6 +14,36 @@ const urlBase64ToUint8Array = (base64String: string): Uint8Array => {
     outputArray[i] = rawData.charCodeAt(i);
   }
   return outputArray;
+};
+
+/** The server's public VAPID key: the one browsers must subscribe with. */
+const fetchVapidKey = async (): Promise<string> => {
+  const { vapidPublicKey } = await apiClient.get<{ vapidPublicKey: string }>(
+    '/push/vapid-key',
+    { auth: false },
+  );
+  return vapidPublicKey;
+};
+
+/** Saves this browser's subscription as the user's one (it replaces any older one). */
+const saveSubscription = async (subscription: PushSubscription): Promise<void> => {
+  const { endpoint, keys } = subscription.toJSON();
+  await apiClient.post('/push/subscriptions', {
+    endpoint,
+    keys: { p256dh: keys?.p256dh ?? '', auth: keys?.auth ?? '' },
+  });
+};
+
+/**
+ * Whether a subscription was made with this VAPID key. One made with another
+ * key (Supabase's, before the move to the API) can't be sent to any more.
+ */
+const madeWithKey = (subscription: PushSubscription, vapidKey: string): boolean => {
+  const used = subscription.options?.applicationServerKey;
+  if (!used) return true; // the browser doesn't say: assume it's fine
+  const a = new Uint8Array(used);
+  const b = urlBase64ToUint8Array(vapidKey);
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
 };
 
 /**
@@ -152,14 +181,34 @@ export const usePushNotifications = () => {
       }
 
       // Check existing subscription with timeout — don't block the UI
+      let registration: ServiceWorkerRegistration;
       try {
-        const registration = await waitForServiceWorkerReady(3000);
-        const subscription = await registration.pushManager.getSubscription();
-        setIsSubscribed(!!subscription);
-        console.log('[Push] Existing subscription:', !!subscription);
+        registration = await waitForServiceWorkerReady(3000);
       } catch {
         console.log('[Push] SW not ready on init, skipping subscription check');
+        return;
       }
+      let subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        // Make the server agree with the browser: drop a subscription made with
+        // an old key (the switch then offers to turn push on again), and save a
+        // current one, which the server may not have.
+        try {
+          vapidKeyRef.current ??= await fetchVapidKey();
+          if (!madeWithKey(subscription, vapidKeyRef.current)) {
+            console.log('[Push] Subscription uses an old key, removing it');
+            await subscription.unsubscribe();
+            subscription = null;
+          } else {
+            await saveSubscription(subscription);
+          }
+        } catch (err) {
+          // Server unreachable or push off there: show what the browser has.
+          console.warn('[Push] Could not check the subscription with the server:', err);
+        }
+      }
+      setIsSubscribed(!!subscription);
+      console.log('[Push] Existing subscription:', !!subscription);
     };
 
     init();
@@ -188,12 +237,8 @@ export const usePushNotifications = () => {
       // 1. Fetch VAPID key
       console.log('[Push] Step 1: Fetching VAPID key...');
       if (!vapidKeyRef.current) {
-        const { data, error } = await supabase.functions.invoke('get-vapid-key');
-        if (error || !data?.vapidPublicKey) {
-          throw new Error('Failed to fetch VAPID key from server');
-        }
-        vapidKeyRef.current = data.vapidPublicKey;
-        console.log('[Push] VAPID key fetched, length:', data.vapidPublicKey.length);
+        vapidKeyRef.current = await fetchVapidKey();
+        console.log('[Push] VAPID key fetched, length:', vapidKeyRef.current.length);
       }
 
       // 2. Request notification permission
@@ -229,12 +274,7 @@ export const usePushNotifications = () => {
       } catch (subError: any) {
         if (subError.name === 'AbortError') {
           console.log('[Push] AbortError on first attempt, retrying with fresh key...');
-          vapidKeyRef.current = null;
-          const { data, error } = await supabase.functions.invoke('get-vapid-key');
-          if (error || !data?.vapidPublicKey) {
-            throw new Error('Failed to re-fetch VAPID key');
-          }
-          vapidKeyRef.current = data.vapidPublicKey;
+          vapidKeyRef.current = await fetchVapidKey();
           applicationServerKey = urlBase64ToUint8Array(vapidKeyRef.current!);
           console.log('[Push] Retry key bytes:', applicationServerKey.length, 'first4:', Array.from(applicationServerKey.slice(0, 4)));
           subscription = await registration.pushManager.subscribe({
@@ -247,32 +287,9 @@ export const usePushNotifications = () => {
       }
       console.log('[Push] Subscription created:', subscription.endpoint.substring(0, 50) + '...');
 
-      // 5. Save to Supabase
+      // 5. Save it on the server
       console.log('[Push] Step 5: Saving subscription to database...');
-      const { data: { user } } = await auth.getUser();
-      if (!user) {
-        throw new Error('Not authenticated');
-      }
-
-      const subscriptionJson = subscription.toJSON();
-      const keys = subscriptionJson.keys || {};
-
-      const { error } = await supabase
-        .from('push_subscriptions')
-        .upsert({
-          user_id: user.id,
-          endpoint: subscriptionJson.endpoint || '',
-          p256dh: keys.p256dh || '',
-          auth: keys.auth || '',
-          updated_at: new Date().toISOString(),
-        }, {
-          onConflict: 'user_id'
-        });
-
-      if (error) {
-        console.error('[Push] Error saving subscription:', error);
-        throw new Error('Failed to save subscription to database');
-      }
+      await saveSubscription(subscription);
 
       console.log('[Push] ✅ Push notifications enabled successfully');
       setIsSubscribed(true);
@@ -324,14 +341,8 @@ export const usePushNotifications = () => {
         console.log('[Push] Browser subscription removed');
       }
 
-      const { data: { user } } = await auth.getUser();
-      if (user) {
-        await supabase
-          .from('push_subscriptions')
-          .delete()
-          .eq('user_id', user.id);
-        console.log('[Push] Database record deleted');
-      }
+      await apiClient.delete('/push/subscriptions');
+      console.log('[Push] Database record deleted');
 
       setIsSubscribed(false);
       toast({
