@@ -33,7 +33,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from app.services.ai.language import has_tamil_script
+from app.services.ai.language import MALAY_WORDS, TANGLISH_WORDS, has_tamil_script
 
 # --- facts and numbers ---------------------------------------------------------
 
@@ -292,6 +292,40 @@ def latin_kept(message: str, language: str | None, reply: str) -> bool | None:
     if language != "ta" or has_tamil_script(message) or not reply:
         return None
     return not has_tamil_script(reply)
+
+
+# Everyday words that show a reply is in Malay or in Tanglish. Wider than the
+# lists that detect a message's language: replies use words like "anda",
+# "ungal" and "ithu" that short messages rarely do.
+_MALAY_REPLY = MALAY_WORDS | {
+    "anda", "jangan", "cuba", "kita", "yang", "dan", "ada", "akan", "atau", "jika",
+    "kalau", "sekarang", "dalam", "hanya", "perlu",
+}  # fmt: skip
+_TANGLISH_REPLY = TANGLISH_WORDS | {
+    "oru", "ithu", "idhu", "adhu", "athu", "ungal", "unga", "ungaluku", "ungalukku",
+    "namma", "nalla", "konjam", "ippo", "appo", "aana", "mattum", "thaan", "dhaan",
+    "pannunga", "pannalam", "panni", "irukka", "irundha", "illana", "pola", "kooda",
+    "seiyalaam", "pesunga", "aagum", "venaam", "vendaam", "paarunga", "sollunga",
+}  # fmt: skip
+_REPLY_WORD = re.compile(r"[a-z']+")
+
+
+def language_kept(message: str, language: str | None, reply: str) -> bool | None:
+    """Whether the reply is in the language the app asked for: Malay words for
+    Malay, Tamil script for a message in Tamil script, and Tanglish words in
+    Latin letters for Tanglish. latin_kept only checks the letters, so an
+    English reply to Tanglish passed it. Two different words are enough, as
+    replies mix in English; a mostly English reply with a few Tanglish words
+    still passes. None for English messages and empty replies."""
+    if not reply or language not in ("ms", "ta"):
+        return None
+    if language == "ta" and has_tamil_script(message):
+        return has_tamil_script(reply)
+    if language == "ta" and has_tamil_script(reply):
+        return False
+    words = set(_REPLY_WORD.findall(reply.lower()))
+    markers = _MALAY_REPLY if language == "ms" else _TANGLISH_REPLY
+    return len(words & markers) >= 2
 
 
 def urge_passed(verdict: dict[str, Any] | None, phrases: list[str]) -> bool | None:

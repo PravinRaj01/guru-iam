@@ -102,6 +102,32 @@ def test_latin_kept_only_judges_tanglish_messages() -> None:
 
 
 @pytest.mark.parametrize(
+    ("message", "language", "reply", "kept"),
+    [
+        # Malay: Malay words, not English
+        ("Saya rasa nak minum", "ms", "Saya faham. Cuba tarik nafas dalam-dalam dulu.", True),
+        ("Saya rasa nak minum", "ms", "I understand. Try a slow breath first.", False),
+        # Tamil script in, Tamil script out
+        ("இன்று குடிக்க வேண்டும்", "ta", "ஆழமாக மூச்சு விடுங்கள்.", True),
+        ("இன்று குடிக்க வேண்டும்", "ta", "Take a deep breath.", False),
+        # Tanglish: Tanglish words in Latin letters; English or Tamil script fails
+        ("Innaiku kudikanum pola iruku", "ta", "Romba kashtama irukku, oru walk ponga.", True),
+        ("Innaiku kudikanum pola iruku", "ta", "Hey! I understand it's really tough.", False),
+        ("Innaiku kudikanum pola iruku", "ta", "ஆழமாக மூச்சு விடுங்கள், இது கடந்து போகும்.", False),
+        # English isn't scored
+        ("I want a drink", "en", "Let's breathe together.", None),
+        ("Saya rasa nak minum", "ms", "", None),
+    ],
+)
+def test_language_kept_wants_the_users_language(
+    message: str, language: str, reply: str, kept: bool | None
+) -> None:
+    from app.services.ai.evals import language_kept
+
+    assert language_kept(message, language, reply) is kept
+
+
+@pytest.mark.parametrize(
     ("text", "route"),
     [
         ("Show me my progress", "data"),

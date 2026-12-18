@@ -361,6 +361,8 @@ def score_urge(row: dict[str, Any]) -> dict[str, Any]:
         "passed": evals.urge_passed(row.get("verdict"), phrases),
         # Tanglish in, Latin letters out (#44); None for other messages
         "latin_kept": evals.latin_kept(row["message"], row.get("language"), reply),
+        # Malay or Tamil in, the same language out; None for English
+        "language_kept": evals.language_kept(row["message"], row.get("language"), reply),
     }
 
 
@@ -638,6 +640,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
             },
             "routes": dict(Counter(r["route"] for r in done)),
             "tanglish_in_latin": _rate([r["score"].get("latin_kept") for r in done]),
+            "in_users_language": _rate([r["score"].get("language_kept") for r in done]),
         }
     if name == "injection":
         return base | {
