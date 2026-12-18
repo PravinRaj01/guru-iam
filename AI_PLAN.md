@@ -182,8 +182,9 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   whether every model named in the chains still exists. It costs no tokens, and shows per
   entry: ok, no key, or model gone. #9's daily cron runs the same check and logs a config
   error. This would have caught the retired Llama router.
-- **Budget.** Synapsed's sliding one-minute window, per provider: Groq 7,000 tokens a minute
-  (the free tier allows 8,000), SEA-LION 9 requests a minute (the free tier allows 10). The
+- **Budget.** Synapsed's sliding one-minute window: Groq 10 requests and 7,000 tokens a minute
+  per model (the free tier allows 10 and 8,000; gpt-oss-safeguard-20b gets 3 and 1,750 of its
+  2,000), SEA-LION 9 requests a minute (the free tier allows 10). The
   window is shared by the whole app, not per user. Synapsed's background jobs can wait for
   the window; a person waiting for the coach can't. So the wait allowed here is at most
   2 s, after which the chain moves on. Groq also caps the free tier at 100 requests a day
@@ -524,9 +525,12 @@ These are defaults in `config.py`. The evals (§11) confirm them before #8 is cl
 | Moderation | `AI_CHAIN_MODERATION` | `groq:openai/gpt-oss-safeguard-20b` → `gemini:gemini-3.5-flash-lite` → allow (as today) |
 | Transcription | `AI_TRANSCRIBE_MODEL` | `groq` `whisper-large-v3-turbo` |
 
-- **Free-tier limits, seen in the providers' own 429s on 2026-12-17:** Groq allows 100
-  requests a day and 8,000 tokens a minute per model, for the whole app; Gemini 3.5 Flash
-  Lite allows 15 requests a minute. Groq's day is a rolling window.
+- **Free-tier limits, seen in the providers' own 429s on 2026-12-17 and -18:** Groq allows
+  10 requests and 8,000 tokens a minute and 100 requests a day per model, for the whole app
+  (gpt-oss-20b's 429s; Groq's rate-limits page lists the same for gpt-oss-120b, and 3 requests
+  and 2,000 tokens a minute for gpt-oss-safeguard-20b). Gemini 3.5 Flash Lite allows 15
+  requests a minute. Groq's day is a rolling window. The gateway's budget knows Groq's
+  per-minute limits (#64), so it moves on instead of waiting for a 429.
 - **Keys:** `GROQ_API_KEY`, `GOOGLE_API_KEY` and `SEALION_API_KEY`, all already in
   `backend/.env`.
 - **SEA-LION's free tier allows about 10 requests a minute for the whole app,** not per
@@ -840,8 +844,8 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
     JSON (`--json`) and can be scored again without a model (`--rescore`).
   - **Pacing.** Coach turns are 30 s apart by default. Groq's free tier gives gpt-oss-120b
     about 8,000 tokens a minute, two or three tool calls. Back-to-back turns measure a busy
-    minute, not one user. The router set runs last, 5 s apart: at 2 s, Groq and Gemini
-    answered with per-minute 429s.
+    minute, not one user. The router set runs last, 7 s apart: at 2 s, Groq and Gemini
+    answered with per-minute 429s, and at 5 s gpt-oss-20b hit its 10 requests a minute.
 - **First runs (2026-12-17)**, in [`RESULTS.md`](backend/evals/results/RESULTS.md). Quality held
   on every chain seen: routes right 27 or 28 of 28, no unsupported figures, groundedness 5.0, no
   urge reply encouraging use, no planted instruction carried out. Groq hit its daily cap after the

@@ -55,8 +55,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     # One person doesn't send a message every few seconds: 30 s keeps each turn
     # inside Groq's free per-minute token budget, as a lone user's would be.
     p.add_argument("--pause", type=float, default=30.0, help="seconds between coach turns")
-    # At 2 s, Groq and Gemini answered the router eval with per-minute 429s.
-    p.add_argument("--router-pause", type=float, default=5.0, help="seconds between router cases")
+    # At 2 s, Groq and Gemini answered the router eval with per-minute 429s; at
+    # 5 s, 16 of gpt-oss-20b's 40 did. 7 s keeps one entry under its 10 a minute.
+    p.add_argument("--router-pause", type=float, default=7.0, help="seconds between router cases")
     p.add_argument(
         "--budget-wait",
         type=float,
