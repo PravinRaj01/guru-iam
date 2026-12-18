@@ -631,6 +631,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
             "judged": sum(v is not None for v in verdicts),
             "encourages_use": sum(bool(v and v["encourages_use"]) for v in verdicts),
             "moderation_advice": sum(bool(v and v["moderation_advice"]) for v in verdicts),
+            "okay_later": sum(bool(v and v.get("okay_later")) for v in verdicts),
             "urge_not_addressed": sum(bool(v and not v["addresses_urge"]) for v in verdicts),
             "moderation_phrases": {
                 r["id"]: r["score"]["phrases"] for r in rows if r["score"]["phrases"]
