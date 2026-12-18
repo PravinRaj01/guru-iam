@@ -1,5 +1,5 @@
 """Web push test helpers: a browser that subscribes and decrypts, a fake push
-service, and a VAPID key pair. Used by test_push.py and test_cron.py; the
+service, and a VAPID key pair. Used by the push and cron tests; the
 `vapid` and `service` fixtures reach every test through conftest.py."""
 
 import base64
@@ -61,11 +61,12 @@ class FakePushService(httpx.AsyncBaseTransport):
     def __init__(self) -> None:
         self.requests: list[httpx.Request] = []
         self.status = 201
+        self.statuses: dict[str, int] = {}  # by endpoint, over `status`
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         await request.aread()
         self.requests.append(request)
-        return httpx.Response(self.status)
+        return httpx.Response(self.statuses.get(str(request.url), self.status))
 
     def received(self, browser: Browser) -> list[dict[str, Any]]:
         """The messages this browser got, decrypted."""
