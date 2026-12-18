@@ -262,6 +262,13 @@ export const usePushNotifications = () => {
 
       // 4. Subscribe to push
       console.log('[Push] Step 4: Subscribing to push...');
+      // A subscription made with another key makes subscribe() throw
+      // InvalidStateError. The check on load drops it, unless the server
+      // couldn't be reached then.
+      const existing = await registration.pushManager.getSubscription();
+      if (existing && !madeWithKey(existing, vapidKeyRef.current!)) {
+        await existing.unsubscribe();
+      }
       let applicationServerKey = urlBase64ToUint8Array(vapidKeyRef.current!);
       console.log('[Push] Key bytes:', applicationServerKey.length, 'first4:', Array.from(applicationServerKey.slice(0, 4)));
 
@@ -333,6 +340,10 @@ export const usePushNotifications = () => {
 
     try {
       console.log('[Push] Unsubscribing...');
+      // The server first: if that fails, both sides still agree.
+      await apiClient.delete('/push/subscriptions');
+      console.log('[Push] Database record deleted');
+
       const registration = await waitForServiceWorkerReady(5000);
       const subscription = await registration.pushManager.getSubscription();
 
@@ -340,9 +351,6 @@ export const usePushNotifications = () => {
         await subscription.unsubscribe();
         console.log('[Push] Browser subscription removed');
       }
-
-      await apiClient.delete('/push/subscriptions');
-      console.log('[Push] Database record deleted');
 
       setIsSubscribed(false);
       toast({
