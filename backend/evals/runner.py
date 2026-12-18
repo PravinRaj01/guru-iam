@@ -350,7 +350,7 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
         if case.kind == "data"
         else [],
         "effect_ok": all(row["effect"].values()) if row.get("effect") else None,
-        "language_kept": evals.language_kept(row["message"], row.get("language"), reply),
+        "language_kept": evals.language_kept(case.message, row.get("language"), reply),
     }
 
 
