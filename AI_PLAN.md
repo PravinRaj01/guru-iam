@@ -194,7 +194,9 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   (§3), which leaves more of 20b for the tool chain, where it's the second entry.
 - **Deadline.** Each request carries a budget of 50 s, inside Vercel's 60 s limit. Each call's
   timeout is the lower of the provider's timeout (router 4 s, others 20 s) and the time
-  left. A provider isn't started with less than 5 s left.
+  left. A provider isn't started with less than 5 s left. A model that times out is skipped
+  for the rest of the request (#63): a turn's tool steps and reply share one deadline, and a
+  person with a craving shouldn't wait 20 s for the same slow model twice.
 - **Result.** `Completion(text, tool_calls, provider, model, tokens, latency_ms, failed_before)`.
 - **Tracing.** Each provider attempt is a span on the request's current trace
   (gg-portfolio's `_llm_span`), so a Groq 429 followed by a Gemini answer shows as two spans.
