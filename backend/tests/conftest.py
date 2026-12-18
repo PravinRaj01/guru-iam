@@ -65,6 +65,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from main import app  # noqa: E402
 from tests.ai_fakes import fake_ai  # noqa: E402, F401  (fixture for AI tests)
+from tests.push_fakes import service, vapid  # noqa: E402, F401  (push fixtures)
 
 
 def run_alembic(*args: str) -> subprocess.CompletedProcess[str]:
