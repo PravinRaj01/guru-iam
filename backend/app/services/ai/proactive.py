@@ -317,15 +317,18 @@ def suggested_actions(signals: list[RiskSignal]) -> list[str]:
 # --- cooldown --------------------------------------------------------------------
 
 
+def _prefs(profile: Profile | None) -> dict[str, Any]:
+    raw = profile.notification_preferences if profile else None
+    return raw if isinstance(raw, dict) else {}  # JSONB: could be anything
+
+
 def frequency(profile: Profile | None) -> str:
-    prefs = (profile.notification_preferences if profile else None) or {}
-    value = prefs.get("proactive_frequency")
+    value = _prefs(profile).get("proactive_frequency")
     return value if value in FREQUENCY_COOLDOWNS else "medium"
 
 
 def enabled(profile: Profile | None) -> bool:
-    prefs = (profile.notification_preferences if profile else None) or {}
-    return prefs.get("proactive_enabled") is not False
+    return _prefs(profile).get("proactive_enabled") is not False
 
 
 async def cooling_down(
