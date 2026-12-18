@@ -105,13 +105,13 @@ def push_ready(vapid, service: FakePushService) -> Iterator[FakePushService]:
 async def test_cron_routes_need_the_secret(
     client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, vapid
 ) -> None:
-    for route in ("notifications", "cleanup"):
+    for route in ("notifications", "proactive-check", "cleanup"):
         # No secret set: the jobs are off, whatever is sent.
         response = await client.post(f"{API}/cron/{route}", headers={"Authorization": "Bearer x"})
         assert response.status_code == 503
 
     monkeypatch.setattr(settings, "cron_secret", SECRET)
-    for route in ("notifications", "cleanup"):
+    for route in ("notifications", "proactive-check", "cleanup"):
         assert (await client.post(f"{API}/cron/{route}")).status_code == 401
         wrong = {"Authorization": f"Bearer {SECRET[:-1]}x"}
         assert (await client.post(f"{API}/cron/{route}", headers=wrong)).status_code == 401

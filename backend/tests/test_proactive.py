@@ -375,6 +375,15 @@ def test_one_high_signal_is_enough() -> None:
     assert not proactive.assess([_signal("moderate_urges", "medium", 0.25)]).needed
 
 
+def test_settings_that_arent_an_object_mean_the_defaults() -> None:
+    from app.models.profile import Profile
+
+    for raw in (None, [], "on", 3):
+        profile = Profile(notification_preferences=raw)
+        assert proactive.enabled(profile) is True
+        assert proactive.frequency(profile) == "medium"
+
+
 def test_suggested_actions() -> None:
     def actions(*kinds: str) -> list[str]:
         return proactive.suggested_actions([_signal(k, "medium", 0.1) for k in kinds])

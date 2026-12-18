@@ -6,7 +6,6 @@ The user's endpoint is a fake transport; DNS answers come from `ADDRESSES`."""
 
 import gzip
 import json
-from collections.abc import Iterator
 
 import httpx
 import pytest
@@ -18,89 +17,20 @@ from app.services.ai import own_model
 from app.services.ai.own_model import OwnModelError
 from tests.ai_fakes import FakeAI, chat
 from tests.conftest import bearer, signup
+from tests.own_model_fakes import (
+    ADDRESSES,
+    API,
+    BASE,
+    HOST,
+    KEY,
+    MODEL_URL,
+    PUBLIC_IP,
+    FakeEndpoint,
+    model_body,
+    save_model,
+)
 
-API = "/api/v1"
-MODEL_URL = f"{API}/ai/model"
-HOST = "models.example.org"
-BASE = f"https://{HOST}/v1"
-PUBLIC_IP = "93.184.216.34"
-KEY = "sk-test-0123456789abcd"  # a made-up test value
 SAFEGUARD = "groq:openai/gpt-oss-safeguard-20b"
-
-
-class FakeEndpoint(httpx.AsyncBaseTransport):
-    """A user's OpenAI-compatible endpoint. Without scripted replies it does
-    what the connection test asks: a tool call when offered tools, the JSON
-    when asked for JSON, "OK" otherwise."""
-
-    def __init__(self) -> None:
-        self.requests: list[httpx.Request] = []
-        self.replies: list[httpx.Response] = []
-        self.refuse_json_mode = False
-        self.no_tools = False
-        self.status: int | None = None
-
-    def reply(self, *texts: str) -> None:
-        self.replies = [httpx.Response(200, json=chat(t)) for t in texts]
-
-    def bodies(self) -> list[dict]:
-        return [json.loads(r.content) for r in self.requests if r.url.path.endswith("completions")]
-
-    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
-        await request.aread()
-        self.requests.append(request)
-        if self.status is not None:
-            return httpx.Response(self.status, json={"error": {"message": "nope"}})
-        if request.url.path.endswith("/audio/transcriptions"):
-            return httpx.Response(200, json={"text": "hello"})
-        if self.replies:
-            return self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
-        body = json.loads(request.content)
-        if "response_format" in body and self.refuse_json_mode:
-            return httpx.Response(400, json={"error": {"message": "response_format unsupported"}})
-        if body.get("tools") and not self.no_tools:
-            call = {
-                "id": "call_1",
-                "type": "function",
-                "function": {"name": "get_weather", "arguments": '{"city": "Kuala Lumpur"}'},
-            }
-            return httpx.Response(200, json=chat("", tool_calls=[call], finish="tool_calls"))
-        last = (body.get("messages") or [{"content": ""}])[-1]["content"]
-        if "JSON object" in last:
-            return httpx.Response(200, json=chat('{"ok": true}'))
-        return httpx.Response(200, json=chat("OK"))
-
-
-ADDRESSES: dict[str, list[str]] = {}
-
-
-@pytest.fixture
-def endpoint(fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeEndpoint]:
-    fake = FakeEndpoint()
-
-    async def resolve(host: str, port: int) -> list[str]:
-        if host not in ADDRESSES and not host.endswith("example.org"):
-            raise OSError("not found")
-        return ADDRESSES.get(host, [PUBLIC_IP])
-
-    monkeypatch.setattr(own_model, "_resolve", resolve)
-    monkeypatch.setattr(settings, "ai_keys_secret", "test-secret-" + "x" * 32)
-    own_model.set_transport(fake)
-    own_model.register()
-    ADDRESSES.clear()
-    try:
-        yield fake
-    finally:
-        own_model.set_transport(None)
-        ADDRESSES.clear()
-
-
-def _body(**overrides: object) -> dict:
-    return {"base_url": BASE, "api_key": KEY, "chat_model": "my-model", **overrides}
-
-
-async def _save(client: httpx.AsyncClient, me: dict, **overrides: object) -> httpx.Response:
-    return await client.put(MODEL_URL, headers=bearer(me), json=_body(**overrides))
 
 
 async def _logs(engine: AsyncEngine, user_id: str) -> list[dict]:
@@ -211,7 +141,7 @@ def test_keys_are_encrypted(monkeypatch: pytest.MonkeyPatch) -> None:
     [("GET", ""), ("PUT", ""), ("DELETE", ""), ("POST", "/test")],
 )
 async def test_routes_need_sign_in(client: httpx.AsyncClient, method: str, path: str) -> None:
-    response = await client.request(method, f"{MODEL_URL}{path}", json=_body())
+    response = await client.request(method, f"{MODEL_URL}{path}", json=model_body())
     assert response.status_code == 401
 
 
@@ -229,7 +159,7 @@ async def test_not_available_without_a_secret(
     assert (await client.get(MODEL_URL, headers=bearer(me))).json()["available"] is False
     for method, path in (("POST", "/test"), ("PUT", "")):
         response = await client.request(
-            method, f"{MODEL_URL}{path}", headers=bearer(me), json=_body()
+            method, f"{MODEL_URL}{path}", headers=bearer(me), json=model_body()
         )
         assert response.status_code == 503
     assert endpoint.requests == []
@@ -239,7 +169,7 @@ async def test_the_connection_test(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    response = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())
+    response = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["passed"] is True
@@ -259,12 +189,12 @@ async def test_the_connection_test(
 async def test_json_without_json_mode(client: httpx.AsyncClient, endpoint: FakeEndpoint) -> None:
     endpoint.refuse_json_mode = True
     me = await signup(client)
-    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())).json()
+    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())).json()
     json_check = body["checks"][2]
     assert json_check["ok"] is True
     assert "isn't supported" in json_check["detail"]
 
-    assert (await _save(client, me)).status_code == 200
+    assert (await save_model(client, me)).status_code == 200
     endpoint.requests.clear()
     await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "a hard day"})
     assert all("response_format" not in b for b in endpoint.bodies())
@@ -275,12 +205,12 @@ async def test_a_model_without_tools_fails(
 ) -> None:
     endpoint.no_tools = True
     me = await signup(client)
-    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())).json()
+    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())).json()
     assert body["passed"] is False
     tools = next(c for c in body["checks"] if c["key"] == "tools")
     assert "instead of calling the tool" in tools["detail"]
 
-    saved = await _save(client, me)
+    saved = await save_model(client, me)
     assert saved.status_code == 422
     assert "Calls tools" in saved.json()["detail"]
     assert (await client.get(MODEL_URL, headers=bearer(me))).json()["mode"] == "shared"
@@ -291,7 +221,7 @@ async def test_a_private_address_makes_no_calls(
 ) -> None:
     ADDRESSES[HOST] = ["10.1.2.3"]
     me = await signup(client)
-    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())).json()
+    body = (await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())).json()
     assert body["passed"] is False
     assert body["checks"] == [
         {
@@ -310,7 +240,7 @@ async def test_saving_stores_the_key_encrypted_and_never_returns_it(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint
 ) -> None:
     me = await signup(client)
-    response = await _save(client, me, base_url=f"{BASE}/chat/completions")
+    response = await save_model(client, me, base_url=f"{BASE}/chat/completions")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["mode"] == "own"
@@ -333,15 +263,15 @@ async def test_the_stored_key_is_reused_only_for_the_same_address(
     client: httpx.AsyncClient, endpoint: FakeEndpoint
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.requests.clear()
 
-    same = await _save(client, me, api_key=None, chat_model="my-other-model")
+    same = await save_model(client, me, api_key=None, chat_model="my-other-model")
     assert same.status_code == 200
     assert endpoint.requests[0].headers["authorization"] == f"Bearer {KEY}"
     assert same.json()["chat_model"] == "my-other-model"
 
-    elsewhere = await _save(client, me, api_key=None, base_url="https://other.example.org/v1")
+    elsewhere = await save_model(client, me, api_key=None, base_url="https://other.example.org/v1")
     assert elsewhere.status_code == 422
     assert elsewhere.json()["detail"] == "Enter the API key for this address."
 
@@ -350,7 +280,7 @@ async def test_switching_back_deletes_the_key(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     body = (await client.delete(MODEL_URL, headers=bearer(me))).json()
     assert body["mode"] == "shared"
     async with engine.connect() as conn:
@@ -366,7 +296,7 @@ async def test_one_users_model_is_theirs_alone(
 ) -> None:
     owner = await signup(client)
     other = await signup(client)
-    await _save(client, owner)
+    await save_model(client, owner)
 
     assert (await client.get(MODEL_URL, headers=bearer(other))).json()["mode"] == "shared"
     await client.delete(MODEL_URL, headers=bearer(other))
@@ -390,12 +320,12 @@ async def test_one_users_model_is_theirs_alone(
 async def test_ten_tests_an_hour(client: httpx.AsyncClient, endpoint: FakeEndpoint) -> None:
     me = await signup(client)
     for _ in range(10):
-        response = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())
+        response = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())
         assert response.status_code == 200
-    limited = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=_body())
+    limited = await client.post(f"{MODEL_URL}/test", headers=bearer(me), json=model_body())
     assert limited.status_code == 429
     assert limited.json()["detail"] == "That's 10 tests this hour. Try again later."
-    assert (await _save(client, me)).status_code == 429
+    assert (await save_model(client, me)).status_code == 429
 
 
 # --- routing ---------------------------------------------------------------------
@@ -405,7 +335,7 @@ async def test_features_and_logs_use_the_own_model(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.reply('{"trigger": "loneliness and isolation", "confidence": 0.8}')
     response = await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "alone"})
     assert response.json()["trigger"] == "loneliness and isolation"
@@ -420,7 +350,7 @@ async def test_the_coach_uses_the_own_model(
     client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.requests.clear()
     endpoint.reply("You're doing the work, one day at a time.")
     conversation = (await client.post(f"{API}/conversations", headers=bearer(me), json={})).json()
@@ -440,7 +370,7 @@ async def test_a_failing_own_model_never_falls_back(
     client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.status = 401
     fake_ai.reply(
         "groq:openai/gpt-oss-20b", chat('{"trigger": "stress and anxiety", "confidence": 0.9}')
@@ -458,7 +388,7 @@ async def test_the_own_model_routes_even_a_clear_message(
     """The keyword shortcut saves the shared free tier (#43). Someone's own
     model has its own quota, so it's asked, and its answer wins."""
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     before = len(endpoint.bodies())
     endpoint.reply('{"route": "chat"}', "Forty-five days. Well done!")
     conversation = (await client.post(f"{API}/conversations", headers=bearer(me), json={})).json()
@@ -481,7 +411,7 @@ async def test_the_coach_says_when_the_own_model_fails(
     """Not the greeting the coach builds when every shared model fails: the
     user has to learn that their model didn't answer, and where to fix it."""
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.status = 401
     conversation = (await client.post(f"{API}/conversations", headers=bearer(me), json={})).json()
     response = await client.post(
@@ -503,7 +433,7 @@ async def test_an_address_that_turns_private_is_refused_and_not_logged(
     """The name is checked before every call, and the failure that's logged
     doesn't name the host."""
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.requests.clear()
     ADDRESSES[HOST] = ["10.0.0.7"]
     response = await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "x"})
@@ -522,7 +452,7 @@ async def test_an_unreadable_key_stops_the_ai(
     """If AI_KEYS_SECRET changes, the user's AI stops with a message rather than
     quietly going to the shared providers."""
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     monkeypatch.setattr(settings, "ai_keys_secret", "a-new-secret-" + "z" * 32)
     response = await client.post(f"{API}/ai/triggers", headers=bearer(me), json={"text": "x"})
     assert response.status_code == 503
@@ -535,7 +465,7 @@ async def test_moderation_stays_on_the_apps_chain(
 ) -> None:
     monkeypatch.setattr(settings, "ai_chain_moderation", SAFEGUARD)
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     endpoint.requests.clear()
     fake_ai.reply(SAFEGUARD, chat('{"violation": false}'))
     response = await client.post(
@@ -550,7 +480,7 @@ async def test_voice_input_needs_a_transcription_model(
     client: httpx.AsyncClient, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     files = {"file": ("a.webm", b"\x1a\x45\xdf\xa3" + b"0" * 100, "audio/webm")}
     response = await client.post(f"{API}/ai/transcribe", headers=bearer(me), files=files)
     assert response.status_code == 503
@@ -562,7 +492,7 @@ async def test_voice_input_with_a_transcription_model(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint, fake_ai: FakeAI
 ) -> None:
     me = await signup(client)
-    saved = await _save(client, me, transcribe_model="my-whisper")
+    saved = await save_model(client, me, transcribe_model="my-whisper")
     assert [c["key"] for c in saved.json()["test_report"]][-1] == "transcription"
     endpoint.requests.clear()
     files = {"file": ("a.webm", b"\x1a\x45\xdf\xa3" + b"0" * 100, "audio/webm")}
@@ -580,7 +510,7 @@ async def test_deleting_the_account_deletes_the_model(
     client: httpx.AsyncClient, engine: AsyncEngine, endpoint: FakeEndpoint
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM users WHERE id = :id"), {"id": me["user"]["id"]})
         count = await conn.scalar(
@@ -594,6 +524,6 @@ async def test_resetting_the_account_deletes_the_model(
     client: httpx.AsyncClient, endpoint: FakeEndpoint
 ) -> None:
     me = await signup(client)
-    await _save(client, me)
+    await save_model(client, me)
     assert (await client.post(f"{API}/profiles/me/reset", headers=bearer(me))).status_code == 200
     assert (await client.get(MODEL_URL, headers=bearer(me))).json()["mode"] == "shared"

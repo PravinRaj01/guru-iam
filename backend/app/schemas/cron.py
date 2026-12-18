@@ -13,6 +13,17 @@ class NotificationRun(BaseModel):
     dry_run: bool
 
 
+class ProactiveRun(BaseModel):
+    checked: int  # users with push on, proactive check-ins on, not in quiet hours
+    needed: int  # enough risk and past the cooldown
+    created: int  # check-ins saved (fewer when the dashboard made one meanwhile)
+    without_model: int  # got the fixed message
+    sent: int
+    gone: int  # subscriptions the push service said no longer exist (deleted)
+    failed: int  # the check-in is saved and shows on the dashboard anyway
+    dry_run: bool
+
+
 class CleanupRun(BaseModel):
     notification_deliveries: int
     online_members: int

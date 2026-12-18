@@ -5,6 +5,7 @@ Every route needs `Authorization: Bearer <CRON_SECRET>`. Schedules (UTC):
 | Route | Schedule |
 |---|---|
 | `POST /cron/notifications` | `*/15 * * * *` |
+| `POST /cron/proactive-check` | `0 */4 * * *` |
 | `POST /cron/cleanup` | `30 3 * * *` |
 """
 
@@ -16,8 +17,9 @@ from sqlalchemy import delete
 from app.api.deps import DbSession, require_cron
 from app.models.notifications import NotificationDelivery
 from app.models.profile import OnlineMember
-from app.schemas.cron import CleanupRun, NotificationRun
+from app.schemas.cron import CleanupRun, NotificationRun, ProactiveRun
 from app.services import login_throttle, push, scheduled_notifications
+from app.services.ai import scheduled_check
 
 router = APIRouter(prefix="/cron", tags=["cron"], dependencies=[Depends(require_cron)])
 
@@ -45,6 +47,27 @@ async def notifications(db: DbSession, dry_run: bool = False) -> NotificationRun
         due=report.due,
         sent=report.sent,
         already_sent=report.already_sent,
+        gone=report.gone,
+        failed=report.failed,
+        dry_run=dry_run,
+    )
+
+
+@router.post("/proactive-check", response_model=ProactiveRun)
+async def proactive_check(db: DbSession, dry_run: bool = False) -> ProactiveRun:
+    """The coach's check-in for users with push on who seem to be having a
+    hard time. `dry_run` only counts who would get one; no model is called."""
+    if not push.configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Notifications aren't set up on this server."
+        )
+    report = await scheduled_check.run(db, _now(), dry_run=dry_run)
+    return ProactiveRun(
+        checked=report.checked,
+        needed=report.needed,
+        created=report.created,
+        without_model=report.without_model,
+        sent=report.sent,
         gone=report.gone,
         failed=report.failed,
         dry_run=dry_run,

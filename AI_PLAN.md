@@ -620,8 +620,9 @@ high or critical. What changed from the Edge Functions, and why:
 - **The message** runs on the content chain in the user's preferred language, as plain
   text (markdown is stripped, the dialog shows text), with the old fixed message when no
   model answers. The default pseudonym "Anonymous" isn't used as a name ("Friend" instead). The log row keeps signal names and the message length, not the message.
-- **No push from the on-demand route.** Push, quiet hours and timezones belong to #9's
-  cron, which calls the same service.
+- **No push from the on-demand route.** The scheduled check (`scheduled_check.py`,
+  `POST /cron/proactive-check`, MIGRATION_PLAN §8) adds push, quiet hours and time zones,
+  and calls the same service.
 
 The dialog gains the `write_journal` action the server already suggested (it showed
 nothing before), buttons named for what they open, a line saying what to do, and a close

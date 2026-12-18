@@ -162,6 +162,13 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-โ€
   - A send the push service didn't take (no answer, or any refusal but 404/410) gives its row back, so the next run tries once more; after that the window has passed.
   - Time zones come from `zoneinfo` with the `tzdata` package. "Checked in today" and milestone days use the user's own calendar, counted like the app's day counter. The old code mixed UTC and local dates.
   - The old weekly report scored every capitalised mood ("Great") as 3. It now uses `mood_score`. The progress charts have the same bug (#72).
+- `/cron/proactive-check` (`services/ai/scheduled_check.py`) runs every 4 hours. For each user with a push subscription it runs the dashboard's check (AI_PLAN ยง8.1). When that finds enough risk, it opens a conversation titled "Recovery Coach Check-in" with the coach's message and pushes a link to it (`/ai-agent?conversation=<id>`), with the old titles.
+  - No check-in when `proactive_enabled` is off, during quiet hours, while one from the last 3 days is unanswered, or within the frequency cooldown. Quiet hours now count the minutes: the old job read only the hour.
+  - A user's own model writes their message. If their stored key can't be read they get the fixed message; the shared models are never used for them.
+  - cron-job.org gives up on a request after 30 s. Model calls run 5 at a time, most serious first, and start only in the first 15 s of a run (none with under 5 s left); each takes at most 10 s. That leaves time to save and push. Anyone left gets the fixed message.
+  - No database connection is held while the models write. Before saving, the cooldown is checked again under the per-user lock, so a check-in made from the dashboard meanwhile isn't doubled. One user's failure (a model error, an account deleted mid-run) doesn't stop the others.
+  - A push that fails isn't retried: the check-in is saved, and the dashboard shows it.
+  - As before, the notification shows the first 100 characters of the message.
 - `/cron/cleanup` runs daily. It deletes delivery rows older than 30 days, presence rows a day old and login attempts a day old. `refresh_tokens` stay until #73 decides a rule: expired rows still catch a stolen token coming back.
 - cron-job.org jobs:
 

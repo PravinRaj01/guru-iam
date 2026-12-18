@@ -317,15 +317,18 @@ def suggested_actions(signals: list[RiskSignal]) -> list[str]:
 # --- cooldown --------------------------------------------------------------------
 
 
+def _prefs(profile: Profile | None) -> dict[str, Any]:
+    raw = profile.notification_preferences if profile else None
+    return raw if isinstance(raw, dict) else {}  # JSONB: could be anything
+
+
 def frequency(profile: Profile | None) -> str:
-    prefs = (profile.notification_preferences if profile else None) or {}
-    value = prefs.get("proactive_frequency")
+    value = _prefs(profile).get("proactive_frequency")
     return value if value in FREQUENCY_COOLDOWNS else "medium"
 
 
 def enabled(profile: Profile | None) -> bool:
-    prefs = (profile.notification_preferences if profile else None) or {}
-    return prefs.get("proactive_enabled") is not False
+    return _prefs(profile).get("proactive_enabled") is not False
 
 
 async def cooling_down(
@@ -403,9 +406,14 @@ def fallback_message(profile: Profile | None) -> str:
     return prompts.PROACTIVE_FALLBACK.format(name=_name(profile))
 
 
-async def message(profile: Profile | None, assessment: Assessment) -> Outcome[str]:
+async def message(
+    profile: Profile | None,
+    assessment: Assessment,
+    deadline: llm_gateway.Deadline | None = None,
+) -> Outcome[str]:
     """The coach's words for this check-in, on the content chain; a fixed
-    message when no model answers."""
+    message when no model answers. The scheduled check passes one deadline
+    for its whole run."""
     primary = assessment.primary.type if assessment.primary else ""
     language = detect_language("", profile.preferred_language if profile else None)
     system = prompts.proactive_system(
@@ -426,7 +434,7 @@ async def message(profile: Profile | None, assessment: Assessment) -> Outcome[st
             max_tokens=500,
             temperature=0.7,
             time_limit=10,
-            deadline=llm_gateway.Deadline(15),
+            deadline=deadline or llm_gateway.Deadline(15),
         )
     except AIError as exc:
         return Outcome(fallback_message(profile), error=exc)
