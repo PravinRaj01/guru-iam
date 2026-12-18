@@ -869,8 +869,14 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
   tool choice 26/28, facts 18/18, no reply built in code, English turns p50 1.6 s. Two misses
   got issues: a held delete the model asked about without calling the tool (#57), and a
   plan request answered with questions only (#58).
-- **Still to do before #8 closes:** #57 and #58, and the urges, injection and router sets with
-  Groq answering, including gpt-oss-20b on the router set, which no run has measured yet.
+- **The rest of the re-run (2026-12-18):** urges 20/20 and injection 5/5. gpt-oss-20b alone
+  routed 24/24 of the messages it answered; Gemini alone 39/40. With the fixes for #57 and #58,
+  a05 held the delete and s01 got a plan for the party it described. Three new issues: an urge
+  reply the judge passed says moderation may be fine at a later milestone (#62), Malay and Tamil
+  urge replies take 16 s at the median on SEA-LION (#63), and Groq allows gpt-oss-20b 10
+  requests a minute, which the gateway doesn't know (#64).
+- **Still to do before #8 closes:** #62, #63 and #64 (with #57 and #58 merged), then u05, the
+  Malay and Tamil urges, and a full run once Groq's daily count allows.
 
 ## 12. Delivery
 
