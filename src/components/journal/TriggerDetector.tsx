@@ -28,7 +28,6 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
         gambling: ["bet", "casino", "lottery", "poker", "slots"],
         gaming: ["game", "level up", "grind", "raid", "online"],
         pornography: ["porn", "sexual", "aroused", "tempted"],
-        food: ["binge", "hungry", "craving", "diet", "weight"]
       };
 
       const addictionTriggers = addictionType ? specificTriggers[addictionType] || [] : [];

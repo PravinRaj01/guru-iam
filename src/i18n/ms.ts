@@ -273,7 +273,6 @@ export const ms: Record<TranslationKey, string> = {
   "onboarding.addiction.pornography": "Pornografi",
   "onboarding.addiction.gambling": "Judi",
   "onboarding.addiction.gaming": "Permainan",
-  "onboarding.addiction.food": "Makanan",
   "onboarding.addiction.other": "Lain-lain",
 
   // Common
