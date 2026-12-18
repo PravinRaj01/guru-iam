@@ -1,0 +1,72 @@
+"""/cron: scheduled jobs, called by cron-job.org (MIGRATION_PLAN.md §8).
+
+Every route needs `Authorization: Bearer <CRON_SECRET>`. Schedules (UTC):
+
+| Route | Schedule |
+|---|---|
+| `POST /cron/notifications` | `*/15 * * * *` |
+| `POST /cron/cleanup` | `30 3 * * *` |
+"""
+
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import delete
+
+from app.api.deps import DbSession, require_cron
+from app.models.notifications import NotificationDelivery
+from app.models.profile import OnlineMember
+from app.schemas.cron import CleanupRun, NotificationRun
+from app.services import login_throttle, push, scheduled_notifications
+
+router = APIRouter(prefix="/cron", tags=["cron"], dependencies=[Depends(require_cron)])
+
+# Delivery rows only stop repeats within a day or a week; the old
+# cleanup_old_notification_deliveries() kept 30 days, and so does this.
+KEEP_DELIVERIES = timedelta(days=30)
+# Presence rows count for minutes; a day without a heartbeat is long gone.
+KEEP_ONLINE = timedelta(days=1)
+
+
+def _now() -> datetime:  # tests replace it
+    return datetime.now(UTC)
+
+
+@router.post("/notifications", response_model=NotificationRun)
+async def notifications(db: DbSession, dry_run: bool = False) -> NotificationRun:
+    """Daily reminders, weekly reports and milestone alerts due in the last
+    30 minutes. `dry_run` only counts what is due."""
+    if not push.configured():
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "Notifications aren't set up on this server."
+        )
+    report = await scheduled_notifications.run(db, _now(), dry_run=dry_run)
+    return NotificationRun(
+        due=report.due,
+        sent=report.sent,
+        already_sent=report.already_sent,
+        gone=report.gone,
+        failed=report.failed,
+        dry_run=dry_run,
+    )
+
+
+@router.post("/cleanup", response_model=CleanupRun)
+async def cleanup(db: DbSession) -> CleanupRun:
+    """Deletes rows nothing reads any more."""
+    now = _now()
+    deliveries = await db.execute(
+        delete(NotificationDelivery).where(NotificationDelivery.created_at < now - KEEP_DELIVERIES)
+    )
+    online = await db.execute(
+        delete(OnlineMember).where(OnlineMember.last_seen < now - KEEP_ONLINE)
+    )
+    attempts = await login_throttle.cleanup(db, now)
+    # refresh_tokens stay: expired rows still catch a stolen token coming
+    # back (routers/auth.py refresh), so they need their own rule (#73).
+    await db.commit()
+    return CleanupRun(
+        notification_deliveries=deliveries.rowcount,
+        online_members=online.rowcount,
+        login_attempts=attempts,
+    )
