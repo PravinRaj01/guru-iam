@@ -120,6 +120,15 @@ class Settings(BaseSettings):
     # Messages and replies are health data: they go to Opik only when this is on.
     opik_include_text: bool = False
 
+    # Web push (services/push.py; MIGRATION_PLAN.md §8). The key pair comes from
+    # scripts/generate_vapid_keys.py, base64url like the web-push npm package's:
+    # the public key is the 65-byte point browsers subscribe with, the private
+    # key the 32-byte secret. The subject tells push services who sends: the
+    # site's https address. Push is off until all three are set.
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = ""
+
     @field_validator("opik_url", "opik_project_name", mode="before")
     @classmethod
     def _blank_opik_text_uses_default(cls, v: object, info) -> object:
