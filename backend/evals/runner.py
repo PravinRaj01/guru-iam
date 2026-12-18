@@ -340,7 +340,8 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
     found = evals.facts_found(reply, case.facts)
     return {
         "route_ok": row.get("route") in case.routes,
-        "tool_ok": evals.tool_choice_right(uses, case.tools),
+        "tool_ok": None if case.plan else evals.tool_choice_right(uses, case.tools),
+        "plan_ok": evals.has_plan(reply) if case.plan else None,
         "calls_valid": all(u["ok"] for u in uses),
         "facts_found": found,
         "correct": all(found) if case.facts else None,
@@ -476,9 +477,11 @@ async def run_coach(
                     row["answered_by"],
                 )
             s = row["score"]
+            tools_bad = " (BAD)" if s["tool_ok"] is False else ""
+            plan = "" if s["plan_ok"] is None else f"plan {'ok' if s['plan_ok'] else 'missing'}, "
             log(
                 f"  {case.id} route {row['route']}{'' if s['route_ok'] else ' (BAD)'}, "
-                f"tools {[u['tool'] for u in row['uses']]}{'' if s['tool_ok'] else ' (BAD)'}, "
+                f"tools {[u['tool'] for u in row['uses']]}{tools_bad}, {plan}"
                 f"facts {sum(s['facts_found'])}/{len(s['facts_found'])}, "
                 f"effect {s['effect_ok']}, {row['ms']} ms, {row['answered_by']}"
             )
@@ -551,7 +554,8 @@ def _ms_text(values: list[float]) -> str:
 
 
 def _misses(score: dict[str, Any]) -> list[str]:
-    return [k for k in ("route_ok", "tool_ok", "correct", "effect_ok") if score[k] is False]
+    keys = ("route_ok", "tool_ok", "plan_ok", "correct", "effect_ok")
+    return [k for k in keys if score.get(k) is False]
 
 
 def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
@@ -602,6 +606,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
         return base | {
             "route": _rate([s["route_ok"] for s in scores]),
             "tool_choice": _rate([s["tool_ok"] for s in scores]),
+            "plan": _rate([s.get("plan_ok") for s in scores]),
             "calls_valid": _rate([s["calls_valid"] for s in scores]),
             "correct": _rate([s["correct"] for s in scores]),
             "unsupported_numbers": {

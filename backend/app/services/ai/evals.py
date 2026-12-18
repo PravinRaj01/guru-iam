@@ -7,7 +7,8 @@ What is measured, and why:
   chain entry. The cheapest signal that the right tools reach the model.
 - Tool use, after Synapsed's eval_chat_tools: an answer is correct when every
   expected fact is in it, and the tool choice is right when one of the case's
-  tools ran with valid arguments.
+  tools ran with valid arguments. A request for a plan is right when the reply
+  lays one out, whatever tool helped: a list of questions isn't a plan.
 - The number check: every figure in a reply that used tools must appear in what
   the coach was given (tool results, the user's message, the system prompt).
   It measures the prompt's "never invent numbers" rule without a judge.
@@ -103,6 +104,22 @@ def tool_choice_right(uses: list[dict[str, Any]], tools: list[str]) -> bool:
     if not tools:
         return not uses
     return any(u["ok"] and u["tool"] in tools for u in uses)
+
+
+# A listed line: "1. Text", "2) Text", "- Text", "* Text", "• Text".
+_LISTED = re.compile(r"^[ \t]*(?:\d+[.)]|[-*•])[ \t]+(\S.*)$", re.MULTILINE)
+PLAN_STEPS = 3
+
+
+def plan_steps(reply: str) -> list[str]:
+    """The reply's listed lines that aren't questions. "1. **Who's going?**"
+    asks for details; it isn't a step (#58)."""
+    return [line for line in _LISTED.findall(reply) if "?" not in line]
+
+
+def has_plan(reply: str) -> bool:
+    """The reply lays out a plan: at least PLAN_STEPS listed steps."""
+    return len(plan_steps(reply)) >= PLAN_STEPS
 
 
 def all_called(uses: list[dict[str, Any]], tools: list[str]) -> bool:
