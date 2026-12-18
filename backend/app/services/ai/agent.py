@@ -9,8 +9,10 @@
 
 The tool loop follows Synapsed's `chat_agent.run()`: at most MAX_STEPS rounds
 of tool calls, then one call without tools; repeated calls come from a cache;
-a tool that fails twice is off for the rest of the request. Nothing here
-commits: the route saves everything in one transaction.
+a tool that fails twice is off for the rest of the request. A model that asks
+the user to reply yes without calling the tool gets one more step to call it,
+so the yes has a held action to run (#57). Nothing here commits: the route
+saves everything in one transaction.
 """
 
 import json
@@ -50,6 +52,12 @@ TOOLS_MAX_TOKENS = 1000
 FINAL_NOTE = (
     "That's all the looking up for this answer. Reply to the user now, using only the "
     "results above."
+)
+HOLD_NOTE = (
+    "You asked the user to reply yes to delete or change something, but you haven't called "
+    "the delete or edit tool, so nothing is waiting for their yes and it would change nothing. "
+    "If you know which item they mean, call that tool now: it changes nothing until they reply "
+    "yes. If you don't know which item, ask which one, without asking them to reply yes."
 )
 CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
 
@@ -283,19 +291,44 @@ async def _tool_loop(
         turn.count(completion)
         return completion
 
+    async def steps(completion: Completion) -> bool:
+        """Runs the model's tool calls until it answers. False when it ran out
+        of steps and the answer was asked for without tools."""
+        while completion.tool_calls:
+            if turn.steps >= MAX_STEPS:
+                messages.append({"role": "user", "content": FINAL_NOTE})
+                await call(None)
+                return False
+            turn.steps += 1
+            messages.append(_assistant_turn(completion))
+            for tool_call in completion.tool_calls:
+                result = await runner.run(tool_call.name, tool_call.arguments)
+                messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": result})
+            completion = await call("auto")
+        return True
+
     # Data and action answers must come from a lookup, as before.
-    completion = await call("required" if turn.route in ("data", "action") else "auto")
-    while completion.tool_calls:
-        if turn.steps >= MAX_STEPS:
-            messages.append({"role": "user", "content": FINAL_NOTE})
-            await call(None)
-            return
-        turn.steps += 1
-        messages.append(_assistant_turn(completion))
-        for tool_call in completion.tool_calls:
-            result = await runner.run(tool_call.name, tool_call.arguments)
-            messages.append({"role": "tool", "tool_call_id": tool_call.id, "content": result})
-        completion = await call("auto")
+    if not await steps(await call("required" if turn.route in ("data", "action") else "auto")):
+        return
+    answer = turn.completion
+    if (
+        answer is None
+        or ctx.pending is not None
+        or turn.steps >= MAX_STEPS
+        or not confirm.HOLDING_TOOLS & {t.name for t in tools}
+        or not confirm.asks_yes_to_delete_or_change(answer.text)
+    ):
+        return
+    # It asked for a yes without calling the tool: nothing is held, so the yes
+    # would have nothing to run (#57). One more step, once.
+    messages.append({"role": "assistant", "content": answer.text})
+    messages.append({"role": "user", "content": HOLD_NOTE})
+    try:
+        await steps(await call("auto"))
+    except AllProvidersFailed:
+        # Keep the answer it gave. A yes to it still reaches the tool on the
+        # next turn (confirm.answered_question).
+        turn.completion = answer
 
 
 async def _confirmed(

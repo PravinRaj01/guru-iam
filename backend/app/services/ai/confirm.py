@@ -26,6 +26,10 @@ from app.services.ai.language import Language
 from app.services.ai.tools.base import said_by_user
 
 PENDING_KEY = "pending_action"
+# The tools that can hold their change for a yes (`actions._hold`).
+HOLDING_TOOLS = frozenset(
+    {"delete_goal", "update_goal", "delete_journal_entry", "edit_journal_entry"}
+)
 
 _AFFIRMATIVE = frozenset(
     {
@@ -158,12 +162,25 @@ _SAYS_REPLY_YES = re.compile(
 _LAST_QUESTION = re.compile(r"[^.!?\n]*[?？][^\w.!?\n]*$")
 
 
+def says_reply_yes(reply: str) -> bool:
+    """Whether the reply tells the user to reply yes, in any of the three
+    languages."""
+    return bool(_SAYS_REPLY_YES.search(reply))
+
+
+def asks_yes_to_delete_or_change(reply: str) -> bool:
+    """Whether the reply asks for a yes to delete or change something: the
+    changes the tools hold. A yes asked for before creating something isn't
+    one, since creating isn't held."""
+    return says_reply_yes(reply) and bool(_ASKS_DELETE.search(reply) or _ASKS_CHANGE.search(reply))
+
+
 def asks_to_confirm(reply: str, pending: dict[str, Any]) -> bool:
     """Whether the coach's reply asks the user about the held action: it says
     to reply yes, or it ends on a question that names the change or the item.
     "I've asked for confirmation" or "confirm in the prompt the app provides"
     doesn't: the app has no prompt, the user confirms by typing yes (#42)."""
-    if _SAYS_REPLY_YES.search(reply):
+    if says_reply_yes(reply):
         return True
     match = _LAST_QUESTION.search(reply.strip())
     if not match:

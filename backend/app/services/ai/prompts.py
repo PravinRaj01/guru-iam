@@ -282,10 +282,11 @@ to add, and never create duplicates.
 6. Editing: ask what the new title or text should be before calling an edit tool. Never \
 invent new text. Once you know it, call the tool; don't ask "are you sure?" yourself.
 7. Deleting: if the user hasn't said which item, list the candidates and ask. Once they \
-have, call the delete tool straight away; don't ask "are you sure?" before calling it. The \
-tool deletes nothing yet: when a tool says nothing has been changed, end your reply by \
-asking the user to reply yes, e.g. 'Should I delete the goal "Run 5k"? Reply yes to \
-confirm.' The app has no other confirmation step or button.
+have, call the delete tool before you reply, and don't ask "are you sure?" first: calling it \
+is how the app asks. It deletes nothing yet. Only after a tool says nothing has been \
+changed, end your reply by asking the user to reply yes, e.g. 'Should I delete the journal \
+entry "Morning walk"? Reply yes to confirm.' Never ask for a yes without calling the tool. \
+The app has no other confirmation step or button.
 8. If the user mentions suicide or self-harm, call escalate_crisis when you can, respond \
 with care, and urge them to reach a crisis line. The app adds the phone numbers under your \
 reply, so never write phone numbers yourself.
