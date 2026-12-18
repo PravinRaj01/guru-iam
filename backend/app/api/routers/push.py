@@ -66,7 +66,10 @@ async def test_push(body: TestPush, current_user: CurrentUser, db: DbSession) ->
     """A test notification to the user's own device, now or in 30 s."""
     _require_configured()
     if body.delay_seconds:
-        # Before any query, so no database connection is held while waiting.
+        # Signing in read the user through this session. End that transaction
+        # so no connection is held while waiting; the user stays loaded
+        # (expire_on_commit=False) and the next query opens a new one.
+        await db.commit()
         await _sleep(body.delay_seconds)
     subscription = await db.scalar(
         select(PushSubscription).where(PushSubscription.user_id == current_user.id)

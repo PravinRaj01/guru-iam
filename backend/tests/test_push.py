@@ -268,14 +268,27 @@ async def test_a_test_push_needs_a_subscription(
 
 async def test_a_delayed_test_waits_30_seconds(
     client: httpx.AsyncClient,
+    engine: AsyncEngine,
     vapid,
     service: FakePushService,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     waits: list[float] = []
+    held: list[int] = []
 
     async def no_wait(seconds: float) -> None:
         waits.append(seconds)
+        # Signing in read the user through the request's session: that
+        # transaction must be over, not hold a connection for 30 s.
+        async with engine.connect() as conn:
+            held.append(
+                await conn.scalar(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity"
+                        " WHERE datname = current_database() AND state = 'idle in transaction'"
+                    )
+                )
+            )
 
     monkeypatch.setattr(push_routes, "_sleep", no_wait)
     browser = Browser()
@@ -285,6 +298,7 @@ async def test_a_delayed_test_waits_30_seconds(
 
     assert response.status_code == 200
     assert waits == [30]
+    assert held == [0]
     assert "30 s after you asked" in browser.read(service.requests[0].content)["body"]
     # Longer waits don't fit in Vercel's 60 s limit.
     response = await client.post(f"{API}/push/test", headers=bearer(me), json={"delay_seconds": 60})
