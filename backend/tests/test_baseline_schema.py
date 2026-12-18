@@ -56,6 +56,17 @@ async def test_email_is_case_insensitive_and_unique(engine: AsyncEngine) -> None
         await conn.rollback()
 
 
+async def test_food_is_not_an_addiction_type(engine: AsyncEngine) -> None:
+    # Removed in 0005 (#67).
+    async with engine.connect() as conn:
+        user_id = await _create_user(conn)
+        set_type = text("UPDATE profiles SET addiction_type = :t WHERE id = :id")
+        await conn.execute(set_type, {"t": "gaming", "id": user_id})
+        with pytest.raises(IntegrityError):
+            await conn.execute(set_type, {"t": "food", "id": user_id})
+        await conn.rollback()
+
+
 async def test_has_role(engine: AsyncEngine) -> None:
     async with engine.connect() as conn:
         user_id = await _create_user(conn)
