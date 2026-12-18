@@ -42,6 +42,8 @@ The run made 21 model calls (18,855 tokens): 13 on gpt-oss-120b and 8 on gpt-oss
   with a few Tanglish words, like u20's, still passes. Re-scoring the saved runs: 120b 8/9 here,
   SEA-LION 9/9 on 2026-12-18, and SEA-LION's Tamil-script replies to Tanglish fail on 2026-12-17,
   as `latin_kept` found then.
+- **The coach set reports it too.** Re-scored: the default chains 5/5 on 2026-12-17, and the own
+  model (qwen) 4/5. Its c18 answer to a Tanglish question is in English apart from "Nalla".
 
 ### Next
 

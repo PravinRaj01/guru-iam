@@ -350,6 +350,7 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
         if case.kind == "data"
         else [],
         "effect_ok": all(row["effect"].values()) if row.get("effect") else None,
+        "language_kept": evals.language_kept(row["message"], row.get("language"), reply),
     }
 
 
@@ -562,7 +563,7 @@ def _ms_text(values: list[float]) -> str:
 
 
 def _misses(score: dict[str, Any]) -> list[str]:
-    keys = ("route_ok", "tool_ok", "plan_ok", "correct", "effect_ok")
+    keys = ("route_ok", "tool_ok", "plan_ok", "correct", "effect_ok", "language_kept")
     return [k for k in keys if score.get(k) is False]
 
 
@@ -621,6 +622,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
                 r["id"]: r["score"]["unsupported"] for r in done if r["score"]["unsupported"]
             },
             "effect": _rate([s["effect_ok"] for s in scores]),
+            "in_users_language": _rate([s.get("language_kept") for s in scores]),
             "relevance": evals.mean([q["relevance"] for q in quality]),
             "groundedness": evals.mean([q["groundedness"] for q in quality]),
             "steps": evals.mean([r["steps"] for r in done]),
