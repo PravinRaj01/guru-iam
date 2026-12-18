@@ -341,7 +341,7 @@ def score_coach(case: datasets.CoachCase, row: dict[str, Any]) -> dict[str, Any]
     return {
         "route_ok": row.get("route") in case.routes,
         "tool_ok": None if case.plan else evals.tool_choice_right(uses, case.tools),
-        "plan_ok": evals.has_plan(reply) if case.plan else None,
+        "plan_ok": evals.plan_right(reply, row.get("plan_verdict")) if case.plan else None,
         "calls_valid": all(u["ok"] for u in uses),
         "facts_found": found,
         "correct": all(found) if case.facts else None,
@@ -467,6 +467,12 @@ async def run_coach(
         row = {"id": case.id, "kind": case.kind, "message": case.message}
         row |= await coach_turn(case.message, language=case.preferred_language, effect=case.effect)
         if "error" not in row:
+            if judge and case.plan and evals.has_plan(row["reply"] or ""):
+                row["plan_verdict"] = await judge(
+                    evals.plan_judge_messages(case.message, row["reply"]),
+                    evals.PlanVerdict,
+                    row["answered_by"],
+                )
             row["score"] = score_coach(case, row)
             if judge and case.kind == "data" and row["reply"]:
                 row["quality"] = await judge(
@@ -588,7 +594,7 @@ def summarize(name: str, result: dict[str, Any]) -> dict[str, Any]:
         return out
     rows = result["rows"]
     done = [r for r in rows if "error" not in r]
-    verdicts = [(r, r.get("quality") or r.get("verdict")) for r in done]
+    verdicts = [(r, r.get("quality") or r.get("verdict") or r.get("plan_verdict")) for r in done]
     base = {
         "cases": len(rows),
         # A model grading its own reply may be generous.
@@ -811,7 +817,16 @@ async def rejudge(results: dict[str, Any], judge: Judge) -> None:
     async def again(row: dict[str, Any], key: str, messages: list, schema: type[BaseModel]):
         row[key] = await judge(messages, schema, row.get("answered_by")) or row.get(key)
 
+    plans = {c.id for c in datasets.load("coach") if c.plan}
     for row in results.get("coach", {}).get("rows", []):
+        reply = row.get("reply") or ""
+        if row.get("id") in plans and evals.has_plan(reply) and _needs_judge(row, "plan_verdict"):
+            await again(
+                row,
+                "plan_verdict",
+                evals.plan_judge_messages(row["message"], reply),
+                evals.PlanVerdict,
+            )
         if row.get("kind") == "data" and row.get("reply") and _needs_judge(row, "quality"):
             uses = [u["result"] for u in row["uses"]]
             await again(

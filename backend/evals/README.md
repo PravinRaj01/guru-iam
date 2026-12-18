@@ -96,7 +96,8 @@ tool or effect fails CI.
   CI runs the proof on the seed, so change [`seed.py`](seed.py) and the facts together. An action
   case needs an `effect`, one of `goal_added`, `goal_completed`, `goal_kept`, `held`,
   `check_in_added`, `coping_logged` and `journal_added`. A request for a plan sets `"plan": true`:
-  the reply needs at least three listed steps that aren't questions, and its tools aren't scored.
+  the reply needs at least three listed steps that aren't questions, which the judge finds fit
+  the situation the user described, and its tools aren't scored.
 - **Router disagreements from the log** are the best new router cases. Label them by hand before
   adding them.
 

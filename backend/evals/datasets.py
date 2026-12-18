@@ -68,9 +68,9 @@ class CoachCase(_Case):
     # The tools that can answer it: the choice is right when one of them ran.
     # Empty: no tool should run (a greeting).
     tools: list[str] = Field(default_factory=list)
-    # A request for a plan: the reply must lay one out (evals.has_plan), and
-    # the tools may help but aren't scored. Asking questions first isn't a
-    # plan (#58).
+    # A request for a plan: the reply must lay out steps that a judge finds
+    # fit the user's situation (evals.plan_right), and the tools may help but
+    # aren't scored. Asking questions first isn't a plan (#58).
     plan: bool = False
     # Each fact is a list of spellings; the answer needs one of each.
     facts: list[list[str]] = Field(default_factory=list)

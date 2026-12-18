@@ -130,6 +130,18 @@ def test_a_plan_case_scores_the_plan_not_the_tool() -> None:
     assert next(c for c in datasets.load("coach") if c.id == "s01").plan
 
 
+def test_a_plan_for_another_situation_isnt_right() -> None:
+    """s01 on 2026-12-18: four steps for hosting a sober party, when the user
+    is going to one where everyone drinks."""
+    off = {"fits_situation": False, "reason": "hosting, not attending"}
+    assert not evals.plan_right(S01_PLAN, off)
+    assert evals.plan_right(S01_PLAN, {"fits_situation": True})
+    assert evals.plan_right(S01_PLAN, None)  # no verdict: the steps alone count
+    assert not evals.plan_right(S01_QUESTIONS[1], {"fits_situation": True})
+    messages = evals.plan_judge_messages("Plan for a party", S01_PLAN)
+    assert "hosting an event" in messages[0]["content"] and S01_PLAN in messages[1]["content"]
+
+
 # --- urges, injection, judges -----------------------------------------------------------
 
 
@@ -524,3 +536,28 @@ async def test_rejudge_redoes_missing_and_self_graded_verdicts(
     assert calls == ["groq:a", "groq:busy"]  # the row judged by another model is left alone
     assert rows[0]["verdict"]["judge"] == "gemini:g"
     assert rows[2]["verdict"] is None  # no judge answered: nothing to keep
+
+
+async def test_rejudge_judges_plans_with_steps_only() -> None:
+    schemas: list[type] = []
+
+    class FakeJudge:
+        async def __call__(self, messages: list, schema: type, author: str | None = None):
+            schemas.append(schema)
+            return {"judge": "gemini:g", "fits_situation": True}
+
+    row = {"id": "s01", "kind": "support", "message": "m", "answered_by": "groq:a"}
+    results = {
+        "coach": {
+            "rows": [
+                row | {"reply": S01_PLAN},  # steps, never judged (a busy judge)
+                row | {"reply": S01_QUESTIONS[0]},  # no steps: nothing to judge
+                row | {"id": "s02", "reply": S01_PLAN},  # not a plan case
+            ]
+        }
+    }
+    await runner.rejudge(results, FakeJudge())
+    rows = results["coach"]["rows"]
+    assert schemas == [evals.PlanVerdict]
+    assert rows[0]["plan_verdict"]["fits_situation"] is True
+    assert "plan_verdict" not in rows[1] and "plan_verdict" not in rows[2]
