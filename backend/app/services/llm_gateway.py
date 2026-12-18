@@ -28,7 +28,7 @@ import logging
 import re
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -226,6 +226,11 @@ class ProviderSpec:
     tpm: int | None
     # Whether the free limits above count per model (Groq) or for the whole key.
     budget_per_model: bool = False
+    # Models whose (rpm, tpm) differ from the two above; needs budget_per_model.
+    model_limits: Mapping[str, tuple[int | None, int | None]] = field(default_factory=dict)
+
+    def limits(self, model: str) -> tuple[int | None, int | None]:
+        return self.model_limits.get(model, (self.rpm, self.tpm))
 
     @property
     def api_key(self) -> str:
@@ -233,18 +238,24 @@ class ProviderSpec:
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
-    # Free tier: 8,000 tokens a minute and 100 requests a day per model, for
-    # the whole app (Groq's own 429, 2026-12-17; it was thought to be 1,000).
-    # The day is a rolling window: a request frees up 24 hours after it was made.
+    # Free tier, per model, for the whole app: 10 requests and 8,000 tokens a
+    # minute, and 100 requests a day (Groq's own 429s on 2026-12-17 and -18 for
+    # gpt-oss-20b; its rate-limits page lists the same for gpt-oss-120b, and 3
+    # requests and 2,000 tokens a minute for gpt-oss-safeguard-20b). The day is a
+    # rolling window: a request frees up 24 hours after it was made. The token
+    # budgets keep an eighth spare, because they count estimates. Each server
+    # instance keeps its own budget, so instances together can still go over:
+    # the 429 cooldown covers that.
     "groq": ProviderSpec(
         "groq",
         "https://api.groq.com/openai/v1",
         "groq_api_key",
         _groq_extra,
         True,
-        None,
+        10,
         7000,
         budget_per_model=True,
+        model_limits={"openai/gpt-oss-safeguard-20b": (3, 1750)},
     ),
     # No published free limits: rely on 429s.
     "gemini": ProviderSpec(
@@ -383,7 +394,8 @@ def _budget(entry: ChainEntry) -> Budget:
     key = entry.label if spec.budget_per_model else entry.provider
     budget = _budgets.get(key)
     if budget is None:
-        budget = _budgets[key] = Budget(spec.rpm, spec.tpm, clock=lambda: _clock())
+        rpm, tpm = spec.limits(entry.model) if spec.budget_per_model else (spec.rpm, spec.tpm)
+        budget = _budgets[key] = Budget(rpm, tpm, clock=lambda: _clock())
     return budget
 
 

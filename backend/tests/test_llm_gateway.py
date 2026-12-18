@@ -425,6 +425,30 @@ async def test_groq_budget_is_counted_per_model(fake_ai: FakeAI) -> None:
     assert second.failed_before[0].kind == ErrorKind.BUDGET
 
 
+async def test_groq_requests_per_minute_budget(fake_ai: FakeAI) -> None:
+    # gpt-oss-20b allows 10 requests a minute (#64): the 11th moves on at once
+    # instead of waiting for Groq's 429.
+    fake_ai.reply(GROQ_SMALL, chat("small")).reply(GEMINI, chat("gemini"))
+    chain = entries(GROQ_SMALL, GEMINI)
+    answers = [(await gw.complete(USER, chain)) for _ in range(11)]
+    assert [a.label for a in answers] == [GROQ_SMALL] * 10 + [GEMINI]
+    assert answers[-1].failed_before[0].kind == ErrorKind.BUDGET
+    assert len(fake_ai.calls) == 11  # no request was sent to Groq for the 11th
+
+    fake_ai.clock.now += 61
+    assert (await gw.complete(USER, chain)).label == GROQ_SMALL
+
+
+async def test_safeguard_has_its_own_lower_limit(fake_ai: FakeAI) -> None:
+    safeguard = "groq:openai/gpt-oss-safeguard-20b"
+    assert gw.PROVIDERS["groq"].limits("openai/gpt-oss-safeguard-20b") == (3, 1750)
+    assert gw.PROVIDERS["groq"].limits("openai/gpt-oss-120b") == (10, 7000)
+    fake_ai.reply(safeguard, chat("safe")).reply(GEMINI, chat("gemini"))
+    chain = entries(safeguard, GEMINI)
+    answers = [(await gw.complete(USER, chain)).label for _ in range(4)]
+    assert answers == [safeguard] * 3 + [GEMINI]
+
+
 async def test_tool_definitions_count_towards_the_estimate() -> None:
     tools = [{"type": "function", "function": {"name": "x" * 3000}}]
     assert gw._estimate_tokens(USER, 0, tools) > gw._estimate_tokens(USER, 0) + 900

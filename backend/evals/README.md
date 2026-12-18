@@ -58,7 +58,7 @@ without calling a model.
 | `--judge` | Gemini, then Groq 120b | the judge's chain |
 | `--no-judge` | off | skip the judged scores |
 | `--pause` | 30 s | between coach turns |
-| `--router-pause` | 5 s | between router cases; at 2 s Groq and Gemini answer with per-minute 429s |
+| `--router-pause` | 7 s | between router cases; at 2 s Groq and Gemini answer with per-minute 429s, and at 5 s gpt-oss-20b goes over its 10 a minute |
 | `--budget-wait` | 20 s | how long the gateway may wait for a model's per-minute budget |
 
 **Free tiers.** Groq allows each gpt-oss model 100 requests a day and about 8,000 tokens a minute.
