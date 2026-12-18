@@ -18,9 +18,8 @@ ADDICTION_TYPES = (
     "pornography",
     "gambling",
     "gaming",
-    "food",
     "other",
-)
+)  # "food" was removed (#67): an abstinence app can reward restricting
 LANGUAGES = ("en", "ms", "ta")
 
 _DEFAULT_PRIVACY = (

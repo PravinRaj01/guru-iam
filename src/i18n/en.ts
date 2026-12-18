@@ -271,7 +271,6 @@ export const en = {
   "onboarding.addiction.pornography": "Pornography",
   "onboarding.addiction.gambling": "Gambling",
   "onboarding.addiction.gaming": "Gaming",
-  "onboarding.addiction.food": "Food",
   "onboarding.addiction.other": "Other",
 
   // Common

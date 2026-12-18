@@ -7,9 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-AddictionType = Literal[
-    "alcohol", "drugs", "smoking", "pornography", "gambling", "gaming", "food", "other"
-]
+AddictionType = Literal["alcohol", "drugs", "smoking", "pornography", "gambling", "gaming", "other"]
 Language = Literal["en", "ms", "ta"]
 
 

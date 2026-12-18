@@ -470,7 +470,6 @@ const Settings = () => {
                   <SelectItem value="pornography">{t("onboarding.addiction.pornography")}</SelectItem>
                   <SelectItem value="gambling">{t("onboarding.addiction.gambling")}</SelectItem>
                   <SelectItem value="gaming">{t("onboarding.addiction.gaming")}</SelectItem>
-                  <SelectItem value="food">{t("onboarding.addiction.food")}</SelectItem>
                   <SelectItem value="other">{t("onboarding.addiction.other")}</SelectItem>
                 </SelectContent>
               </Select>

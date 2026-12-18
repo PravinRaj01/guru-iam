@@ -147,6 +147,7 @@ async def test_update_can_clear_nullable_fields(client: httpx.AsyncClient) -> No
         {"id": str(uuid.uuid4())},  # can't move to another profile
         {"user_id": str(uuid.uuid4())},
         {"addiction_type": "coffee"},
+        {"addiction_type": "food"},  # removed (#67)
         {"preferred_language": "fr"},
         {"xp": -5},
         {"sobriety_start_date": None},

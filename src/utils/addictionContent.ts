@@ -119,26 +119,6 @@ export const addictionContent = {
       { name: "OLGA (Online Gamers Anonymous)", url: "https://www.olganon.org" },
     ],
   },
-  food: {
-    quotes: [
-      "You're nourishing your body, not punishing it. Progress over perfection.",
-      "Every healthy choice is an act of self-love.",
-      "Food is fuel, not the enemy. You're finding balance.",
-      "Your relationship with food is healing. Be patient with yourself.",
-      "You deserve to be free from food's control.",
-    ],
-    copingStrategies: [
-      "Practice mindful eating",
-      "Keep a food and emotion journal",
-      "Eat regular, balanced meals",
-      "Find non-food ways to cope with emotions",
-      "Reach out to support groups",
-    ],
-    resources: [
-      { name: "Overeaters Anonymous", url: "https://oa.org" },
-      { name: "National Eating Disorders Association", url: "https://www.nationaleatingdisorders.org" },
-    ],
-  },
   other: {
     quotes: [
       "Recovery is not a race. You don't have to feel guilty if it takes you longer than you thought.",

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
-import { CalendarIcon, Wine, Pill, Cigarette, MonitorPlay, Dices, Gamepad2, UtensilsCrossed, HelpCircle, Loader2 } from "lucide-react";
+import { CalendarIcon, Wine, Pill, Cigarette, MonitorPlay, Dices, Gamepad2, HelpCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -30,7 +30,6 @@ export const OnboardingWizard = () => {
     { value: "pornography", label: t("onboarding.addiction.pornography"), icon: MonitorPlay },
     { value: "gambling", label: t("onboarding.addiction.gambling"), icon: Dices },
     { value: "gaming", label: t("onboarding.addiction.gaming"), icon: Gamepad2 },
-    { value: "food", label: t("onboarding.addiction.food"), icon: UtensilsCrossed },
     { value: "other", label: t("onboarding.addiction.other"), icon: HelpCircle },
   ];
 
@@ -105,6 +104,8 @@ export const OnboardingWizard = () => {
                   return (
                     <button key={type.value} onClick={() => setSelectedAddiction(type.value)}
                       className={cn("flex flex-col items-center justify-center p-6 rounded-lg border-2 transition-all",
+                        // Seven options: "Other" fills the last row on phones (2 columns) and desktop (4)
+                        type.value === "other" && "col-span-2",
                         selectedAddiction === type.value ? "border-primary bg-primary/10" : "border-border bg-card/50 hover:border-primary/50"
                       )}>
                       <Icon className="h-8 w-8 mb-2" />

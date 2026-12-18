@@ -273,7 +273,6 @@ export const ta: Record<TranslationKey, string> = {
   "onboarding.addiction.pornography": "ஆபாசம்",
   "onboarding.addiction.gambling": "சூதாட்டம்",
   "onboarding.addiction.gaming": "விளையாட்டு",
-  "onboarding.addiction.food": "உணவு",
   "onboarding.addiction.other": "மற்றவை",
 
   // Common
