@@ -15,6 +15,7 @@ from app.api.routers.auth import router as auth_router
 from app.api.routers.chat import router as chat_router
 from app.api.routers.coach import router as coach_router
 from app.api.routers.community import router as community_router
+from app.api.routers.cron import router as cron_router
 from app.api.routers.goals import router as goals_router
 from app.api.routers.journal import router as journal_router
 from app.api.routers.profiles import router as profiles_router
@@ -57,6 +58,7 @@ app.include_router(ai_router, prefix="/api/v1")
 app.include_router(coach_router, prefix="/api/v1")
 app.include_router(ai_models_router, prefix="/api/v1")
 app.include_router(push_router, prefix="/api/v1")
+app.include_router(cron_router, prefix="/api/v1")
 
 
 @app.get("/health")

@@ -58,8 +58,9 @@ def record(db: AsyncSession, *, email: str, ip: str, succeeded: bool) -> None:
     db.add(LoginAttempt(email=email, ip=ip, succeeded=succeeded))
 
 
-async def cleanup(db: AsyncSession) -> None:
-    """Deletes old attempts. Called from the daily cleanup job (Part 7)."""
-    await db.execute(
-        delete(LoginAttempt).where(LoginAttempt.created_at < datetime.now(UTC) - _KEEP_FOR)
-    )
+async def cleanup(db: AsyncSession, now: datetime | None = None) -> int:
+    """Deletes old attempts; the daily /cron/cleanup job calls it and
+    commits. Returns how many went."""
+    cutoff = (now or datetime.now(UTC)) - _KEEP_FOR
+    result = await db.execute(delete(LoginAttempt).where(LoginAttempt.created_at < cutoff))
+    return result.rowcount

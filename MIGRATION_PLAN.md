@@ -153,9 +153,17 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
 - A subscription's endpoint must be https on a known push service (FCM, Mozilla, Apple, Windows), so nobody can make the server post to an internal address.
 - On load, `usePushNotifications` drops a browser subscription made with another key (Supabase's) so the switch offers to turn push on again, and saves a current one again so the server has it.
 - The Settings test button keeps "now" and "in 30 seconds". The server waits inside the request, so longer delays don't fit in Vercel's 60 s limit.
-- Cron endpoints are idempotent: `notification_deliveries` records (user, kind, local date), so running a job twice sends nothing twice. Each one keeps the timezone logic of the function it replaces.
-- **Schedule, decided in #9.** The live jobs run every minute, because the send functions match the user's chosen time to the exact minute (inventory §6). Calling the API every minute would also wake the Neon database every minute, so it never suspends and uses up the free plan's compute hours. Recommended instead: one `/cron/notifications` endpoint every 15 minutes that sends anything whose chosen time falls in the last 15 minutes, with `dedupe_key` stopping repeats. Reminders can then arrive up to 15 minutes after the chosen time.
-- cron-job.org jobs (with the recommendation):
+- Cron routes need `Authorization: Bearer <CRON_SECRET>` (`require_cron`, compared in constant time) and answer 503 while it's unset. They answer with counts only, because cron-job.org keeps response bodies in its job history.
+- **Schedule, decided in #9.** The live jobs run every minute, because the send functions match the user's chosen time to the exact minute (inventory §6). Calling the API every minute would also wake the Neon database every minute, so it never suspends and uses up the free plan's compute hours. Instead, `/cron/notifications` (`services/scheduled_notifications.py`) runs every 15 minutes:
+  - It sends anything whose chosen local time fell in the last 30 minutes, so a run that fails is made up by the next one.
+  - `notification_deliveries.dedupe_key` (unique per user) stops a second send. The keys keep the old shapes (`daily_reminder:<local date>:<time>` and so on); the weekly one now uses the ISO week, where the old code counted weeks from Sunday. Nothing can repeat at cutover: the backup has no push subscriptions, so Supabase sends nothing.
+  - Settings offers minutes in steps of 5, so a reminder arrives at most 10 minutes after the chosen time.
+  - It only looks at users with a push subscription. The old functions wrote the delivery row first, which is why the backup has 6,590 rows and no subscriptions.
+  - A send that fails for a passing reason gives its row back for the next run.
+  - Time zones come from `zoneinfo` with the `tzdata` package. "Checked in today" and milestone days use the user's own calendar, counted like the app's day counter. The old code mixed UTC and local dates.
+  - The old weekly report scored every capitalised mood ("Great") as 3. It now uses `mood_score`. The progress charts have the same bug (#72).
+- `/cron/cleanup` runs daily. It deletes delivery rows older than 30 days, presence rows a day old and login attempts a day old. `refresh_tokens` stay until #73 decides a rule: expired rows still catch a stolen token coming back.
+- cron-job.org jobs:
 
   | Job | Schedule (UTC) | Endpoint |
   |---|---|---|

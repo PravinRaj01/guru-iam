@@ -1,0 +1,19 @@
+"""What the /cron routes answer. Counts only: cron-job.org keeps response
+bodies in its job history, so nothing here names a user."""
+
+from pydantic import BaseModel
+
+
+class NotificationRun(BaseModel):
+    due: dict[str, int]  # by type: daily_reminder, weekly_report, milestone_alert
+    sent: int
+    already_sent: int
+    gone: int  # subscriptions the push service said no longer exist (deleted)
+    failed: int  # given back for the next run to try again
+    dry_run: bool
+
+
+class CleanupRun(BaseModel):
+    notification_deliveries: int
+    online_members: int
+    login_attempts: int
