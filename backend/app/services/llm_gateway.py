@@ -28,7 +28,7 @@ import logging
 import re
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -226,11 +226,15 @@ class ProviderSpec:
     tpm: int | None
     # Whether the free limits above count per model (Groq) or for the whole key.
     budget_per_model: bool = False
-    # Models whose (rpm, tpm) differ from the two above; needs budget_per_model.
-    model_limits: Mapping[str, tuple[int | None, int | None]] = field(default_factory=dict)
+    # (model, rpm, tpm) for models whose limits differ from the two above; needs
+    # budget_per_model. A tuple, so the spec stays hashable.
+    model_limits: tuple[tuple[str, int | None, int | None], ...] = ()
 
     def limits(self, model: str) -> tuple[int | None, int | None]:
-        return self.model_limits.get(model, (self.rpm, self.tpm))
+        for name, rpm, tpm in self.model_limits:
+            if name == model:
+                return rpm, tpm
+        return self.rpm, self.tpm
 
     @property
     def api_key(self) -> str:
@@ -255,7 +259,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
         10,
         7000,
         budget_per_model=True,
-        model_limits={"openai/gpt-oss-safeguard-20b": (3, 1750)},
+        model_limits=(("openai/gpt-oss-safeguard-20b", 3, 1750),),
     ),
     # No published free limits: rely on 429s.
     "gemini": ProviderSpec(

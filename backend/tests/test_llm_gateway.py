@@ -443,6 +443,7 @@ async def test_safeguard_has_its_own_lower_limit(fake_ai: FakeAI) -> None:
     safeguard = "groq:openai/gpt-oss-safeguard-20b"
     assert gw.PROVIDERS["groq"].limits("openai/gpt-oss-safeguard-20b") == (3, 1750)
     assert gw.PROVIDERS["groq"].limits("openai/gpt-oss-120b") == (10, 7000)
+    hash(gw.PROVIDERS["groq"])  # a frozen spec stays hashable
     fake_ai.reply(safeguard, chat("safe")).reply(GEMINI, chat("gemini"))
     chain = entries(safeguard, GEMINI)
     answers = [(await gw.complete(USER, chain)).label for _ in range(4)]
