@@ -159,7 +159,7 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-â€
   - `notification_deliveries.dedupe_key` (unique per user) stops a second send. The keys keep the old shapes (`daily_reminder:<local date>:<time>` and so on); the weekly one now uses the ISO week, where the old code counted weeks from Sunday. Nothing can repeat at cutover: the backup has no push subscriptions, so Supabase sends nothing.
   - Settings offers minutes in steps of 5, so a reminder arrives at most 10 minutes after the chosen time.
   - It only looks at users with a push subscription. The old functions wrote the delivery row first, which is why the backup has 6,590 rows and no subscriptions.
-  - A send that fails for a passing reason gives its row back for the next run.
+  - A send the push service didn't take (no answer, or any refusal but 404/410) gives its row back, so the next run tries once more; after that the window has passed.
   - Time zones come from `zoneinfo` with the `tzdata` package. "Checked in today" and milestone days use the user's own calendar, counted like the app's day counter. The old code mixed UTC and local dates.
   - The old weekly report scored every capitalised mood ("Great") as 3. It now uses `mood_score`. The progress charts have the same bug (#72).
 - `/cron/cleanup` runs daily. It deletes delivery rows older than 30 days, presence rows a day old and login attempts a day old. `refresh_tokens` stay until #73 decides a rule: expired rows still catch a stolen token coming back.

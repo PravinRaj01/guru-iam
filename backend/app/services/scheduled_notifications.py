@@ -13,8 +13,8 @@ Differences from the old functions, all deliberate:
 - Only users with a push subscription are looked at. The old ones wrote a
   delivery row first and checked for a subscription after, which is how the
   backup came to have 6,590 rows and no subscriptions.
-- A send that fails for a passing reason (no answer, 5xx, 429) gives its
-  delivery row back, so the next run tries again.
+- A send the push service didn't take (no answer, or any refusal but 404
+  and 410) gives its delivery row back, so the next run tries once more.
 - "Already checked in today" and milestone days use the user's own calendar.
   The old code compared a UTC date with a local one.
 - Moods are scored whatever their case: check-ins save "Great", and the old
@@ -375,7 +375,9 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
             report.gone += 1
             gone.add(item.subscription.id)
         else:
-            # Not this run's fault to keep: let the next run try again.
+            # Give the row back: the next run, still inside the window, tries
+            # once more. After that the window has passed, so a push service
+            # that keeps refusing gets at most two tries.
             report.failed += 1
             await db.execute(
                 delete(NotificationDelivery).where(
