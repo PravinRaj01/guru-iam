@@ -14,10 +14,10 @@ same notification titles. Changes:
   their key can't be read they get the fixed message, not the shared models.
 - Quiet hours count the minutes; the old job read only the hour, so quiet
   hours ending at 07:30 ended at 07:00.
-- Model calls run a few at a time within a time budget, so a run fits in
-  Vercel's 60 s; anyone past it gets the fixed message.
-- Before saving, the check runs again under the per-user lock, so a check-in
-  the dashboard made meanwhile isn't doubled.
+- Model calls run a few at a time, most serious first, early in the run, so
+  it ends within cron-job.org's 30 s; anyone left gets the fixed message.
+- Before saving, the cooldown is checked again under the per-user lock, so a
+  check-in the dashboard made meanwhile isn't doubled.
 """
 
 import asyncio
@@ -45,14 +45,13 @@ logger = logging.getLogger(__name__)
 
 FUNCTION = "proactive-check-scheduled"  # the name the admin AI pages know
 TITLE = "Recovery Coach Check-in"
-# Model calls in flight at once, and how long into the run a new one may
-# start; each is bounded by proactive.message's own 15 s deadline.
+# cron-job.org gives up on a request after 30 s. Model calls start only in
+# the first 15 s of a run (none with under 5 s left) and each takes at most
+# 10 s, which leaves time to save and push.
 AT_ONCE = 5
-MODEL_BUDGET_SECONDS = 30.0
+MODEL_SECONDS = 15.0
 PUSH_AT_ONCE = 10
 PREVIEW_CHARS = 100
-
-_clock = time.monotonic  # tests replace it
 
 
 @dataclass
@@ -136,7 +135,7 @@ async def _candidates(db: AsyncSession, now: datetime, report: Report) -> list[C
 # --- 2. the coach's words ----------------------------------------------------------
 
 
-async def _write(candidates: list[Candidate], started: float) -> None:
+async def _write(candidates: list[Candidate], deadline: llm_gateway.Deadline) -> None:
     slots = asyncio.Semaphore(AT_ONCE)
 
     async def one(c: Candidate) -> None:
@@ -145,22 +144,24 @@ async def _write(candidates: list[Candidate], started: float) -> None:
                 # Their own model can't be used, and the shared ones mustn't be.
                 c.text, c.error = proactive.fallback_message(c.profile), c.model_error
                 return
-            if _clock() - started > MODEL_BUDGET_SECONDS:
+            # The gateway caps the shared models' calls at the time left, but
+            # not a user's own model's, so none starts this late.
+            if deadline.remaining() < llm_gateway.MIN_START_SECONDS:
                 c.text = proactive.fallback_message(c.profile)
                 c.error = AIError("no time left in this run for a model call")
                 return
             # Each task has its own copy of the context: this sets the model
             # for this user's call only.
             llm_gateway.use_own_model(c.model)
-            began = _clock()
+            began = time.monotonic()
             try:
                 async with tracing.trace(f"ai.{FUNCTION}", tags=["feature", "scheduled"]):
-                    outcome = await proactive.message(c.profile, c.assessment)
+                    outcome = await proactive.message(c.profile, c.assessment, deadline)
                 c.text, c.completion, c.error = outcome.value, outcome.completion, outcome.error
             except Exception as exc:  # one user's failure mustn't stop the run
                 logger.exception("Scheduled check-in message failed")
                 c.text, c.error = proactive.fallback_message(c.profile), exc
-            c.seconds = _clock() - began
+            c.seconds = time.monotonic() - began
 
     await asyncio.gather(*(one(c) for c in candidates))
 
@@ -239,7 +240,7 @@ async def _save(db: AsyncSession, c: Candidate, now: datetime) -> Saved | None:
 
 
 async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Report:
-    started = _clock()
+    deadline = llm_gateway.Deadline(MODEL_SECONDS)  # counted from the start
     report = Report()
     candidates = await _candidates(db, now, report)
     report.needed = len(candidates)
@@ -251,7 +252,7 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     if dry_run or not candidates:
         return report
 
-    await _write(candidates, started)
+    await _write(candidates, deadline)
 
     saved: list[Saved] = []
     for c in candidates:

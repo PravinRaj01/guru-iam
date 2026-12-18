@@ -13,6 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import settings
+from app.services import llm_gateway
 from app.services.ai import proactive, scheduled_check
 from tests.ai_fakes import FakeAI, chat
 from tests.conftest import bearer
@@ -298,8 +299,8 @@ async def test_a_check_in_made_meanwhile_isnt_doubled(
     other, other_browser = await struggling(client, engine)
     write = scheduled_check._write
 
-    async def and_the_dashboard(candidates, started) -> None:
-        await write(candidates, started)
+    async def and_the_dashboard(candidates, deadline) -> None:
+        await write(candidates, deadline)
         made = await client.post(f"{API}/ai/proactive-check", headers=bearer(me))
         assert made.json()["needs_intervention"] is True
 
@@ -321,8 +322,8 @@ async def test_an_account_deleted_during_the_run_doesnt_stop_it(
     staying, staying_browser = await struggling(client, engine)
     write = scheduled_check._write
 
-    async def and_one_leaves(candidates, started) -> None:
-        await write(candidates, started)
+    async def and_one_leaves(candidates, deadline) -> None:
+        await write(candidates, deadline)
         async with engine.begin() as conn:
             await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": _id(leaving)})
 
@@ -380,12 +381,10 @@ async def test_an_unreadable_key_gets_the_fixed_message_not_the_shared_models(
 async def test_the_most_serious_go_first_within_the_time_for_models(
     client, engine, fake_ai: FakeAI, service: FakePushService, run, monkeypatch
 ) -> None:
-    clock = [0.0]
-    monkeypatch.setattr(scheduled_check, "_clock", lambda: clock[0])
     monkeypatch.setattr(scheduled_check, "AT_ONCE", 1)
 
     def slow() -> dict:
-        clock[0] += scheduled_check.MODEL_BUDGET_SECONDS + 1  # uses up the run's time
+        llm_gateway._clock.now += scheduled_check.MODEL_SECONDS - 4  # fake_ai's clock
         return chat(LONG)
 
     fake_ai.reply(GEMINI, slow)
@@ -407,10 +406,10 @@ async def test_one_users_failure_doesnt_stop_the_run(
     fake_ai.reply(GEMINI, chat(REPLY))
     write_message = proactive.message
 
-    async def breaks_for_ana(profile, assessment):
+    async def breaks_for_ana(profile, assessment, deadline):
         if profile.pseudonym == "Ana":
             raise RuntimeError("something unexpected")
-        return await write_message(profile, assessment)
+        return await write_message(profile, assessment, deadline)
 
     monkeypatch.setattr(proactive, "message", breaks_for_ana)
     ana, _ = await struggling(client, engine, pseudonym="Ana")
