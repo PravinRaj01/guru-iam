@@ -73,6 +73,7 @@ class ErrorKind(StrEnum):
     COOLING_DOWN = "cooling-down"
     BUDGET = "budget"
     NO_TIME = "no-time"
+    SLOW = "slow"  # timed out earlier in the same request (#63)
 
 
 # Failures that mean the settings are wrong, not that the provider is busy.
@@ -409,6 +410,10 @@ class Deadline:
 
     seconds: float = field(default_factory=lambda: settings.ai_request_budget_seconds)
     started: float = field(default_factory=lambda: _clock())
+    # Entries that timed out in this request. One turn makes several calls (tool
+    # steps, then the reply); a model that took the whole time limit once is
+    # skipped for the rest, so a person isn't made to wait for it twice (#63).
+    timed_out: set[str] = field(default_factory=set)
 
     def remaining(self) -> float:
         return self.seconds - (_clock() - self.started)
@@ -879,6 +884,9 @@ async def complete(
         if entry.provider in rejected_providers:
             attempts.append(Attempt(entry.label, ErrorKind.AUTH, "key rejected earlier"))
             continue
+        if entry.label in deadline.timed_out:
+            attempts.append(Attempt(entry.label, ErrorKind.SLOW, "timed out earlier"))
+            continue
         # Cooldowns are per model: Groq's and Gemini's free limits are counted
         # per model, so one model's 429 doesn't rule out its siblings.
         now = _clock()
@@ -938,6 +946,8 @@ async def complete(
                 )
             elif exc.kind == ErrorKind.AUTH:
                 rejected_providers.add(entry.provider)
+            elif exc.kind == ErrorKind.TIMEOUT:
+                deadline.timed_out.add(entry.label)
             if exc.kind in CONFIG_ERRORS:
                 logger.error("AI config error: %s", attempt)
             else:

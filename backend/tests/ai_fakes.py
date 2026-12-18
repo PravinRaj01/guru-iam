@@ -65,8 +65,9 @@ class FakeAI(httpx.AsyncBaseTransport):
 
     def reply(self, label: str, *replies: Any) -> "FakeAI":
         """Queues replies for `provider:model` (`groq:audio` for transcription):
-        a response body (dict), an httpx.Response, or an exception to raise.
-        The last one repeats."""
+        a response body (dict), an httpx.Response, an exception to raise, or a
+        function returning one of those (to move the fake clock first). The
+        last one repeats."""
         self.scripts[label] = list(replies)
         return self
 
@@ -96,6 +97,8 @@ class FakeAI(httpx.AsyncBaseTransport):
         if not queue:
             return error(500, {"error": {"message": f"unscripted {label}"}})
         item = queue.pop(0) if len(queue) > 1 else queue[0]
+        if callable(item):
+            item = item()
         if isinstance(item, Exception):
             raise item
         if isinstance(item, httpx.Response):

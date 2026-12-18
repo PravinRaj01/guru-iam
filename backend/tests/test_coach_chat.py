@@ -857,3 +857,33 @@ async def test_tanglish_gets_latin_letters_even_without_a_model(
     assert not any("஀" <= ch <= "௿" for ch in body["response"])
     system = bodies(fake_ai, sealion)[0]["messages"][0]["content"]
     assert "Latin letters, never in Tamil script" in system
+
+
+async def test_a_regional_model_that_timed_out_isnt_waited_for_twice(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """u13 on 2026-12-18 (#63): SEA-LION timed out on the coping step, gpt-oss-120b
+    called the tool, and the reply then waited 16 s more for SEA-LION."""
+    sealion = "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT"
+
+    def hang() -> Exception:
+        fake_ai.clock.now += 20
+        return httpx.ReadTimeout("slow")
+
+    fake_ai.reply(GROQ20, route("support"))
+    fake_ai.reply(sealion, hang)
+    fake_ai.reply(
+        GROQ120,
+        tools(call("suggest_coping_activity", {"stress_level": "high"})),
+        chat("Saya faham, ini memang susah. Tarik nafas dalam-dalam dahulu."),
+    )
+    me, conversation = await start(client)
+    started = fake_ai.clock.now
+
+    message = "Saya rasa nak minum malam ini, susah sangat"
+    body = (await say(client, me, conversation, message)).json()
+
+    assert body["agent_metrics"]["language"] == "ms"
+    assert body["response"].startswith("Saya faham")
+    assert len(bodies(fake_ai, sealion)) == 1  # tried once, then skipped for the reply
+    assert fake_ai.clock.now - started == pytest.approx(20)

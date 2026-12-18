@@ -403,6 +403,33 @@ async def test_call_timeout_is_capped_by_the_deadline(fake_ai: FakeAI, monkeypat
     assert seen == [8]
 
 
+async def test_a_model_that_timed_out_is_skipped_for_the_rest_of_the_request(
+    fake_ai: FakeAI,
+) -> None:
+    # u13 on 2026-12-18: SEA-LION timed out on the tool step, then took 16 s
+    # more for the reply (#63).
+    def hang() -> Exception:
+        fake_ai.clock.now += 20
+        return httpx.ReadTimeout("slow")
+
+    fake_ai.reply(SEALION, hang).reply(GROQ_BIG, chat("big"))
+    chain = entries(SEALION, GROQ_BIG)
+    deadline = gw.Deadline(50)
+    first = await gw.complete(USER, chain, deadline=deadline)
+    assert first.label == GROQ_BIG
+    assert first.failed_before[0].kind == ErrorKind.TIMEOUT
+
+    second = await gw.complete(USER, chain, deadline=deadline)
+    assert second.label == GROQ_BIG
+    assert second.failed_before[0].kind == ErrorKind.SLOW
+    assert fake_ai.labels() == [SEALION, GROQ_BIG, GROQ_BIG]  # no second wait
+    assert deadline.remaining() == pytest.approx(30)
+
+    # The next request tries it again.
+    fake_ai.reply(SEALION, chat("sealion"))
+    assert (await gw.complete(USER, chain)).label == SEALION
+
+
 async def test_sealion_requests_per_minute_budget(fake_ai: FakeAI) -> None:
     fake_ai.reply(SEALION, chat("sealion")).reply(GEMINI, chat("gemini"))
     chain = entries(SEALION, GEMINI)
