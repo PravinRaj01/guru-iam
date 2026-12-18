@@ -10,7 +10,7 @@ from app.services.ai.agent import _system, plain_messages
 from app.services.ai.language import detect_language, prompt_addition, text_language
 from app.services.ai.router import clear_route, heuristic_route
 from app.services.ai.tools.base import match_title, said_by_user
-from app.services.ai.tools.registry import ToolUse
+from app.services.ai.tools.registry import TOOLS, ToolUse
 
 
 @pytest.mark.parametrize(
@@ -210,6 +210,27 @@ def test_an_edit_question_needs_the_change_or_the_item() -> None:
     assert confirm.asks_to_confirm("Should I update that entry?", HELD_EDIT)
     assert confirm.asks_to_confirm("Is Monday the one you mean?", HELD_EDIT)
     assert not confirm.asks_to_confirm("Should I delete something?", HELD_EDIT)
+
+
+@pytest.mark.parametrize(
+    "reply, says",
+    [
+        # a05 in the 2026-12-17 Groq run (#57): asked, with nothing held
+        ('To delete the goal **"Run 5k,"** just reply **yes** to confirm.', True),
+        ("Reply with yes and I'll remove it.", True),
+        ("Balas ya untuk mengesahkan.", True),
+        ('உறுதிப்படுத்த "ஆம்" என்று பதிலளியுங்கள்.', True),
+        ('Which goal should I delete: "Run 5k" or "Run 10k"?', False),
+        ("Yes, that's a great goal to keep.", False),
+    ],
+)
+def test_says_reply_yes(reply: str, says: bool) -> None:
+    assert confirm.says_reply_yes(reply) is says
+
+
+def test_the_holding_tools_are_the_ones_the_app_asks_about() -> None:
+    assert confirm.HOLDING_TOOLS <= TOOLS.keys()
+    assert {name for name in confirm._QUESTIONS["en"] if name} == confirm.HOLDING_TOOLS
 
 
 @pytest.mark.parametrize("language", ["en", "ms", "ta"])

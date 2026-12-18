@@ -382,6 +382,83 @@ async def test_a_yes_to_another_question_still_asks_before_deleting(
     assert second["message"]["metadata"]["pending_action"]["tool"] == "delete_goal"
 
 
+ASKED_UNHELD = 'To delete the goal "Run 5k", just reply yes to confirm.'
+
+
+async def test_a_yes_asked_for_without_the_tool_is_held_first(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """#57: the model asked the user to reply yes without calling the delete
+    tool, so nothing was held and the yes would have had nothing to run."""
+    fake_ai.reply(GROQ20, chat("Done, it's gone."))  # a clear action: no router call
+    fake_ai.reply(
+        GROQ120,
+        tools(call("get_active_goals")),
+        chat(ASKED_UNHELD),
+        tools(call("delete_goal", {"goal_title": "Run 5k"})),
+        chat('Should I delete the goal "Run 5k"? Reply yes to confirm.'),
+    )
+    me, conversation = await start(client)
+    target = await goal(client, me, "Run 5k")
+
+    first = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+
+    assert "Run 5k" in await goals(client, me)
+    pending = first["message"]["metadata"]["pending_action"]
+    assert (pending["tool"], pending["target_id"]) == ("delete_goal", target["id"])
+    assert first["response"] == 'Should I delete the goal "Run 5k"? Reply yes to confirm.'
+    sent = bodies(fake_ai, GROQ120)[2]["messages"]
+    assert sent[-2] == {"role": "assistant", "content": ASKED_UNHELD}
+    assert sent[-1] == {"role": "user", "content": agent.HOLD_NOTE}
+
+    second = (await say(client, me, conversation, "yes")).json()
+
+    assert "Run 5k" not in await goals(client, me)
+    assert second["response"] == "Done, it's gone."
+
+
+async def test_the_hold_note_is_sent_once(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat(ASKED_UNHELD))  # repeats
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+
+    assert fake_ai.labels() == [GROQ120, GROQ120, GROQ120]
+    assert body["response"] == ASKED_UNHELD
+    assert "pending_action" not in body["message"]["metadata"]
+    assert "Run 5k" in await goals(client, me)
+
+
+async def test_a_failed_hold_step_keeps_the_first_answer(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat(ASKED_UNHELD), error(500))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
+
+    assert body["response"] == ASKED_UNHELD
+    assert body["agent_metrics"]["model_used"] != "fallback-static"
+    assert "Run 5k" in await goals(client, me)
+
+
+async def test_asking_which_item_gets_no_hold_note(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    which = 'Which goal should I delete: "Run 5k" or "Run 10k"?'
+    fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat(which))
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+    await goal(client, me, "Run 10k")
+
+    body = (await say(client, me, conversation, "Delete my run goal")).json()
+
+    assert body["response"] == which
+    assert fake_ai.labels() == [GROQ120, GROQ120]
+
+
 async def test_a_confirmed_action_that_fails_changes_nothing(
     client: httpx.AsyncClient, fake_ai: FakeAI, monkeypatch: pytest.MonkeyPatch
 ) -> None:
