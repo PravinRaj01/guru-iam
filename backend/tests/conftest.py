@@ -50,6 +50,7 @@ for _key in (
     "VAPID_PUBLIC_KEY",
     "VAPID_PRIVATE_KEY",
     "VAPID_SUBJECT",
+    "CRON_SECRET",
 ):
     os.environ[_key] = ""
 os.environ["OPIK_ENABLED"] = "false"

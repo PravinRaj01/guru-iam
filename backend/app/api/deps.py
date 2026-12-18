@@ -4,6 +4,7 @@ Every user-owned query in a router filters on `current_user.id`; these
 dependencies are where that id comes from (MIGRATION_PLAN.md §5).
 """
 
+import hmac
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -11,11 +12,19 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import InvalidTokenError, decode_access_token
 from app.db.session import get_db
 from app.models.users import AppRole, User, UserRole
 
-__all__ = ["get_db", "require_user", "require_admin", "require_moderator", "user_roles"]
+__all__ = [
+    "get_db",
+    "require_user",
+    "require_admin",
+    "require_moderator",
+    "require_cron",
+    "user_roles",
+]
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -65,6 +74,19 @@ def _require_any_role(*allowed: AppRole):
 require_admin = _require_any_role(AppRole.admin)
 # Community moderation: admins can moderate too.
 require_moderator = _require_any_role(AppRole.admin, AppRole.moderator)
+
+
+async def require_cron(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> None:
+    """Scheduled jobs: `Authorization: Bearer <CRON_SECRET>`. The Supabase
+    functions they replace ran with `verify_jwt = false`."""
+    if not settings.cron_secret:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Scheduled jobs are off.")
+    given = credentials.credentials if credentials else ""
+    if not hmac.compare_digest(given.encode(), settings.cron_secret.encode()):
+        raise _NOT_AUTHENTICATED
+
 
 CurrentUser = Annotated[User, Depends(require_user)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]

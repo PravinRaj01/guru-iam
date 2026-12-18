@@ -129,6 +129,10 @@ class Settings(BaseSettings):
     vapid_private_key: str = ""
     vapid_subject: str = ""
 
+    # Scheduled jobs (routers/cron.py): cron-job.org sends it as a bearer
+    # token. The /cron routes answer 503 until it's set.
+    cron_secret: str = ""
+
     @field_validator("opik_url", "opik_project_name", mode="before")
     @classmethod
     def _blank_opik_text_uses_default(cls, v: object, info) -> object:
