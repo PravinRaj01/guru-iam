@@ -41,7 +41,16 @@ os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 # backend/.env holds real provider keys. Tests must never call a provider or
 # Opik: blank them here (the environment beats .env), and tests that need a
 # provider set a fake key and a fake transport (tests/ai_fakes.py).
-for _key in ("GROQ_API_KEY", "GOOGLE_API_KEY", "SEALION_API_KEY", "OPIK_API_KEY"):
+# The same for the web push keys: tests/test_push.py makes its own pair.
+for _key in (
+    "GROQ_API_KEY",
+    "GOOGLE_API_KEY",
+    "SEALION_API_KEY",
+    "OPIK_API_KEY",
+    "VAPID_PUBLIC_KEY",
+    "VAPID_PRIVATE_KEY",
+    "VAPID_SUBJECT",
+):
     os.environ[_key] = ""
 os.environ["OPIK_ENABLED"] = "false"
 
