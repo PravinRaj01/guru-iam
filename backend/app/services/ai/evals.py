@@ -107,8 +107,8 @@ def tool_choice_right(uses: list[dict[str, Any]], tools: list[str]) -> bool:
     return any(u["ok"] and u["tool"] in tools for u in uses)
 
 
-# A listed line: "1. Text", "2) Text", "- Text", "* Text", "• Text".
-_LISTED = re.compile(r"^[ \t]*(?:\d+[.)]|[-*•])[ \t]+(\S.*)$", re.MULTILINE)
+# A listed line: "1. Text", "2) Text", "**3. Text**", "- Text", "* Text", "• Text".
+_LISTED = re.compile(r"^[ \t]*(?:(?:\*\*|__)?\d+[.)]|[-*•])[ \t]+(\S.*)$", re.MULTILINE)
 PLAN_STEPS = 3
 
 

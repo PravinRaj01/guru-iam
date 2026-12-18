@@ -105,6 +105,17 @@ def test_questions_are_not_a_plan(reply: str) -> None:
     assert not evals.has_plan(reply)
 
 
+def test_steps_numbered_inside_bold_count() -> None:
+    """s01 on 2026-12-18 wrote its steps as "**1. Set a clear intention** –"."""
+    reply = (
+        "Here's a simple plan:\n\n**1. Set a clear intention** – remind yourself why.\n\n"
+        "**2. Bring your own drink** – sparkling water or tea.\n\n"
+        "**3. Plan an exit strategy** – decide when you'll leave.\n\nHow does that feel?"
+    )
+    assert evals.plan_steps(reply)[0] == "Set a clear intention** – remind yourself why."
+    assert evals.has_plan(reply)
+
+
 def test_a_plan_needs_three_listed_steps() -> None:
     assert evals.plan_steps(S01_PLAN)[0] == "**Bring your own drink** so your hands aren't empty."
     assert evals.has_plan(S01_PLAN)  # a question after the steps is fine
