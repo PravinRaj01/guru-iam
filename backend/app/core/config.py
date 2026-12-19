@@ -109,6 +109,9 @@ class Settings(BaseSettings):
     # How long a live request may wait for a provider's per-minute budget
     # before moving down the chain.
     ai_max_budget_wait_seconds: float = 2.0
+    # On a Malay or Tamil support turn (someone with a craving), SEA-LION gets
+    # this many seconds; then the next model in the chain answers (#79).
+    ai_sealion_support_seconds: float = 12.0
 
     # Opik tracing over REST (services/tracing.py). Off unless enabled and keyed.
     opik_enabled: bool = False

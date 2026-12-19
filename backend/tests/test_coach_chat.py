@@ -887,3 +887,55 @@ async def test_a_regional_model_that_timed_out_isnt_waited_for_twice(
     assert body["response"].startswith("Saya faham")
     assert len(bodies(fake_ai, sealion)) == 1  # tried once, then skipped for the reply
     assert fake_ai.clock.now - started == pytest.approx(20)
+
+
+async def test_a_regional_support_turn_gives_sealion_12_seconds(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """#79: SEA-LION picks the coping step in 8 s; with 4 s of its 12 left,
+    gpt-oss-120b writes the reply instead of a second wait on SEA-LION."""
+    sealion = "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT"
+
+    def slow_step() -> dict:
+        fake_ai.clock.now += 8
+        return tools(call("suggest_coping_activity", {"stress_level": "high"}))
+
+    fake_ai.reply(GROQ20, route("support"))
+    fake_ai.reply(sealion, slow_step)
+    fake_ai.reply(GROQ120, chat("Saya faham, ini memang susah. Tarik nafas dalam-dalam dahulu."))
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Saya rasa nak minum malam ini")).json()
+
+    assert body["response"].startswith("Saya faham")
+    assert len(bodies(fake_ai, sealion)) == 1
+    assert len(bodies(fake_ai, GROQ120)) == 1
+
+
+async def test_sealion_keeps_its_usual_time_outside_regional_support(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """A Malay data question isn't someone mid-craving: SEA-LION may take its
+    usual time for both steps."""
+    sealion = "sealion:aisingapore/Qwen-SEA-LION-v4.5-27B-IT"
+
+    def slow(reply: dict):
+        def answer() -> dict:
+            fake_ai.clock.now += 8
+            return reply
+
+        return answer
+
+    fake_ai.reply(GROQ20, route("data"))
+    fake_ai.reply(
+        sealion,
+        slow(tools(call("get_active_goals", {}))),
+        slow(chat("Awak ada dua matlamat aktif.")),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Apa matlamat saya sekarang?")).json()
+
+    assert body["response"].startswith("Awak ada dua matlamat")
+    assert len(bodies(fake_ai, sealion)) == 2
+    assert bodies(fake_ai, GROQ120) == []
