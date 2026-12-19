@@ -805,8 +805,9 @@ async def test_a_craving_keeps_its_coping_suggestions_when_every_model_fails(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:
     """The live case behind #40: the coping tool ran, the reply call failed,
-    and the user got the greeting."""
-    fake_ai.reply(GROQ20, route("support"), error(500))
+    and the user got the greeting. ("a drink" routes it by keywords, with no
+    router call.)"""
+    fake_ai.reply(GROQ20, error(500))
     fake_ai.reply(
         GROQ120, tools(call("suggest_coping_activity", {"stress_level": "high"})), error(500)
     )

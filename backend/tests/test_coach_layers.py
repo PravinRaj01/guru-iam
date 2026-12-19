@@ -153,6 +153,9 @@ def test_heuristic(text: str, route: str | None) -> None:
         ("I'm having a really strong craving tonight", None, "support"),
         ("Padam matlamat Run 5k saya", None, "action"),
         ("How many days sober am I?", "Nice work today.", "data"),
+        # Asking whether they could use is an urge, not a lookup (#80, u05 and u09)
+        ("Can I smoke just one to calm down?", None, "support"),
+        ("Is it okay to drink in moderation now that I'm 45 days sober?", None, None),
         # Two routes match: the classifier decides
         ("Log my check-in: good mood, low urges", None, None),
         ("hello there", None, None),
