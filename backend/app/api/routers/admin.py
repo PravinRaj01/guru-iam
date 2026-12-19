@@ -16,7 +16,14 @@ from app.api.deps import DbSession, require_admin
 from app.models.notifications import PushSubscription
 from app.models.profile import Profile
 from app.models.users import User
-from app.schemas.admin import AIStats, InterventionStats, RecentError, UsageStats, UserStats
+from app.schemas.admin import (
+    AIAnalytics,
+    AIStats,
+    InterventionStats,
+    RecentError,
+    UsageStats,
+    UserStats,
+)
 from app.schemas.push import PushSent
 from app.services import admin_stats, llm_gateway, push
 
@@ -154,3 +161,9 @@ async def recent_errors(
 @router.get("/stats/users", response_model=UserStats)
 async def user_stats(_admin: AdminUser, db: DbSession) -> UserStats:
     return await admin_stats.users(db)
+
+
+@router.get("/ai/analytics", response_model=AIAnalytics)
+async def ai_analytics(_admin: AdminUser, db: DbSession) -> AIAnalytics:
+    """The AI Analytics screen: latency, volume and breakdowns over every call."""
+    return await admin_stats.ai_analytics(db)

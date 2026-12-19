@@ -24,6 +24,7 @@ ROUTES = [
     "/stats/users",
     "/push/users",
     "/ai/health",
+    "/ai/analytics",
 ]
 
 
@@ -192,3 +193,60 @@ async def test_user_stats_streaks_and_levels(
     assert [b["label"] for b in after["streak_distribution"]] == ["0-7", "8-30", "31-90", "90+"]
     levels = [lv["level"] for lv in after["level_distribution"]]
     assert levels == sorted(levels) and len(levels) <= 10
+
+
+async def test_ai_analytics_latency_hours_and_breakdowns(
+    client: httpx.AsyncClient, engine: AsyncEngine, db: AsyncSession
+) -> None:
+    """Far in the future, so only these rows fall in the hourly and trend
+    windows; totals and percentiles cover every row, so they're checked on
+    their own rows' function and model."""
+    member = await signup(client)
+    fn = f"fn-{uuid.uuid4().hex[:8]}"
+    model = f"cerebras-old-{uuid.uuid4().hex[:6]}"  # an old provider's value still shows
+    now = datetime(2098, 6, 1, 12, 0, tzinfo=UTC)
+    rows = [  # (minutes before now, ms, input, output)
+        (10, 100, 10, 5),
+        (30, 300, 20, 10),
+        (90, 200, 0, 0),
+        (13 * 60, None, 5, 5),  # no recorded time: not in the latency figures
+        (25 * 60, 400, 0, 0),  # outside the last 24 hours
+    ]
+    for minutes, ms, tokens_in, tokens_out in rows:
+        await _log(
+            engine,
+            member,
+            function_name=fn,
+            model_used=model,
+            response_time_ms=ms,
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            created_at=now - timedelta(minutes=minutes),
+        )
+
+    a = await admin_stats.ai_analytics(db, now=now)
+    assert len(a.calls_by_hour) == 24
+    assert a.calls_by_hour[-1].start == now - timedelta(hours=1)
+    assert [h.calls for h in a.calls_by_hour[-2:]] == [1, 2]  # 90 min ago; 10 and 30 min ago
+    assert a.calls_by_hour[-14].calls == 1  # 13 h ago
+    assert sum(h.calls for h in a.calls_by_hour) == 4
+    assert (a.calls_last_hour, a.calls_last_12h, a.calls_previous_12h) == (2, 3, 1)
+
+    [mine] = [m for m in a.models if m.model == model]
+    assert (mine.calls, mine.avg_latency_ms, mine.tokens) == (5, 250, 55)
+
+
+async def test_ai_analytics_percentiles(db: AsyncSession) -> None:
+    """percentile_disc over the recorded times, as the old screen picked them
+    from a sorted list."""
+    a = await admin_stats.ai_analytics(db)
+    assert 0 <= a.p50_ms <= a.p95_ms <= a.p99_ms
+    assert a.input_tokens >= 0 and a.output_tokens >= 0
+    assert len(a.functions) <= 5 and len(a.tools) <= 8
+
+
+async def test_ai_analytics_route(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
+    admin = await _admin(client, engine)
+    body = await _get(client, admin, "/ai/analytics")
+    assert len(body["calls_by_hour"]) == 24
+    assert "user_id" not in str(body)
