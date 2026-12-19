@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,8 +7,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useToast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { apiClient } from "@/services/apiClient";
 import { useAdminPanelRealtime } from "@/hooks/useAdminRealtime";
 import { 
   Users, 
@@ -38,9 +46,15 @@ import {
  * - Mobile/tablet responsive layout
  */
 
+interface PushUser {
+  id: string;
+  pseudonym: string | null;
+  subscribed: boolean;
+}
+
 const AdminPanel = () => {
   const { isAdmin, isLoading: authLoading } = useAdminAuth();
-  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [sendingNotification, setSendingNotification] = useState(false);
   const [notificationResult, setNotificationResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -173,89 +187,40 @@ const AdminPanel = () => {
     enabled: isAdmin,
   });
 
-  // Fetch users for test notification dropdown
-  const { data: allUsers } = useQuery({
-    queryKey: ["admin-all-users"],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("id, pseudonym")
-        .order("pseudonym", { ascending: true });
-      
-      if (error) throw error;
-      return data || [];
-    },
+  // Users for the test notification, with whether their notifications are on
+  const {
+    data: pushUsers,
+    isLoading: pushUsersLoading,
+    isError: pushUsersFailed,
+    refetch: refetchPushUsers,
+  } = useQuery({
+    queryKey: ["admin-push-users"],
+    queryFn: () => apiClient.get<PushUser[]>("/admin/push/users"),
     enabled: isAdmin,
   });
-
-  // Check if selected user has push subscription
-  const { data: userSubscription, isLoading: subscriptionLoading } = useQuery({
-    queryKey: ["admin-user-subscription", selectedUserId],
-    queryFn: async () => {
-      if (!selectedUserId) return null;
-      
-      const { data, error } = await supabase
-        .from("push_subscriptions")
-        .select("*")
-        .eq("user_id", selectedUserId)
-        .limit(1);
-      
-      if (error) throw error;
-      return data && data.length > 0 ? data[0] : null;
-    },
-    enabled: isAdmin && !!selectedUserId,
-  });
+  const usersOn = pushUsers?.filter((u) => u.subscribed) ?? [];
+  const usersOff = pushUsers?.filter((u) => !u.subscribed) ?? [];
+  // Only a user with notifications on can be picked; if their subscription
+  // goes away (a 410 removes it), the picker falls back to empty.
+  const selectedUser = usersOn.find((u) => u.id === selectedUserId);
+  const displayName = (user: PushUser) => user.pseudonym || "Anonymous User";
 
   const handleSendTestNotification = async () => {
-    if (!selectedUserId) {
-      toast({
-        title: "Select a user",
-        description: "Please select a user to send a test notification to.",
-        variant: "destructive",
-      });
-      return;
-    }
-
+    if (!selectedUser) return;
     setSendingNotification(true);
     setNotificationResult(null);
-
     try {
-      const { data, error } = await supabase.functions.invoke("send-push-notification", {
-        body: {
-          user_id: selectedUserId,
-          title: "🧪 Test Notification",
-          body: "This is a test push notification from the Admin Panel. If you see this, notifications are working!",
-          url: "/settings",
-          data: {
-            type: "admin_test",
-            timestamp: new Date().toISOString(),
-          }
-        },
-      });
-
-      if (error) throw error;
-
+      await apiClient.post("/admin/push/test", { user_id: selectedUser.id });
       setNotificationResult({
         success: true,
-        message: data?.message || "Test notification sent successfully!",
+        message: `Sent to ${displayName(selectedUser)}. It should show on their device in a few seconds.`,
       });
-
-      toast({
-        title: "Notification sent!",
-        description: "The test notification was sent successfully.",
-      });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Failed to send test notification:", error);
-      setNotificationResult({
-        success: false,
-        message: error.message || "Failed to send notification",
-      });
-
-      toast({
-        title: "Failed to send",
-        description: error.message || "Could not send the test notification.",
-        variant: "destructive",
-      });
+      const message = error instanceof Error ? error.message : "Couldn't send the notification.";
+      setNotificationResult({ success: false, message });
+      // A 410 removed an expired subscription: show the user as off.
+      queryClient.invalidateQueries({ queryKey: ["admin-push-users"] });
     } finally {
       setSendingNotification(false);
     }
@@ -403,74 +368,95 @@ const AdminPanel = () => {
               <Bell className="h-5 w-5" />
               Test Notifications
             </CardTitle>
-            <CardDescription>Send test push notifications to users</CardDescription>
+            <CardDescription>
+              Sends a fixed test message to one user's device. Only users with notifications on
+              can get it.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Select User</label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a user..." />
+              <label htmlFor="push-test-user" className="text-sm font-medium">
+                User
+              </label>
+              <Select
+                value={selectedUser ? selectedUserId : ""}
+                onValueChange={(id) => {
+                  setSelectedUserId(id);
+                  setNotificationResult(null);
+                }}
+              >
+                <SelectTrigger id="push-test-user">
+                  <SelectValue placeholder={pushUsersLoading ? "Loading users…" : "Choose a user…"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {allUsers?.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
-                      {user.pseudonym || "Anonymous User"}
-                    </SelectItem>
-                  ))}
+                  <SelectGroup>
+                    <SelectLabel>Notifications on ({usersOn.length})</SelectLabel>
+                    {usersOn.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {displayName(user)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                  {usersOff.length > 0 && (
+                    <SelectGroup>
+                      <SelectLabel>Notifications off ({usersOff.length})</SelectLabel>
+                      {usersOff.map((user) => (
+                        <SelectItem key={user.id} value={user.id} disabled>
+                          {displayName(user)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  )}
                 </SelectContent>
               </Select>
+              {pushUsersFailed && (
+                <p className="text-sm text-red-700 dark:text-red-400">
+                  Couldn't load the user list.{" "}
+                  <button type="button" className="underline" onClick={() => refetchPushUsers()}>
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!pushUsersLoading && !pushUsersFailed && usersOn.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                  No one has notifications on yet, so there's no one to send a test to.
+                </p>
+              )}
             </div>
-
-            {selectedUserId && (
-              <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
-                <span className="text-sm text-muted-foreground">Subscription:</span>
-                {subscriptionLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : userSubscription ? (
-                  <Badge variant="default" className="bg-green-500/20 text-green-700 border-green-500/30">
-                    <CheckCircle2 className="h-3 w-3 mr-1" />
-                    Enabled
-                  </Badge>
-                ) : (
-                  <Badge variant="destructive" className="bg-red-500/20 text-red-700 border-red-500/30">
-                    <XCircle className="h-3 w-3 mr-1" />
-                    Not subscribed
-                  </Badge>
-                )}
-              </div>
-            )}
 
             <Button
               onClick={handleSendTestNotification}
-              disabled={!selectedUserId || sendingNotification || !userSubscription}
+              disabled={!selectedUser || sendingNotification}
               className="w-full"
             >
               {sendingNotification ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Sending...
+                  Sending…
                 </>
               ) : (
                 <>
                   <Bell className="h-4 w-4 mr-2" />
-                  Send Test Notification
+                  {selectedUser ? `Send test to ${displayName(selectedUser)}` : "Send test notification"}
                 </>
               )}
             </Button>
 
             {notificationResult && (
-              <div className={`p-3 rounded-lg text-sm ${
-                notificationResult.success 
-                  ? 'bg-green-500/10 text-green-700 border border-green-500/20' 
-                  : 'bg-red-500/10 text-red-700 border border-red-500/20'
-              }`}>
+              <div
+                role="status"
+                className={`flex items-start gap-2 p-3 rounded-lg text-sm border ${
+                  notificationResult.success
+                    ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
+                    : "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20"
+                }`}
+              >
                 {notificationResult.success ? (
-                  <CheckCircle2 className="h-4 w-4 inline mr-2" />
+                  <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
                 ) : (
-                  <XCircle className="h-4 w-4 inline mr-2" />
+                  <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 )}
-                {notificationResult.message}
+                <span>{notificationResult.message}</span>
               </div>
             )}
           </CardContent>

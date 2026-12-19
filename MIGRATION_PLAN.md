@@ -122,9 +122,9 @@ Every FK that pointed at `auth.users(id)` now points at `users(id)`, with the sa
 | conversations | CRUD `/conversations`, `GET/POST /conversations/{id}/messages` | U | `conversations`, `chat_messages` |
 | community | `GET /community` (paginated), `POST/PATCH/DELETE /community/{id}`, `…/comments`, `…/reactions`, `GET /community/stats`, `GET /community/online`, `POST /community/heartbeat` | U | `community_*`, `online_members`, check-ownership, moderate-content (run on the server before an insert) |
 | ai | `POST /ai/{chat, journal-sentiment, mood-patterns, triggers, motivation, meditation, coping-strategies, recovery-goals, biometrics-analysis, transcribe, proactive-check}` | U | the AI Edge Functions |
-| push | `GET /push/vapid-key` (P), `POST/DELETE /push/subscriptions` (U), `POST /push/test` (U), `POST /push/supporter` (U) | P/U | get-vapid-key, send-push-notification, send-supporter-notification |
+| push | `GET /push/vapid-key` (P), `POST/DELETE /push/subscriptions` (U), `POST /push/test` (U) | P/U | get-vapid-key, send-push-notification (send-supporter-notification moves to #13, see §8) |
 | wearables | `GET/DELETE /wearables/connection`, `POST /wearables/google/authorize`, `POST /wearables/google/callback`, `POST /wearables/sync` (§8a) | U (callback checks a signed `state`) | fitbit-auth |
-| admin | `GET /admin/{stats, users, ai-logs, errors, interventions}`, `POST /admin/push/broadcast` | A | admin pages, AdminPanel |
+| admin | `GET /admin/{stats, users, ai-logs, errors, interventions}`, `GET /admin/push/users`, `POST /admin/push/test` | A | admin pages, AdminPanel |
 | cron | `POST /cron/{daily-reminder, weekly-report, milestone-alert, proactive-check, cleanup}` | C | the 4 pg_cron jobs + cleanup |
 
 Response bodies keep the current column names, so `src/` components keep working when their hook switches over.
@@ -178,6 +178,8 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
   | proactive check | `0 */4 * * *` | `/cron/proactive-check` |
   | cleanup | `30 3 * * *` | `/cron/cleanup` |
 
+- The admin panel's test card uses `GET /admin/push/users` (pseudonym and whether push is on, never email) and `POST /admin/push/test`, which sends one fixed message to one subscribed user and logs which admin sent it. The old card called `send-push-notification` with any `userId`, and that function had no auth check, so anyone could push any text to any user. A broadcast route was in the router map; nothing asked for one, so it isn't built.
+- `send-supporter-notification` isn't ported here. Supporters are email contacts, not app accounts, so a push can't reach them; nothing calls the function, and it had no auth check either. What the supporter feature should send is #13's question.
 - `public/sw-push.js` stays as it is. Notification payloads carry a `url` that the service worker opens (deep links, Part 11).
 
 ## §8a Wearables: Google Health API (Part 8, #10)
@@ -289,7 +291,7 @@ Tokens are encrypted at rest (`fitbit_tokens` stored them in plain text). `fitbi
 3. Community + polling (#6)
 4. `StorageImage` and the sidebar logo read from `public/` (#7)
 5. AI callers: Journal, AIInsightsCard, TriggerDetector, MotivationCard, GuidedMeditations, PersonalizedStrategies, AISuggestDialog, WearableData, useVoiceRecording, ProactiveIntervention, then AIAgent + ChatbotDrawer (#8)
-6. `usePushNotifications`, TestNotificationButton, AdminPanel push (#9)
+6. `usePushNotifications`, TestNotificationButton, AdminPanel's test card (#9; the rest of AdminPanel is #27)
 7. WearableData: Google Health connect and sync (#10)
 8. Delete `src/integrations/supabase/` and `@supabase/supabase-js` (#11)
 
