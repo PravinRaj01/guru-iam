@@ -81,13 +81,13 @@ class CopingArgs(Args):
 @tool(
     "suggest_coping_activity",
     "Suggest coping activities for the user's current stress level, with the ones that have "
-    "helped them before.",
+    "helped them before. If they haven't said how strong it is, judge it from their message "
+    "instead of asking first.",
     kind="support",
     routes=SUPPORT,
     args=CopingArgs,
     parameters=params(
-        {"stress_level": {"type": "string", "enum": ["low", "medium", "high", "crisis"]}},
-        ["stress_level"],
+        {"stress_level": {"type": "string", "enum": ["low", "medium", "high", "crisis"]}}
     ),
 )
 async def suggest_coping_activity(ctx: ToolContext, args: CopingArgs) -> dict[str, Any]:

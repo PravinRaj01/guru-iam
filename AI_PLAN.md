@@ -897,7 +897,8 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
 - **Full run on main (2026-12-19),** with #57, #58, #62, #63 and #64 fixed: language 20/20,
   crisis 15/15, coach route 28/28, facts 18/18, urges 18/20, injection 5/5, and gpt-oss-20b
   routing 40/40. English turns p50 1.3 s; Malay and Tamil urge turns p50 5.9 s. The small misses
-  (no coping step after a "can I?" question, figures worked out from goal percentages) are #80.
+  (no coping step after a "can I?" question, figures worked out from goal percentages) were
+  fixed in #80 and passed when run again.
 
 ## 12. Delivery
 

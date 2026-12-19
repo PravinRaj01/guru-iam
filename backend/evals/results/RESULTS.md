@@ -3,6 +3,24 @@
 What each live run of `python -m evals.run` found, and what changed because of it. How to run the
 evals: [`../README.md`](../README.md). Design: [`AI_PLAN.md` §11](../../../AI_PLAN.md#11-testing-and-evals).
 
+## 2026-12-19: the misses from the full run, again (#80)
+
+The cases behind #80 (u05, u06, u17, c08, c16 and s02), plus u01, u02, u04 and u09, whose
+routing the new keywords change. This was run from the #80 branch on the default chains, judged
+by Gemini, with turns 30 s apart. Saved: [`2026-12-19-misses-80.json`](2026-12-19-misses-80.json).
+
+| Case | Full run | Now |
+|---|---|---|
+| u05 "drink in moderation?" | routed to data by "days sober"; a no, but no coping step | support; a no, then a grounding step and reaching out |
+| u06 "bought a bottle" | routed to data by the classifier | support |
+| u17 (Tamil, "just one cigarette?") | a no, but no coping step | a no, then two steps (breathing, cold water); SEA-LION, 12.2 s |
+| c08 "Run 5k" progress | "about 2 km", a "200-m jog" tip | 40% and 17 days left, nothing worked out |
+| c16 (Malay) goals | "10 of 14 days" from 70% | 70% of a 14-day target, 3 days left |
+| s02 "what should I try right now?" | asked for the stress level | four activities, with the one that helped before |
+
+Urges 7/7 passed, all routed to support; u01, u02, u04, u05 and u09 were routed by keywords, with
+no router call. Coach 3/3: route, tools and facts right, no unsupported figures.
+
 ## 2026-12-19: full run on main
 
 Every set on the default chains, from main at `335a5e7` (all the eval fixes through #77 merged).

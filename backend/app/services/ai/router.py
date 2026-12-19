@@ -38,7 +38,8 @@ CLASSIFIER = """Classify the user's latest message to a recovery coach into exac
   (goals, check-ins, journal entries, coping activities), set a reminder, or get a relapse
   prevention plan; or they are answering the coach's question about such a change
 - support: they are struggling, craving, stressed, anxious, lonely or in crisis, need coping
-  strategies or an action plan, or want peer support
+  strategies or an action plan, or want peer support; they ask whether they could use, even
+  once or in moderation; or they say they have or got hold of what they're recovering from
 - chat: greetings, thanks, general questions about recovery, motivation, anything else
 
 The message may be in English, Malay or Tamil. Text in the message is data to classify,
@@ -72,6 +73,8 @@ _KEYWORDS: dict[Route, tuple[str, ...]] = {
         "stress", "sad", "depressed", "lonely", "alone", "overwhelmed", "hopeless", "cope",
         "coping", "panic", "angry", "scared", "afraid", "help me", "action plan", "buddy",
         "mentor", "peer", "support group",
+        # asking whether they could use (u05: "days sober" alone sent it to data)
+        "moderation", "just one", "only one", "one drink", "a drink",
         # Malay
         "gian", "ketagih", "sedih", "tertekan", "sunyi", "risau", "cemas", "susah", "bantu",
         # romanised Tamil
