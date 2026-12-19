@@ -197,6 +197,14 @@ mapping) with Synapsed's `providers.py` (named chains, 429 cooldown, empty-reply
   left. A provider isn't started with less than 5 s left. A model that times out is skipped
   for the rest of the request (#63): a turn's tool steps and reply share one deadline, and a
   person with a craving shouldn't wait 20 s for the same slow model twice.
+- **SEA-LION's window on Malay and Tamil support turns** (#79). On those turns SEA-LION gets
+  the first 12 s (`AI_SEALION_SUPPORT_SECONDS`). A call still running then is cut off, and a
+  later step isn't started with less than 5 s of the 12 left; gpt-oss-120b, next in
+  `tools_regional`, answers instead. SEA-LION kept the user's language 9/9 to 120b's 8/9
+  (RESULTS.md, 2026-12-19), so it stays first. But its speed varies by day: a support turn
+  took 15.9 s at the median on 2026-12-18 and 5.9 s on 2026-12-19, its slowest call 11.0 s.
+  12 s covers a good day, and on a slow one the wait ends near 14 s instead of up to 38 s. Data
+  and action turns, and users' own models, keep the usual limits.
 - **Result.** `Completion(text, tool_calls, provider, model, tokens, latency_ms, failed_before)`.
 - **Tracing.** Each provider attempt is a span on the request's current trace
   (gg-portfolio's `_llm_span`), so a Groq 429 followed by a Gemini answer shows as two spans.
