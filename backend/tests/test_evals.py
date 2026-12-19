@@ -310,6 +310,22 @@ async def test_active_goals_also_counts_the_completed_ones(db: AsyncSession) -> 
         await seed.remove_user(db, uid)
 
 
+async def test_coping_suggestions_dont_need_a_stress_level(db: AsyncSession) -> None:
+    """#80, s02: \"What coping activity should I try right now?\" got a question
+    about the stress level, which the tool required. Now the model judges it
+    from the message, and a call without one gets the medium suggestions."""
+    assert TOOLS["suggest_coping_activity"].parameters["required"] == []
+    uid, profile = await seed.seed_user(db)
+    try:
+        ctx = ToolContext(db, uid, profile, "en")
+        runner_ = ToolRunner(ctx, list(TOOLS.values()))
+        result = json.loads(await runner_.run("suggest_coping_activity", {}))
+        assert result["stress_level"] == "medium"
+        assert result["suggestions"]
+    finally:
+        await seed.remove_user(db, uid)
+
+
 def test_sources_hold_the_message_prompt_lines_and_results() -> None:
     """The number check's sources are built from the coach's own helpers, so
     a change to them must keep this working (a missed argument stopped the
