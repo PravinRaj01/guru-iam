@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,6 +45,34 @@ import {
  * - Mobile/tablet responsive layout
  */
 
+interface AdminUsageStats {
+  total_users: number;
+  total_check_ins: number;
+  total_goals: number;
+  total_journals: number;
+  total_ai_calls: number;
+}
+
+interface AdminAIStats {
+  total_calls: number;
+  avg_response_ms: number;
+  error_rate: number;
+  calls_today: number;
+  calls_this_week: number;
+  tool_usage: Record<string, number>;
+}
+
+interface AdminInterventionStats {
+  total: number;
+  by_type: Record<string, number>;
+}
+
+interface AdminRecentError {
+  function_name: string;
+  error_message: string;
+  created_at: string;
+}
+
 interface PushUser {
   id: string;
   pseudonym: string | null;
@@ -62,87 +89,35 @@ const AdminPanel = () => {
   // Enable real-time updates
   useAdminPanelRealtime();
 
-  // Aggregated usage stats (counts only - no user-specific data)
+  // Totals across all users, worked out on the server (no user's rows come back)
   const { data: usageStats, isLoading: statsLoading } = useQuery({
     queryKey: ["admin-usage-stats"],
     queryFn: async () => {
-      const [
-        { count: totalUsers },
-        { count: totalCheckIns },
-        { count: totalGoals },
-        { count: totalJournals },
-        { count: totalAiCalls },
-      ] = await Promise.all([
-        supabase.from("profiles").select("*", { count: "exact", head: true }),
-        supabase.from("check_ins").select("*", { count: "exact", head: true }),
-        supabase.from("goals").select("*", { count: "exact", head: true }),
-        supabase.from("journal_entries").select("*", { count: "exact", head: true }),
-        supabase.from("ai_observability_logs").select("*", { count: "exact", head: true }),
-      ]);
-
+      const s = await apiClient.get<AdminUsageStats>("/admin/stats/usage");
       return {
-        totalUsers: totalUsers || 0,
-        totalCheckIns: totalCheckIns || 0,
-        totalGoals: totalGoals || 0,
-        totalJournals: totalJournals || 0,
-        totalAiCalls: totalAiCalls || 0,
+        totalUsers: s.total_users,
+        totalCheckIns: s.total_check_ins,
+        totalGoals: s.total_goals,
+        totalJournals: s.total_journals,
+        totalAiCalls: s.total_ai_calls,
       };
     },
     enabled: isAdmin,
   });
 
-  // AI Performance metrics (aggregated)
+  // AI performance, with "today" in the admin's own time zone
   const { data: aiMetrics, isLoading: aiLoading } = useQuery({
     queryKey: ["admin-ai-metrics"],
     queryFn: async () => {
-      const { data: logs } = await supabase
-        .from("ai_observability_logs")
-        .select("response_time_ms, tools_called, error_message, model_used, created_at")
-        .order("created_at", { ascending: false })
-        .limit(1000);
-
-      if (!logs || logs.length === 0) {
-        return {
-          avgResponseTime: 0,
-          totalCalls: 0,
-          errorRate: 0,
-          toolUsage: {} as Record<string, number>,
-          callsToday: 0,
-          callsThisWeek: 0,
-        };
-      }
-
-      const totalCalls = logs.length;
-      const avgResponseTime = logs.reduce((sum, l) => sum + (l.response_time_ms || 0), 0) / totalCalls;
-      const errorCount = logs.filter(l => l.error_message).length;
-      const errorRate = (errorCount / totalCalls) * 100;
-
-      // Tool usage breakdown
-      const toolUsage: Record<string, number> = {};
-      logs.forEach(log => {
-        const tools = log.tools_called as string[] | null;
-        if (tools && Array.isArray(tools)) {
-          tools.forEach((tool: string) => {
-            toolUsage[tool] = (toolUsage[tool] || 0) + 1;
-          });
-        }
-      });
-
-      // Time-based metrics
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
-      const callsToday = logs.filter(l => new Date(l.created_at) >= todayStart).length;
-      const callsThisWeek = logs.filter(l => new Date(l.created_at) >= weekStart).length;
-
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const s = await apiClient.get<AdminAIStats>(`/admin/stats/ai?tz=${encodeURIComponent(tz)}`);
       return {
-        avgResponseTime: Math.round(avgResponseTime),
-        totalCalls,
-        errorRate: errorRate.toFixed(2),
-        toolUsage,
-        callsToday,
-        callsThisWeek,
+        avgResponseTime: s.avg_response_ms,
+        totalCalls: s.total_calls,
+        errorRate: s.error_rate.toFixed(2),
+        toolUsage: s.tool_usage,
+        callsToday: s.calls_today,
+        callsThisWeek: s.calls_this_week,
       };
     },
     enabled: isAdmin,
@@ -152,21 +127,8 @@ const AdminPanel = () => {
   const { data: interventionStats } = useQuery({
     queryKey: ["admin-intervention-stats"],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_observability_logs")
-        .select("intervention_triggered, intervention_type")
-        .eq("intervention_triggered", true);
-
-      const typeBreakdown: Record<string, number> = {};
-      data?.forEach(d => {
-        const type = d.intervention_type || "unknown";
-        typeBreakdown[type] = (typeBreakdown[type] || 0) + 1;
-      });
-
-      return {
-        totalInterventions: data?.length || 0,
-        typeBreakdown,
-      };
+      const s = await apiClient.get<AdminInterventionStats>("/admin/stats/interventions");
+      return { totalInterventions: s.total, typeBreakdown: s.by_type };
     },
     enabled: isAdmin,
   });
@@ -174,16 +136,7 @@ const AdminPanel = () => {
   // Recent errors (technical only - no user content)
   const { data: recentErrors } = useQuery({
     queryKey: ["admin-recent-errors"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_observability_logs")
-        .select("error_message, function_name, created_at")
-        .not("error_message", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(10);
-
-      return data || [];
-    },
+    queryFn: () => apiClient.get<AdminRecentError[]>("/admin/errors/recent?limit=10"),
     enabled: isAdmin,
   });
 

@@ -1,11 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/services/apiClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Users, TrendingUp, Award, Calendar, Activity, Target, Shield, Radio } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { useUserStatsRealtime } from "@/hooks/useAdminRealtime";
+
+interface AdminUserStats {
+  total_users: number;
+  avg_streak: number;
+  max_streak: number;
+  avg_level: number;
+  total_check_ins: number;
+  total_achievements: number;
+  level_distribution: { level: number; count: number }[];
+  streak_distribution: { label: string; min: number; max: number | null; count: number }[];
+}
 
 const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
@@ -16,42 +27,17 @@ export default function UserStats() {
   const { data: stats, isLoading } = useQuery({
     queryKey: ["admin-user-stats"],
     queryFn: async () => {
-      const [profiles, checkIns, goals, achievements] = await Promise.all([
-        supabase.from("profiles").select("current_streak, longest_streak, level, xp, created_at"),
-        supabase.from("check_ins").select("created_at", { count: "exact", head: true }),
-        supabase.from("goals").select("completed", { count: "exact" }),
-        supabase.from("user_achievements").select("earned_at", { count: "exact", head: true }),
-      ]);
-
-      const users = profiles.data || [];
-      const streaks = users.map(u => u.current_streak || 0);
-      const levels = users.map(u => u.level || 1);
-      
-      // Level distribution
-      const levelDist: Record<number, number> = {};
-      levels.forEach(l => { levelDist[l] = (levelDist[l] || 0) + 1; });
-      
-      // Streak distribution
-      const streakBuckets = [
-        { label: '0-7', min: 0, max: 7, count: 0 },
-        { label: '8-30', min: 8, max: 30, count: 0 },
-        { label: '31-90', min: 31, max: 90, count: 0 },
-        { label: '90+', min: 91, max: 9999, count: 0 },
-      ];
-      streaks.forEach(s => {
-        const bucket = streakBuckets.find(b => s >= b.min && s <= b.max);
-        if (bucket) bucket.count++;
-      });
-
+      // Worked out on the server across all users; no user's rows come back
+      const s = await apiClient.get<AdminUserStats>("/admin/stats/users");
       return {
-        totalUsers: users.length,
-        avgStreak: streaks.length ? Math.round(streaks.reduce((a, b) => a + b, 0) / streaks.length) : 0,
-        maxStreak: Math.max(...streaks, 0),
-        avgLevel: levels.length ? (levels.reduce((a, b) => a + b, 0) / levels.length).toFixed(1) : '1',
-        totalCheckIns: checkIns.count || 0,
-        totalAchievements: achievements.count || 0,
-        levelDistribution: Object.entries(levelDist).map(([level, count]) => ({ level: `Lvl ${level}`, count })).slice(0, 10),
-        streakDistribution: streakBuckets,
+        totalUsers: s.total_users,
+        avgStreak: s.avg_streak,
+        maxStreak: s.max_streak,
+        avgLevel: s.avg_level.toFixed(1),
+        totalCheckIns: s.total_check_ins,
+        totalAchievements: s.total_achievements,
+        levelDistribution: s.level_distribution.map((l) => ({ level: `Lvl ${l.level}`, count: l.count })),
+        streakDistribution: s.streak_distribution,
       };
     },
   });
