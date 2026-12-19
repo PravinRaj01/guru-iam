@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.chat import ChatMessage
 from app.models.profile import Profile
 from app.services import llm_gateway
@@ -274,7 +275,12 @@ async def _tool_loop(
     runner = ToolRunner(ctx, tools)
     turn.uses = runner.uses
     schemas = [t.schema() for t in tools]
-    entries = llm_gateway.chain(f"tools_{_tier(turn.language)}")
+    tier = _tier(turn.language)
+    entries = llm_gateway.chain(f"tools_{tier}")
+    if turn.route == "support" and tier == "regional":
+        # Someone with a craving shouldn't wait out a slow SEA-LION: after this,
+        # gpt-oss-120b (next in the chain) answers (#79).
+        deadline.limit_provider("sealion", settings.ai_sealion_support_seconds)
 
     async def call(choice: str | None) -> Completion:
         offer = choice is not None
