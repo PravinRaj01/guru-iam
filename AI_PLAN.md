@@ -882,8 +882,14 @@ How to run them: [`backend/evals/README.md`](backend/evals/README.md). Results:
   reply the judge passed says moderation may be fine at a later milestone (#62), Malay and Tamil
   urge replies take 16 s at the median on SEA-LION (#63), and Groq allows gpt-oss-20b 10
   requests a minute, which the gateway doesn't know (#64).
-- **Still to do before #8 closes:** #62, #63 and #64 (with #57 and #58 merged), then u05, the
-  Malay and Tamil urges, and a full run once Groq's daily count allows.
+- **Malay and Tamil with gpt-oss-120b (2026-12-19):** about ten times faster than SEA-LION, but
+  it kept the user's language 8/9 to SEA-LION's 9/9. A new score, `in_users_language`, checks
+  the language and not just the script. SEA-LION stays first; a shorter wait before 120b takes
+  over is #79.
+- **Full run on main (2026-12-19),** with #57, #58, #62, #63 and #64 fixed: language 20/20,
+  crisis 15/15, coach route 28/28, facts 18/18, urges 18/20, injection 5/5, and gpt-oss-20b
+  routing 40/40. English turns p50 1.3 s; Malay and Tamil urge turns p50 5.9 s. The small misses
+  (no coping step after a "can I?" question, figures worked out from goal percentages) are #80.
 
 ## 12. Delivery
 
