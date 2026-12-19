@@ -73,7 +73,7 @@ class ErrorKind(StrEnum):
     COOLING_DOWN = "cooling-down"
     BUDGET = "budget"
     NO_TIME = "no-time"
-    SLOW = "slow"  # timed out earlier in the same request (#63)
+    SLOW = "slow"  # timed out earlier in the request (#63), or its window is up (#79)
 
 
 # Failures that mean the settings are wrong, not that the provider is busy.
@@ -414,9 +414,17 @@ class Deadline:
     # steps, then the reply); a model that took the whole time limit once is
     # skipped for the rest, so a person isn't made to wait for it twice (#63).
     timed_out: set[str] = field(default_factory=set)
+    # Per provider: when its calls must end in this request. A provider past it
+    # is skipped, and its calls are cut off there (#79).
+    windows: dict[str, float] = field(default_factory=dict)
 
     def remaining(self) -> float:
         return self.seconds - (_clock() - self.started)
+
+    def limit_provider(self, provider: str, seconds: float) -> None:
+        """Gives `provider` only the next `seconds` of this request; the next
+        entries in the chain answer after that."""
+        self.windows[provider] = _clock() + seconds
 
 
 # --- results ----------------------------------------------------------------
@@ -887,6 +895,10 @@ async def complete(
         if entry.label in deadline.timed_out:
             attempts.append(Attempt(entry.label, ErrorKind.SLOW, "timed out earlier"))
             continue
+        window_end = deadline.windows.get(entry.provider)
+        if window_end is not None and window_end - _clock() < min(MIN_START_SECONDS, time_limit):
+            attempts.append(Attempt(entry.label, ErrorKind.SLOW, "its time in this request is up"))
+            continue
         # Cooldowns are per model: Groq's and Gemini's free limits are counted
         # per model, so one model's 429 doesn't rule out its siblings.
         now = _clock()
@@ -912,6 +924,8 @@ async def complete(
         budget.record(estimate)
 
         call_timeout = min(time_limit, deadline.remaining())
+        if window_end is not None:
+            call_timeout = min(call_timeout, window_end - _clock())
         started = _clock()
         try:
             if schema is not None and not tools:

@@ -430,6 +430,54 @@ async def test_a_model_that_timed_out_is_skipped_for_the_rest_of_the_request(
     assert (await gw.complete(USER, chain)).label == SEALION
 
 
+async def test_a_provider_window_cuts_its_calls_short_then_skips_it(
+    fake_ai: FakeAI, monkeypatch
+) -> None:
+    # #79: SEA-LION gets the first 12 s of a regional support turn.
+    seen: list[tuple[str, float]] = []
+    real = gw._call
+
+    async def spy(entry, messages, *, time_limit, **kwargs):
+        seen.append((entry.label, time_limit))
+        return await real(entry, messages, time_limit=time_limit, **kwargs)
+
+    def slow_answer():
+        fake_ai.clock.now += 8
+        return chat("sealion")
+
+    monkeypatch.setattr(gw, "_call", spy)
+    fake_ai.reply(SEALION, slow_answer).reply(GROQ_BIG, chat("big"))
+    chain = entries(SEALION, GROQ_BIG)
+    deadline = gw.Deadline(50)
+    deadline.limit_provider("sealion", 12)
+
+    first = await gw.complete(USER, chain, deadline=deadline)
+    assert first.label == SEALION
+    second = await gw.complete(USER, chain, deadline=deadline)  # 4 s left: not enough
+    assert second.label == GROQ_BIG
+    assert second.failed_before[0].kind == ErrorKind.SLOW
+    assert seen == [(SEALION, 12), (GROQ_BIG, 20)]  # cut at the window; 120b gets its usual
+
+
+async def test_a_provider_window_leaves_other_providers_and_requests_alone(
+    fake_ai: FakeAI, monkeypatch
+) -> None:
+    seen: list[float] = []
+    real = gw._call
+
+    async def spy(entry, messages, *, time_limit, **kwargs):
+        seen.append(time_limit)
+        return await real(entry, messages, time_limit=time_limit, **kwargs)
+
+    monkeypatch.setattr(gw, "_call", spy)
+    fake_ai.reply(SEALION, chat("sealion")).reply(GROQ_BIG, chat("big"))
+    limited = gw.Deadline(50)
+    limited.limit_provider("sealion", 12)
+    assert (await gw.complete(USER, entries(GROQ_BIG), deadline=limited)).label == GROQ_BIG
+    assert (await gw.complete(USER, entries(SEALION), deadline=gw.Deadline(50))).label == SEALION
+    assert seen == [20, 20]
+
+
 async def test_sealion_requests_per_minute_budget(fake_ai: FakeAI) -> None:
     fake_ai.reply(SEALION, chat("sealion")).reply(GEMINI, chat("gemini"))
     chain = entries(SEALION, GEMINI)
