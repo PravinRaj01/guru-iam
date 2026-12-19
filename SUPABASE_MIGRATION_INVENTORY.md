@@ -107,7 +107,7 @@ All 22 have `verify_jwt = false` in `supabase/config.toml`. The ones that call `
 | fitbit-auth | WearableData | FITBIT_CLIENT_ID, FITBIT_CLIENT_SECRET | yes | #10 (the Fitbit Web API is shut down, see below) |
 | get-vapid-key | hooks/usePushNotifications | VAPID_PUBLIC_KEY | no (public key) | #9 |
 | send-push-notification | TestNotificationButton, AdminPanel | VAPID_* (via `_shared/web-push.ts`) | **no** | #9 |
-| send-supporter-notification | **nothing calls it** | VAPID_* | **no** | #9 / #13 |
+| send-supporter-notification | **nothing calls it** | VAPID_* | **no** | #13 (not ported in #9: supporters have no push subscription) |
 | send-daily-reminder | cron | VAPID_* | cron | #9 |
 | send-milestone-alert | cron | VAPID_* | cron | #9 |
 | send-weekly-report | cron | VAPID_* | cron | #9 |
