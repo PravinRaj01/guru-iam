@@ -188,7 +188,12 @@ const AdminPanel = () => {
   });
 
   // Users for the test notification, with whether their notifications are on
-  const { data: pushUsers, isLoading: pushUsersLoading } = useQuery({
+  const {
+    data: pushUsers,
+    isLoading: pushUsersLoading,
+    isError: pushUsersFailed,
+    refetch: refetchPushUsers,
+  } = useQuery({
     queryKey: ["admin-push-users"],
     queryFn: () => apiClient.get<PushUser[]>("/admin/push/users"),
     enabled: isAdmin,
@@ -404,7 +409,15 @@ const AdminPanel = () => {
                   )}
                 </SelectContent>
               </Select>
-              {!pushUsersLoading && usersOn.length === 0 && (
+              {pushUsersFailed && (
+                <p className="text-sm text-red-700 dark:text-red-400">
+                  Couldn't load the user list.{" "}
+                  <button type="button" className="underline" onClick={() => refetchPushUsers()}>
+                    Try again
+                  </button>
+                </p>
+              )}
+              {!pushUsersLoading && !pushUsersFailed && usersOn.length === 0 && (
                 <p className="text-sm text-muted-foreground">
                   No one has notifications on yet, so there's no one to send a test to.
                 </p>
