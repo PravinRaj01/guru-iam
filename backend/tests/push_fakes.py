@@ -92,10 +92,21 @@ def service() -> Iterator[FakePushService]:
     push.set_transport(None)
 
 
-async def subscribe(client: httpx.AsyncClient, me: dict, browser: Browser) -> None:
+async def subscribe(
+    client: httpx.AsyncClient, me: dict, browser: Browser, *, discreet: bool = False
+) -> None:
+    """Turns on push for `me` in `browser`. Most tests check what a message
+    says, so this also turns discreet notifications off (they're on by
+    default, #76); pass discreet=True to keep them on."""
+    headers = {"Authorization": f"Bearer {me['access_token']}"}
     response = await client.post(
-        f"{API}/push/subscriptions",
-        headers={"Authorization": f"Bearer {me['access_token']}"},
-        json=browser.subscription(),
+        f"{API}/push/subscriptions", headers=headers, json=browser.subscription()
     )
     assert response.status_code == 204, response.text
+    if not discreet:
+        profile = (await client.get(f"{API}/profiles/me", headers=headers)).json()
+        prefs = {**(profile["notification_preferences"] or {}), "discreet_notifications": False}
+        response = await client.patch(
+            f"{API}/profiles/me", headers=headers, json={"notification_preferences": prefs}
+        )
+        assert response.status_code == 200, response.text

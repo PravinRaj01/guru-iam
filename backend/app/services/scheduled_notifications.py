@@ -229,6 +229,7 @@ class Due:
     dedupe_key: str
     message: dict[str, Any]
     subscription: PushSubscription
+    discreet: bool
 
 
 @dataclass
@@ -277,7 +278,16 @@ async def due(db: AsyncSession, now: datetime) -> list[Due]:
     found: list[Due] = []
     for profile, subscription in rows.all():
         for kind, key, message in await _due_for(db, profile, now):
-            found.append(Due(profile.id, kind, key, message, subscription))
+            found.append(
+                Due(
+                    profile.id,
+                    kind,
+                    key,
+                    message,
+                    subscription,
+                    push.discreet(profile.notification_preferences),
+                )
+            )
     return found
 
 
@@ -358,7 +368,7 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     async def send(item: Due) -> push.PushResult:
         async with slots:
             try:
-                return await push.send(item.subscription, item.message)
+                return await push.send(item.subscription, item.message, discreet=item.discreet)
             except Exception:
                 # One bad subscription (say, keys a push service would never
                 # accept) mustn't stop everyone else's.

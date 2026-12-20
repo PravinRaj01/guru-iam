@@ -109,7 +109,10 @@ async def push_test(body: AdminTestPush, admin: AdminUser, db: DbSession) -> Pus
     if subscription is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That user hasn't turned on notifications.")
     message = push.notification(TEST_TITLE, TEST_BODY, "/settings", {"type": "admin_test"})
-    result = await push.deliver(db, subscription, message)
+    prefs = await db.scalar(
+        select(Profile.notification_preferences).where(Profile.id == body.user_id)
+    )
+    result = await push.deliver(db, subscription, message, discreet=push.discreet(prefs))
     await db.commit()
     logger.info("Admin %s sent a test notification to %s: %s", admin.id, body.user_id, result)
     if result.gone:

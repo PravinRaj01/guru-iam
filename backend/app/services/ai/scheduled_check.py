@@ -270,7 +270,11 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     async def send(s: Saved) -> push.PushResult:
         async with slots:
             try:
-                return await push.send(s.candidate.subscription, s.message)
+                return await push.send(
+                    s.candidate.subscription,
+                    s.message,
+                    discreet=push.discreet(s.candidate.profile.notification_preferences),
+                )
             except Exception:
                 logger.exception("Scheduled check-in push failed")
                 return push.PushResult(0, sent=False, gone=False)

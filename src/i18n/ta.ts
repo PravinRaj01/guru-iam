@@ -215,6 +215,8 @@ export const ta: Record<TranslationKey, string> = {
   "settings.pushNotifications": "புஷ் அறிவிப்புகள்",
   "settings.pushNotSupported": "இந்த உலாவியில் ஆதரிக்கப்படவில்லை",
   "settings.pushEnabled": "மேலே உள்ள அனைத்து அறிவிப்புகளையும் பெற இயக்கவும்",
+  "settings.discreet": "மறைவான அறிவிப்புகள்",
+  "settings.discreetDesc": "பூட்டுத் திரையில் \"செயலியில் உங்களுக்குப் புதிதாக ஒன்று உள்ளது\" என்று மட்டுமே தெரியும். விவரங்களைப் பார்க்கத் தட்டவும்.",
   "settings.enablePush": "புஷ் அறிவிப்புகளை இயக்கு",
   "settings.pushEnabledMsg": "புஷ் அறிவிப்புகள் இயக்கப்பட்டுள்ளன. மேலே நீங்கள் இயக்கிய அறிவிப்புகளைப் பெறுவீர்கள்.",
   "settings.saveNotifications": "அறிவிப்பு விருப்பங்களை சேமி",

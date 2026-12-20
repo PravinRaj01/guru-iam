@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.services import push
 from tests.conftest import bearer, signup
 from tests.push_fakes import API, Browser, FakePushService, subscribe
 
@@ -112,3 +113,20 @@ async def test_without_push_keys_its_503(client: httpx.AsyncClient, engine: Asyn
     admin = await _admin(client, engine)
     response = await client.post(TEST, headers=bearer(admin), json={"user_id": admin["user"]["id"]})
     assert response.status_code == 503
+
+
+async def test_an_admin_test_respects_the_users_discreet_setting(
+    client: httpx.AsyncClient, engine: AsyncEngine, vapid, service: FakePushService
+) -> None:
+    admin = await _admin(client, engine)
+    member, browser = await signup(client), Browser.unique()
+    await subscribe(client, member, browser, discreet=True)
+
+    response = await client.post(
+        TEST, headers=bearer(admin), json={"user_id": member["user"]["id"]}
+    )
+
+    assert response.status_code == 200, response.text
+    [message] = service.received(browser)
+    assert (message["title"], message["body"]) == (push.DISCREET_TITLE, push.DISCREET_BODY)
+    assert message["url"] == "/settings"

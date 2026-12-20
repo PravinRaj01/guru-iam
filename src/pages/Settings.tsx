@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Bell, User, Shield, LogOut, Sparkles, Info, RefreshCw, Trash2, AlertTriangle, Gamepad2, CheckCircle2, Loader2, Globe, Brain, Moon, MessageCircle } from "lucide-react";
+import { Bell, User, Shield, LogOut, Sparkles, Info, RefreshCw, Trash2, AlertTriangle, Gamepad2, CheckCircle2, Loader2, Globe, Brain, Moon, MessageCircle, EyeOff } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useBackground } from "@/contexts/BackgroundContext";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -71,6 +71,8 @@ const Settings = () => {
   const [quietHoursStart, setQuietHoursStart] = useState("22:00");
   const [quietHoursEnd, setQuietHoursEnd] = useState("08:00");
   const [chatHeadEnabled, setChatHeadEnabled] = useState(false);
+  // On unless turned off: no recovery words on the lock screen by default (#76).
+  const [discreetNotifications, setDiscreetNotifications] = useState(true);
 
   // Comprehensive timezone list grouped by region
   const COMMON_TIMEZONES = [
@@ -230,6 +232,7 @@ const Settings = () => {
           setQuietHoursStart(notifPrefs.quiet_hours_start || "22:00");
           setQuietHoursEnd(notifPrefs.quiet_hours_end || "08:00");
           setChatHeadEnabled(notifPrefs.chat_head_enabled ?? false);
+          setDiscreetNotifications(notifPrefs.discreet_notifications ?? true);
         }
       }
       
@@ -298,6 +301,7 @@ const Settings = () => {
             quiet_hours_start: quietHoursStart,
             quiet_hours_end: quietHoursEnd,
             chat_head_enabled: chatHeadEnabled,
+            discreet_notifications: discreetNotifications,
           },
         });
 
@@ -717,6 +721,23 @@ const Settings = () => {
                   checked={isSubscribed} 
                   onCheckedChange={handlePushToggle}
                   disabled={!isSupported || pushLoading}
+                  className="shrink-0"
+                />
+              </div>
+
+              {/* How pushes look on the lock screen; saved with the button below. */}
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-0.5 min-w-0">
+                  <Label htmlFor="discreet-notifications" className="flex items-center gap-2">
+                    <EyeOff className="h-4 w-4" />
+                    {t("settings.discreet")}
+                  </Label>
+                  <p className="text-sm text-muted-foreground">{t("settings.discreetDesc")}</p>
+                </div>
+                <Switch
+                  id="discreet-notifications"
+                  checked={discreetNotifications}
+                  onCheckedChange={setDiscreetNotifications}
                   className="shrink-0"
                 />
               </div>

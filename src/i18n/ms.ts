@@ -215,6 +215,8 @@ export const ms: Record<TranslationKey, string> = {
   "settings.pushNotifications": "Pemberitahuan Tolak",
   "settings.pushNotSupported": "Tidak disokong dalam pelayar ini",
   "settings.pushEnabled": "Aktifkan untuk menerima semua pemberitahuan di atas",
+  "settings.discreet": "Pemberitahuan berhemah",
+  "settings.discreetDesc": "Skrin kunci hanya menunjukkan \"Anda ada sesuatu yang baharu dalam aplikasi\". Ketik untuk melihat butirannya.",
   "settings.enablePush": "Aktifkan Pemberitahuan Tolak",
   "settings.pushEnabledMsg": "Pemberitahuan tolak diaktifkan. Anda akan menerima pemberitahuan yang anda aktifkan di atas.",
   "settings.saveNotifications": "Simpan Pilihan Pemberitahuan",

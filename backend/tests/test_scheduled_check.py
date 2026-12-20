@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.config import settings
-from app.services import llm_gateway
+from app.services import llm_gateway, push
 from app.services.ai import proactive, scheduled_check
 from tests.ai_fakes import FakeAI, chat
 from tests.conftest import bearer
@@ -57,6 +57,7 @@ async def struggling(
     relapses: int = 0,
     prefs: dict | None = None,
     pseudonym: str = "Sam",
+    discreet: bool = False,
 ) -> tuple[dict, Browser]:
     """A subscribed user with strong urges today: a score of 0.5. One relapse
     makes it urgent (0.85); two make it critical."""
@@ -65,7 +66,7 @@ async def struggling(
     for days_ago in (3, 40)[:relapses]:
         await _relapse(engine, me, days_ago)
     browser = Browser.unique()
-    await subscribe(client, me, browser)
+    await subscribe(client, me, browser, discreet=discreet)
     return me, browser
 
 
@@ -441,3 +442,18 @@ async def test_gone_subscriptions_are_removed_and_failed_pushes_kept(
     # A failed push isn't retried; the check-in shows on the dashboard anyway.
     assert await subscriptions(engine, down) == [unlucky.endpoint]
     assert len(await interventions(engine, down)) == 1
+
+
+async def test_a_discreet_check_in_push_hides_the_coachs_words(
+    client, engine, fake_ai: FakeAI, service: FakePushService, run
+) -> None:
+    fake_ai.reply(GEMINI, chat(REPLY))
+    me, browser = await struggling(client, engine, discreet=True)
+
+    await run()
+
+    [message] = service.received(browser)
+    assert (message["title"], message["body"]) == (push.DISCREET_TITLE, push.DISCREET_BODY)
+    assert REPLY[:20] not in str(message)
+    [conversation] = await messages(engine, me)
+    assert message["url"] == f"/ai-agent?conversation={conversation['id']}"

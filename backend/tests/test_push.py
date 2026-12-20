@@ -273,3 +273,43 @@ def test_the_generator_adds_a_working_pair_once(tmp_path) -> None:
     assert second.returncode == 1  # a new pair would stop every subscription
     again = dict(line.split("=", 1) for line in env.read_text(encoding="utf-8").splitlines())
     assert again == values
+
+
+# --- discreet notifications (#76) --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("preferences", "expected"),
+    [
+        (None, True),  # on unless turned off
+        ({}, True),
+        ({"discreet_notifications": True}, True),
+        ({"discreet_notifications": False}, False),
+        ({"discreet_notifications": "no"}, True),  # anything but false keeps it on
+        (["not", "a", "dict"], True),
+    ],
+)
+def test_discreet_is_on_unless_turned_off(preferences: object, expected: bool) -> None:
+    assert push.discreet(preferences) is expected
+
+
+def test_the_discreet_text_says_nothing_about_recovery() -> None:
+    text = f"{push.DISCREET_TITLE} {push.DISCREET_BODY}".lower()
+    for word in ("sober", "relapse", "urge", "recovery", "craving", "coach", "streak", "day"):
+        assert word not in text
+
+
+async def test_a_discreet_test_push_hides_its_text_but_keeps_the_link(
+    client: httpx.AsyncClient, vapid: ec.EllipticCurvePrivateKey, service: FakePushService
+) -> None:
+    browser = Browser()
+    me = await signup(client)
+    await subscribe(client, me, browser, discreet=True)
+
+    response = await client.post(f"{API}/push/test", headers=bearer(me), json={})
+
+    assert response.status_code == 200
+    [message] = service.received(browser)
+    assert (message["title"], message["body"]) == (push.DISCREET_TITLE, push.DISCREET_BODY)
+    assert message["url"] == "/settings"
+    assert message["data"] == {"type": "test"}
