@@ -213,6 +213,8 @@ export const en = {
   "settings.pushNotifications": "Push Notifications",
   "settings.pushNotSupported": "Not supported in this browser",
   "settings.pushEnabled": "Enable to receive all the above notifications",
+  "settings.discreet": "Discreet notifications",
+  "settings.discreetDesc": "The lock screen only shows \"You have something new in the app\". Tap to see the details.",
   "settings.enablePush": "Enable Push Notifications",
   "settings.pushEnabledMsg": "Push notifications are enabled. You'll receive the notifications you've enabled above.",
   "settings.saveNotifications": "Save Notification Preferences",
