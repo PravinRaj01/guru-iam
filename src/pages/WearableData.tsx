@@ -1,8 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createBiometricLog, listBiometricLogs, type BiometricReading } from "@/services/wearablesService";
 import { analyzeBiometrics, type BiometricsAnalysis } from "@/services/aiService";
-import { auth } from "@/services/authService";
-import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { Heart, Moon, Footprints, Brain, Activity, Watch, TrendingUp, AlertTriangle, Link2, Loader2, CheckCircle } from "lucide-react";
+import { Heart, Moon, Footprints, Brain, Activity, TrendingUp, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { GoogleHealthCard } from "@/components/wearables/GoogleHealthCard";
 
 export default function WearableData() {
   const { toast } = useToast();
@@ -32,21 +31,6 @@ export default function WearableData() {
   const [analysis, setAnalysis] = useState<BiometricsAnalysis | null>(null);
   // One click saves the reading, then asks for its analysis.
   const [stage, setStage] = useState<"saving" | "analyzing" | null>(null);
-  const [connecting, setConnecting] = useState(false);
-  const [disconnecting, setDisconnecting] = useState(false);
-
-  // Check if Fitbit is connected
-  const { data: profile } = useQuery({
-    queryKey: ["profile-wearable"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return null;
-      const data = await getMyProfile().catch(() => null);
-      return data;
-    },
-  });
-
-  const isFitbitConnected = (profile?.privacy_settings as any)?.fitbit_connected === true;
 
   const { data: recentLogs } = useQuery({
     queryKey: ["biometric-logs"],
@@ -103,59 +87,6 @@ export default function WearableData() {
     },
   });
 
-  const syncFitbitMutation = useMutation({
-    mutationFn: async () => {
-      const { data: { session } } = await auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/fitbit-auth?action=sync`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to sync Fitbit data");
-      }
-      return response.json();
-    },
-    onSuccess: (data) => {
-      // Invalidate all biometric queries including the dashboard health status card
-      queryClient.invalidateQueries({ queryKey: ["biometric-logs"] });
-      queryClient.invalidateQueries({ queryKey: ["health-status-biometrics"] });
-      const d = data.data;
-      const parts: string[] = [];
-      if (d?.steps) parts.push(`${d.steps} steps`);
-      if (d?.sleep_hours) parts.push(`${d.sleep_hours.toFixed(1)}h sleep`);
-      if (d?.heart_rate) parts.push(`${d.heart_rate} bpm`);
-      toast({
-        title: "Fitbit Synced!",
-        description: parts.length > 0 ? `Latest data: ${parts.join(", ")}` : "Data synced successfully.",
-      });
-    },
-    onError: (error: any) => {
-      const message = error?.message || "Could not sync Fitbit data.";
-      const needsReconnect = message.includes("not connected") || message.includes("reconnect");
-      // If sync fails due to disconnection, refresh the profile state
-      if (needsReconnect) {
-        queryClient.invalidateQueries({ queryKey: ["profile-wearable"] });
-      }
-      toast({
-        title: "Sync Failed",
-        description: needsReconnect 
-          ? "Your Fitbit connection needs to be refreshed. Please disconnect and reconnect."
-          : message,
-        variant: "destructive",
-      });
-    },
-  });
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     submitMutation.mutate({
@@ -167,134 +98,6 @@ export default function WearableData() {
       blood_oxygen: formData.blood_oxygen ? parseFloat(formData.blood_oxygen) : null,
       notes: formData.notes || null,
     });
-  };
-
-  // Handle Fitbit OAuth callback
-  const fitbitCallbackMutation = useMutation({
-    mutationFn: async (code: string) => {
-      const { data: { session } } = await auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      const callbackUrl = `${window.location.origin}/wearables`;
-
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/fitbit-auth?action=callback`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ code, callbackUrl }),
-        }
-      );
-
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Failed to complete Fitbit authorization");
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["profile-wearable"] });
-      toast({
-        title: "Fitbit Connected!",
-        description: "Your Fitbit account has been successfully linked. Click 'Sync Now' to get your latest data.",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Connection Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Check for OAuth callback on mount
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const code = urlParams.get('code');
-    
-    if (code) {
-      // Clean URL immediately
-      window.history.replaceState({}, '', '/wearables');
-      // Exchange code for token
-      fitbitCallbackMutation.mutate(code);
-    }
-  }, []);
-
-  const handleConnectFitbit = async () => {
-    setConnecting(true);
-    try {
-      const { data: { session } } = await auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      const callbackUrl = `${window.location.origin}/wearables`;
-
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/fitbit-auth?action=authorize`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ callbackUrl }),
-        }
-      );
-
-      if (!response.ok) throw new Error("Failed to initiate Fitbit connection");
-      
-      const { authUrl } = await response.json();
-      
-      // Redirect to Fitbit authorization page
-      window.location.href = authUrl;
-
-    } catch (error: any) {
-      toast({
-        title: "Connection Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-      setConnecting(false);
-    }
-  };
-
-  const handleDisconnectFitbit = async () => {
-    setDisconnecting(true);
-    try {
-      const { data: { session } } = await auth.getSession();
-      if (!session) throw new Error("Not authenticated");
-
-      const response = await fetch(
-        `https://jivpbjhroujuoatdqtpx.supabase.co/functions/v1/fitbit-auth?action=disconnect`,
-        {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${session.access_token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) throw new Error("Failed to disconnect Fitbit");
-
-      // Invalidate all related queries to reflect disconnected state everywhere
-      queryClient.invalidateQueries({ queryKey: ["profile-wearable"] });
-      queryClient.invalidateQueries({ queryKey: ["health-status-biometrics"] });
-      queryClient.invalidateQueries({ queryKey: ["biometric-logs"] });
-      toast({
-        title: "Fitbit Disconnected",
-        description: "Your Fitbit account has been unlinked. You can reconnect anytime.",
-      });
-    } catch (error: any) {
-      toast({
-        title: "Disconnect Failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setDisconnecting(false);
-    }
   };
 
   const getSeverityColor = (severity: string) => {
@@ -311,111 +114,7 @@ export default function WearableData() {
 
       <main className="flex-1 p-4 lg:p-6 overflow-auto">
         <div className="max-w-6xl mx-auto space-y-6">
-          {/* Wearable Connection Section */}
-          <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-transparent">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Link2 className="h-5 w-5 text-primary" />
-                Connect Your Wearable
-              </CardTitle>
-              <CardDescription>
-                Sync data automatically from your fitness tracker
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Fitbit */}
-                <div className={`p-4 rounded-xl border-2 transition-all ${
-                  isFitbitConnected 
-                    ? 'border-green-500 bg-green-500/10' 
-                    : 'border-border hover:border-primary/50'
-                }`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-10 w-10 rounded-lg bg-[#00B0B9] flex items-center justify-center">
-                        <span className="text-white font-bold text-sm">Fit</span>
-                      </div>
-                      <span className="font-medium">Fitbit</span>
-                    </div>
-                    {isFitbitConnected && (
-                      <CheckCircle className="h-5 w-5 text-green-500" />
-                    )}
-                  </div>
-                  {isFitbitConnected ? (
-                    <div className="space-y-2">
-                      <Badge variant="secondary" className="bg-green-500/20 text-green-700">
-                        Connected
-                      </Badge>
-                      <Button 
-                        size="sm" 
-                        className="w-full"
-                        onClick={() => syncFitbitMutation.mutate()}
-                        disabled={syncFitbitMutation.isPending}
-                      >
-                        {syncFitbitMutation.isPending ? (
-                          <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Syncing...</>
-                        ) : (
-                          "Sync Now"
-                        )}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="w-full text-destructive hover:text-destructive"
-                        onClick={handleDisconnectFitbit}
-                        disabled={disconnecting}
-                      >
-                        {disconnecting ? (
-                          <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Disconnecting...</>
-                        ) : (
-                          "Disconnect"
-                        )}
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button 
-                      size="sm" 
-                      className="w-full"
-                      onClick={handleConnectFitbit}
-                      disabled={connecting}
-                    >
-                      {connecting ? (
-                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Connecting...</>
-                      ) : (
-                        "Connect"
-                      )}
-                    </Button>
-                  )}
-                </div>
-
-                {/* Apple Health - Coming Soon */}
-                <div className="p-4 rounded-xl border-2 border-border/50 opacity-60">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-pink-500 to-red-500 flex items-center justify-center">
-                        <Heart className="h-5 w-5 text-white" />
-                      </div>
-                      <span className="font-medium">Apple Health</span>
-                    </div>
-                  </div>
-                  <Badge variant="outline">Coming Soon</Badge>
-                </div>
-
-                {/* Google Fit - Coming Soon */}
-                <div className="p-4 rounded-xl border-2 border-border/50 opacity-60">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-blue-500 to-green-500 flex items-center justify-center">
-                        <Activity className="h-5 w-5 text-white" />
-                      </div>
-                      <span className="font-medium">Google Fit</span>
-                    </div>
-                  </div>
-                  <Badge variant="outline">Coming Soon</Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <GoogleHealthCard />
 
           <Tabs defaultValue="manual" className="w-full">
             <TabsList className="grid w-full grid-cols-2">
@@ -581,13 +280,13 @@ export default function WearableData() {
                     </p>
                   ) : (
                     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-                      {recentLogs?.map((log: any) => (
+                      {recentLogs?.map((log) => (
                         <div key={log.id} className="p-3 rounded-lg bg-muted/30 text-center space-y-1">
                           <p className="text-xs text-muted-foreground font-medium">
                             {new Date(log.logged_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
                           </p>
                           <Badge variant="outline" className="text-xs">
-                            {log.source === 'fitbit' ? '⌚ Fitbit' : '✍️ Manual'}
+                            {log.source === 'google_health' ? '⌚ Google Health' : log.source === 'fitbit' ? '⌚ Fitbit' : '✍️ Manual'}
                           </Badge>
                           {log.sleep_hours && (
                             <p className="text-sm">😴 {log.sleep_hours}h</p>
