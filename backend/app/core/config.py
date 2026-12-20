@@ -136,6 +136,17 @@ class Settings(BaseSettings):
     # token. The /cron routes answer 503 until it's set.
     cron_secret: str = ""
 
+    # Wearables through the Google Health API (services/google_health.py;
+    # MIGRATION_PLAN.md §8a). The OAuth client comes from the Google Cloud
+    # console; the redirect URI is the frontend's /wearables page and must be
+    # listed on that client. HEALTH_TOKEN_KEY encrypts the stored Google tokens:
+    # any long random string. The /wearables/google routes answer 503 until all
+    # four are set. Changing the key means every user connects again.
+    google_health_client_id: str = ""
+    google_health_client_secret: str = ""
+    google_health_redirect_uri: str = ""
+    health_token_key: str = ""
+
     @field_validator("opik_url", "opik_project_name", mode="before")
     @classmethod
     def _blank_opik_text_uses_default(cls, v: object, info) -> object:

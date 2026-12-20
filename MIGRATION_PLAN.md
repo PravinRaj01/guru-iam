@@ -207,14 +207,20 @@ Users can untick scopes on Google's consent screen. The callback records the sco
 
 | `biometric_logs` column | Fitbit (old) | Google Health API (new) |
 |---|---|---|
-| `heart_rate` | resting heart rate, `activities/heart` | `users/me/dataTypes/daily-resting-heart-rate/dataPoints`, filter `daily_resting_heart_rate.date` = that day |
-| `hrv` | `hrv` → `dailyRmssd` | `daily-heart-rate-variability`, filter on `date` |
-| `steps` | `activities` summary | `steps/dataPoints:dailyRollUp` for that day → `countSum` |
-| `sleep_hours` | `sleep` summary → `totalMinutesAsleep` | `sleep/dataPoints:reconcile`, sessions whose `interval.civil_end_time` falls on that day, asleep time summed |
-| `blood_oxygen` | not fetched | `daily-oxygen-saturation`, filter on `date` (new; the column already exists) |
+| `heart_rate` | resting heart rate, `activities/heart` | `GET users/me/dataTypes/daily-resting-heart-rate/dataPoints`, filter on `daily_resting_heart_rate.date` → `dailyRestingHeartRate.beatsPerMinute` |
+| `hrv` | `hrv` → `dailyRmssd` | `daily-heart-rate-variability`, filter on `date` → `dailyHeartRateVariability.averageHeartRateVariabilityMilliseconds` (RMSSD), rounded |
+| `steps` | `activities` summary | `POST steps/dataPoints:dailyRollUp`, `range` = that civil day, `windowSizeDays: 1` → `rollupDataPoints[].steps.countSum` |
+| `sleep_hours` | `sleep` summary → `totalMinutesAsleep` | `GET sleep/dataPoints:reconcile`, filter on `sleep.interval.civil_end_time` → `sleep.summary.minutesAsleep`, summed over that day's sessions (naps included) |
+| `blood_oxygen` | not fetched | `daily-oxygen-saturation`, filter on `date` → `dailyOxygenSaturation.averagePercentage` (new; the column already exists) |
 | `source` | `fitbit` | `google_health` |
 
-The value field names inside each data point (for example the resting-heart-rate and sleep-stage fields) are **checked against Google's data-type reference when this part is built**, then pinned in tests with recorded sample responses. Today every sync inserts a new row. The port updates the user's `google_health` row for that day if one exists, so syncing twice doesn't make duplicates.
+Checked against Google's REST reference (developers.google.com/health/reference/rest/v4) in #10 and pinned in `tests/test_google_health.py`:
+- Filters allow only `>=` and `<`, so one day is `daily_resting_heart_rate.date >= "D" AND daily_resting_heart_rate.date < "D+1"`. An `=` filter returns 400.
+- int64 values (`beatsPerMinute`, `countSum`, the sleep minutes) arrive as strings.
+- Google dates daily SpO2 by the UTC day the night ended, which can be the day before the user's local date. The SpO2 query covers D-1 to D and takes the newest value.
+- Reconciled sleep points carry `dataPointName`, not `name`.
+
+Today every sync inserts a new row. The port updates the user's `google_health` row for that day if one exists, so syncing twice doesn't make duplicates. A day with no data writes nothing.
 
 **Storage.** A new table replaces `fitbit_tokens`:
 
@@ -222,22 +228,22 @@ The value field names inside each data point (for example the resting-heart-rate
 health_connections  user_id uuid PK → users ON DELETE CASCADE,
                     provider text default 'google_health',
                     health_user_id text,          -- from GET /v4/users/me/identity
-                    refresh_token_enc bytea,      -- Fernet, key HEALTH_TOKEN_KEY
-                    access_token_enc bytea, access_token_expires_at timestamptz,
+                    refresh_token_enc text,       -- Fernet, key HEALTH_TOKEN_KEY
+                    access_token_enc text, access_token_expires_at timestamptz,
                     granted_scopes text[], status text  -- 'active' | 'needs_reconnect'
                     connected_at, last_synced_at, updated_at
 ```
 
-Tokens are encrypted at rest (`fitbit_tokens` stored them in plain text). `fitbit_tokens` is **not copied** in the data migration, because its token is dead. Connection state comes from this table, not from `profiles.privacy_settings.fitbit_connected`.
+Tokens are encrypted at rest (`fitbit_tokens` stored them in plain text). They're stored as Fernet text, like the keys in `user_ai_models`. A token that no longer decrypts (the key changed) counts as `needs_reconnect`. `fitbit_tokens` is **not copied** in the data migration, because its token is dead. Connection state comes from this table, not from `profiles.privacy_settings.fitbit_connected`.
 
 **Routes** (`/api/v1/wearables`, all `require_user`):
 
 | Route | Behaviour |
 |---|---|
-| `GET /wearables/connection` | `{connected, status, granted_scopes, last_synced_at}` |
+| `GET /wearables/connection` | `{available, connected, status, granted_scopes, readings, connected_at, last_synced_at}`. `available` is false until the four env values are set; `readings` lists what the granted scopes allow |
 | `POST /wearables/google/authorize` | returns the Google consent URL: `accounts.google.com/o/oauth2/v2/auth`, `access_type=offline`, `prompt=consent`, the scopes above, the fixed redirect URI from env, and a signed `state` (user id, nonce, 10-minute expiry). Today's function takes the redirect URL from the browser; the port doesn't |
 | `POST /wearables/google/callback` `{code, state}` | checks that `state` is valid and belongs to the signed-in user; exchanges the code at `oauth2.googleapis.com/token`; calls `GET /v4/users/me/identity` for `healthUserId`. `ACCOUNT_NOT_LINKED` returns 409 with a clear message. Stores the encrypted tokens and granted scopes |
-| `POST /wearables/sync` | refreshes the access token if it's expired; fetches the data above in parallel with httpx; writes `biometric_logs`. `invalid_grant` sets `needs_reconnect` and returns 409. `MISSING_OAUTH_SCOPE` (403) skips that data type. 429 or 503 from Google returns 503 with retry advice |
+| `POST /wearables/sync` | refreshes the access token if it's expired; fetches the data above in parallel with httpx; writes `biometric_logs` and returns `{day, reading, skipped, last_synced_at}`. A 401 on a data call refreshes once and tries again. `invalid_grant` sets `needs_reconnect` and returns 409. `MISSING_OAUTH_SCOPE` (403) skips that data type. 429 or 5xx from Google returns 503 with retry advice |
 | `DELETE /wearables/connection` | revokes the token at `oauth2.googleapis.com/revoke`, then deletes the row |
 
 **Frontend** (`pages/WearableData.tsx`, with the `ux-laws` check): "Connect Google Health" replaces "Connect Fitbit", with one line saying Fitbit users reconnect through Google. Google redirects back to `/wearables?code&state`, and the page posts both to the callback route. The status comes from `GET /wearables/connection`. A `needs_reconnect` state shows a reconnect button.
@@ -251,7 +257,7 @@ Tokens are encrypted at rest (`fitbit_tokens` stored them in plain text). `fitbi
 
 **Env:** `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `GOOGLE_HEALTH_REDIRECT_URI`, `HEALTH_TOKEN_KEY`. These replace `FITBIT_CLIENT_ID` and `FITBIT_CLIENT_SECRET`.
 
-**Tests** (Google mocked with `respx`):
+**Tests** (Google faked with an httpx mock transport, `tests/test_google_health.py`):
 - a `state` that is tampered with, expired, or belongs to another user → 400
 - the code exchange stores encrypted tokens
 - an expired access token is refreshed

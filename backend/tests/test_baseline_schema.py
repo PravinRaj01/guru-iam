@@ -19,6 +19,7 @@ EXPECTED_TABLES = {
     "online_members", "profiles", "push_subscriptions", "reflections", "relapses",
     "supporters", "triggers", "user_achievements", "user_roles",
     "users", "refresh_tokens", "login_attempts", "user_ai_models",
+    "health_connections",
 }  # fmt: skip
 
 

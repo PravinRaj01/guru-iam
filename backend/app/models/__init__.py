@@ -18,7 +18,7 @@ from app.models.recovery import (
     Trigger,
 )
 from app.models.users import AppRole, LoginAttempt, RefreshToken, User, UserRole
-from app.models.wearables import BiometricLog
+from app.models.wearables import BiometricLog, HealthConnection
 
 __all__ = [
     "Base",
@@ -27,6 +27,7 @@ __all__ = [
     "Achievement",
     "AppRole",
     "BiometricLog",
+    "HealthConnection",
     "ChatMessage",
     "CheckIn",
     "CommunityComment",

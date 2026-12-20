@@ -1,8 +1,8 @@
 """Biometric readings. Written by the wearable sync (Google Health API from
 Part 8, MIGRATION_PLAN.md §8a); Fitbit wrote them before its API shut down.
 
-`fitbit_tokens` is not part of the baseline: its tokens are dead, and Part 8
-adds `health_connections` in its own migration.
+`fitbit_tokens` is not part of the baseline: its tokens are dead. Part 8
+replaces it with `health_connections` (migration 0006).
 """
 
 import uuid
@@ -10,10 +10,10 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Numeric, Text, func, text
-from sqlalchemy.dialects.postgresql import TIMESTAMP, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, UUIDPk, created_at_required
+from app.db.base import Base, UUIDPk, created_at_required, updated_at_required
 
 
 class BiometricLog(UUIDPk, Base):
@@ -38,3 +38,33 @@ class BiometricLog(UUIDPk, Base):
         TIMESTAMP(timezone=True), server_default=func.now()
     )
     created_at: Mapped[datetime] = created_at_required()
+
+
+class HealthConnection(Base):
+    """A user's link to the Google Health API (MIGRATION_PLAN.md §8a), one per
+    user. Both tokens are Fernet-encrypted with HEALTH_TOKEN_KEY. `status` is
+    `needs_reconnect` once Google refuses the refresh token; the user then goes
+    through Google's consent screen again."""
+
+    __tablename__ = "health_connections"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'needs_reconnect')", name="valid_health_status"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    provider: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'google_health'::text")
+    )
+    health_user_id: Mapped[str | None] = mapped_column(Text)
+    refresh_token_enc: Mapped[str] = mapped_column(Text, nullable=False)
+    access_token_enc: Mapped[str | None] = mapped_column(Text)
+    access_token_expires_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    granted_scopes: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'::text"))
+    connected_at: Mapped[datetime] = created_at_required()
+    last_synced_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    updated_at: Mapped[datetime] = updated_at_required()

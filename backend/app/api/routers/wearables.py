@@ -1,18 +1,35 @@
-"""Biometric readings (Part 3, #5).
+"""Biometric readings (Part 3, #5) and the Google Health connection (Part 8, #10).
 
 Users list and add only their own readings. Readings from a device are
-written by the wearable sync (#10), not through these routes.
+written by the sync below, not through /biometric-logs. MIGRATION_PLAN.md §8a
+has the design.
 """
 
-from datetime import datetime
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
-from app.models.wearables import BiometricLog
-from app.schemas.wearables import BiometricLogCreate, BiometricLogRead
+from app.models.profile import Profile
+from app.models.wearables import BiometricLog, HealthConnection
+from app.schemas.wearables import (
+    BiometricLogCreate,
+    BiometricLogRead,
+    GoogleAuthorizeRead,
+    GoogleCallback,
+    HealthConnectionRead,
+    SyncRead,
+)
+from app.services import google_health as gh
+from app.services.recovery import user_zone
+
+SOURCE = "google_health"
+NOT_CONNECTED = "Connect Google Health first."
 
 router = APIRouter(tags=["wearables"])
 
@@ -49,3 +66,200 @@ async def create_biometric_log(
     await db.commit()
     await db.refresh(log)
     return log
+
+
+# --- Google Health connection (#10) -----------------------------------------
+
+
+def _http(error: gh.HealthError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+def _read(connection: HealthConnection | None) -> HealthConnectionRead:
+    if connection is None:
+        return HealthConnectionRead(available=gh.configured(), connected=False)
+    scopes = list(connection.granted_scopes or [])
+    return HealthConnectionRead(
+        available=gh.configured(),
+        connected=True,
+        status=connection.status,
+        granted_scopes=scopes,
+        readings=[name for name, scope in gh.READING_SCOPES.items() if scope in scopes],
+        connected_at=connection.connected_at,
+        last_synced_at=connection.last_synced_at,
+    )
+
+
+async def _connection(
+    db: AsyncSession, user_id: uuid.UUID, *, lock: bool = False
+) -> HealthConnection | None:
+    query = select(HealthConnection).where(HealthConnection.user_id == user_id)
+    return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def _access_token(
+    db: AsyncSession, connection: HealthConnection, now: datetime, *, force: bool = False
+) -> str:
+    """The stored access token while it's fresh, else a refreshed one (saved)."""
+    expires = connection.access_token_expires_at
+    if not force and connection.access_token_enc and expires and expires - gh.EXPIRY_MARGIN > now:
+        return gh.decrypt(connection.access_token_enc)
+    tokens = await gh.refresh(gh.decrypt(connection.refresh_token_enc), now)
+    connection.access_token_enc = gh.encrypt(tokens.access_token)
+    connection.access_token_expires_at = tokens.expires_at
+    if tokens.refresh_token:
+        connection.refresh_token_enc = gh.encrypt(tokens.refresh_token)
+    if tokens.scopes:
+        connection.granted_scopes = tokens.scopes
+    await db.commit()
+    return tokens.access_token
+
+
+@router.get("/wearables/connection", response_model=HealthConnectionRead)
+async def get_connection(current_user: CurrentUser, db: DbSession) -> HealthConnectionRead:
+    return _read(await _connection(db, current_user.id))
+
+
+@router.post("/wearables/google/authorize", response_model=GoogleAuthorizeRead)
+async def google_authorize(current_user: CurrentUser) -> GoogleAuthorizeRead:
+    """Google's consent page for this user. The browser goes there, and Google
+    sends it back to /wearables with `code` and `state`."""
+    try:
+        return GoogleAuthorizeRead(url=gh.consent_url(current_user.id))
+    except gh.HealthError as error:
+        raise _http(error) from error
+
+
+@router.post("/wearables/google/callback", response_model=HealthConnectionRead)
+async def google_callback(
+    payload: GoogleCallback, current_user: CurrentUser, db: DbSession
+) -> HealthConnectionRead:
+    now = datetime.now(UTC)
+    try:
+        gh.require_configured()
+        gh.check_state(payload.state, current_user.id)
+        tokens = await gh.exchange_code(payload.code, now)
+        try:
+            health_user_id = await gh.health_user_id(tokens.access_token)
+        except gh.TokenRejected as exc:
+            raise gh.HealthError(
+                "Google didn't accept that sign-in. Try connecting again.", 400
+            ) from exc
+        refresh_enc = gh.encrypt(tokens.refresh_token or "")
+        access_enc = gh.encrypt(tokens.access_token)
+    except gh.HealthError as error:
+        raise _http(error) from error
+
+    connection = await _connection(db, current_user.id, lock=True)
+    if connection is None:
+        connection = HealthConnection(user_id=current_user.id)
+        db.add(connection)
+    connection.health_user_id = health_user_id or None
+    connection.refresh_token_enc = refresh_enc
+    connection.access_token_enc = access_enc
+    connection.access_token_expires_at = tokens.expires_at
+    connection.granted_scopes = tokens.scopes
+    connection.status = "active"
+    connection.connected_at = now
+    try:
+        await db.commit()
+    except IntegrityError as exc:  # the same user connecting twice at once
+        await db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Already connecting. Refresh the page."
+        ) from exc
+    return _read(connection)
+
+
+async def _mark_reconnect(db: AsyncSession, connection: HealthConnection) -> HTTPException:
+    connection.status = "needs_reconnect"
+    connection.access_token_enc = None
+    connection.access_token_expires_at = None
+    await db.commit()
+    return HTTPException(status.HTTP_409_CONFLICT, gh.RECONNECT)
+
+
+@router.post("/wearables/sync", response_model=SyncRead)
+async def sync(current_user: CurrentUser, db: DbSession) -> SyncRead:
+    """Today's readings (the user's local day) into one `google_health` row:
+    a second sync the same day updates that row instead of adding one."""
+    now = datetime.now(UTC)
+    if not gh.configured():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, gh.NOT_CONFIGURED)
+    connection = await _connection(db, current_user.id)
+    if connection is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_CONNECTED)
+    if connection.status == "needs_reconnect":
+        raise HTTPException(status.HTTP_409_CONFLICT, gh.RECONNECT)
+
+    preferences = await db.scalar(
+        select(Profile.notification_preferences).where(Profile.id == current_user.id)
+    )
+    zone = user_zone(preferences)
+    day = gh.local_day(zone, now)
+    scopes = list(connection.granted_scopes or [])
+    try:
+        token = await _access_token(db, connection, now)
+        try:
+            reading = await gh.fetch_day(token, scopes, day)
+        except gh.TokenRejected:
+            token = await _access_token(db, connection, now, force=True)
+            reading = await gh.fetch_day(token, scopes, day)
+    except (gh.NeedsReconnect, gh.TokenRejected) as exc:
+        raise await _mark_reconnect(db, connection) from exc
+    except gh.HealthError as error:
+        raise _http(error) from error
+
+    # Lock the connection while writing, so two syncs at once can't both add a row.
+    locked = await _connection(db, current_user.id, lock=True)
+    if locked is None:  # disconnected while Google was answering
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_CONNECTED)
+    values = reading.values()
+    row: BiometricLog | None = None
+    if values:
+        start, end = gh.day_bounds(day, zone)
+        row = await db.scalar(
+            select(BiometricLog)
+            .where(
+                BiometricLog.user_id == current_user.id,
+                BiometricLog.source == SOURCE,
+                BiometricLog.logged_at >= start,
+                BiometricLog.logged_at < end,
+            )
+            .order_by(BiometricLog.logged_at.desc())
+            .limit(1)
+        )
+        if row is None:
+            row = BiometricLog(user_id=current_user.id, source=SOURCE, **values)
+            db.add(row)
+        else:
+            for name, value in values.items():
+                setattr(row, name, value)
+        row.logged_at = now
+    locked.last_synced_at = now
+    await db.commit()
+    if row is not None:
+        await db.refresh(row)
+    return SyncRead(
+        day=day,
+        reading=BiometricLogRead.model_validate(row) if row is not None else None,
+        skipped=reading.skipped,
+        last_synced_at=now,
+    )
+
+
+@router.delete("/wearables/connection", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_connection(current_user: CurrentUser, db: DbSession) -> Response:
+    """Removes the link and asks Google to revoke it. Readings already synced
+    stay; the user deletes those with their data."""
+    connection = await _connection(db, current_user.id, lock=True)
+    if connection is not None:
+        try:
+            token: str | None = gh.decrypt(connection.refresh_token_enc)
+        except gh.HealthError:
+            token = None
+        await db.delete(connection)
+        await db.commit()
+        if token and gh.configured():
+            await gh.revoke(token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
