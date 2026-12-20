@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/services/apiClient";
 import { listCopingActivities } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";
@@ -33,7 +33,7 @@ import {
   ArrowRight,
   Languages
 } from "lucide-react";
-import { format, formatDistanceToNow, differenceInDays, subDays } from "date-fns";
+import { format, formatDistanceToNow, differenceInDays } from "date-fns";
 import {
   LineChart,
   Line,
@@ -167,85 +167,46 @@ const AGENT_FEATURES = [
   }
 ];
 
+// GET /ai/activity: only the signed-in user's rows, technical fields only
+type ToolCall = string | { name?: string; tool?: string };
+interface AIActivity {
+  calls: {
+    id: string;
+    function_name: string;
+    tools_called: ToolCall[] | null;
+    response_time_ms: number | null;
+    error_message: string | null;
+    created_at: string;
+  }[];
+  check_ins: { id: string; trigger_type: string; message: string; created_at: string }[];
+  calls_this_week: number;
+  calls_last_week: number;
+  chat_messages_this_week: number;
+}
+
+const toolName = (tool: ToolCall) =>
+  typeof tool === "string" ? tool : tool?.name ?? tool?.tool ?? "unknown";
+
 const COLORS = ['hsl(var(--primary))', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4'];
 
 const AIObservability = () => {
   // Easter egg: show AI capabilities when Opik badge is clicked
   const [showCapabilities, setShowCapabilities] = useState(false);
   
-  // AI Observability logs
-  const { data: logs, isLoading } = useQuery({
-    queryKey: ["ai-observability-logs"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return [];
-      
-      const { data, error } = await supabase
-        .from("ai_observability_logs")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(50);
-      
-      if (error) throw error;
-      return data || [];
-    },
+  // The user's own AI calls, check-ins and weekly counts, in one request
+  const { data: aiActivity, isLoading } = useQuery({
+    queryKey: ["ai-activity"],
+    queryFn: () => apiClient.get<AIActivity>("/ai/activity"),
   });
-
-  const { data: interventions } = useQuery({
-    queryKey: ["ai-interventions-user"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return [];
-      
-      const { data, error } = await supabase
-        .from("ai_interventions")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(10);
-      
-      if (error) throw error;
-      return data || [];
-    },
-  });
-
-  // Recovery insights data
-  const { data: aiStats } = useQuery({
-    queryKey: ["ai-recovery-stats"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return null;
-
-      const weekAgo = subDays(new Date(), 7);
-      const twoWeeksAgo = subDays(new Date(), 14);
-
-      const { data: thisWeek } = await supabase
-        .from("ai_observability_logs")
-        .select("*")
-        .eq("user_id", user.id)
-        .gte("created_at", weekAgo.toISOString());
-
-      const { data: lastWeek } = await supabase
-        .from("ai_observability_logs")
-        .select("*")
-        .eq("user_id", user.id)
-        .gte("created_at", twoWeeksAgo.toISOString())
-        .lt("created_at", weekAgo.toISOString());
-
-      const { data: chatMessages } = await supabase
-        .from("chat_messages")
-        .select("id")
-        .eq("user_id", user.id)
-        .gte("created_at", weekAgo.toISOString());
-
-      return {
-        thisWeekCount: thisWeek?.length || 0,
-        lastWeekCount: lastWeek?.length || 0,
-        chatCount: chatMessages?.length || 0,
-      };
-    },
-  });
+  const logs = aiActivity?.calls;
+  const interventions = aiActivity?.check_ins;
+  const aiStats = aiActivity
+    ? {
+        thisWeekCount: aiActivity.calls_this_week,
+        lastWeekCount: aiActivity.calls_last_week,
+        chatCount: aiActivity.chat_messages_this_week,
+      }
+    : null;
 
   // Coping effectiveness
   const { data: copingData } = useQuery({
@@ -308,8 +269,9 @@ const AIObservability = () => {
   const toolCounts: Record<string, number> = {};
   (logs || []).forEach(log => {
     const tools = Array.isArray(log.tools_called) ? log.tools_called : [];
-    tools.forEach((tool: string) => {
-      toolCounts[tool] = (toolCounts[tool] || 0) + 1;
+    tools.forEach((tool) => {
+      const name = toolName(tool);
+      toolCounts[name] = (toolCounts[name] || 0) + 1;
     });
   });
 
@@ -853,7 +815,7 @@ const AIObservability = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {copingData.map((activity: any, index: number) => (
+                  {copingData.map((activity, index) => (
                     <div key={activity.id} className="flex items-center gap-4">
                       <span className="text-lg font-bold text-muted-foreground w-6">#{index + 1}</span>
                       <div className="flex-1">

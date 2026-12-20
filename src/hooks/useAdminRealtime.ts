@@ -62,7 +62,7 @@ export function useAIAnalyticsRealtime() {
 export function useErrorLogsRealtime() {
   useAdminRealtime({
     tables: ["ai_observability_logs"],
-    queryKeys: [["admin-error-logs"]],
+    queryKeys: [["admin-error-logs"], ["admin-ai-metrics-error-rate"]],
   });
 }
 
@@ -71,8 +71,8 @@ export function useErrorLogsRealtime() {
  */
 export function useInterventionsRealtime() {
   useAdminRealtime({
-    tables: ["ai_observability_logs", "ai_interventions"],
-    queryKeys: [["admin-intervention-logs"], ["admin-interventions-table"]],
+    tables: ["ai_interventions"],
+    queryKeys: [["admin-interventions-table"]],
   });
 }
 
