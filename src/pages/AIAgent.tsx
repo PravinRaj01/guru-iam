@@ -82,8 +82,21 @@ const AIAgent = () => {
     [voiceDestination.blocked, voiceDestination.notice, t],
   );
 
-  // Initialize conversation - check for conversation param from deep link
+  // Read through a ref so the phone/desktop switch (useIsMobile starts as
+  // undefined) doesn't re-run the effect below.
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
+  // The default conversation is picked (or created) once per visit. Without
+  // this, each re-run of the effect created another empty conversation (#26).
+  const defaultPicked = useRef(false);
+
+  // Open the conversation from a deep link (a notification), or else the
+  // latest one, or else a new one.
   useEffect(() => {
+    const conversationParam = searchParams.get("conversation");
+    if (!conversationParam && defaultPicked.current) return;
+    defaultPicked.current = true;
+
     const initConversation = async () => {
       const { data: { user } } = await auth.getUser();
       if (!user) {
@@ -91,17 +104,14 @@ const AIAgent = () => {
         return;
       }
 
-      // Check if there's a conversation ID in the URL (from notification deep link)
-      const conversationParam = searchParams.get("conversation");
       if (conversationParam) {
-        // Verify the conversation belongs to this user
+        // Clear the param so the link isn't followed again on the next render.
+        setSearchParams({}, { replace: true });
+        // Only the user's own conversations are returned; anything else is a 404.
         const targetConv = await getConversation(conversationParam).catch(() => null);
-        
         if (targetConv) {
           setCurrentConversationId(conversationParam);
-          if (isMobile) setShowConversationList(false);
-          // Clear the search param to avoid re-triggering on navigation
-          setSearchParams({}, { replace: true });
+          if (isMobileRef.current) setShowConversationList(false);
           return;
         }
       }
@@ -110,16 +120,18 @@ const AIAgent = () => {
 
       if (conversations && conversations.length > 0) {
         setCurrentConversationId(conversations[0].id);
-        if (!isMobile) setShowConversationList(true);
+        if (!isMobileRef.current) setShowConversationList(true);
       } else {
         const newConv = await createConversation().catch(() => null);
-        
-        if (newConv) setCurrentConversationId(newConv.id);
+        if (newConv) {
+          setCurrentConversationId(newConv.id);
+          queryClient.invalidateQueries({ queryKey: ["conversations"] });
+        }
       }
     };
 
     initConversation();
-  }, [navigate, isMobile, searchParams, setSearchParams]);
+  }, [navigate, searchParams, setSearchParams, queryClient]);
 
   // Maintain input focus after state changes
   useEffect(() => {
