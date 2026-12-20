@@ -240,3 +240,35 @@ class OwnModelSettings(BaseModel):
 class OwnModelTest(BaseModel):
     passed: bool
     checks: list[OwnModelCheck]
+
+
+class ActivityCall(BaseModel):
+    """One of the user's own AI calls, as the AI Observability page lists it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    function_name: str
+    tools_called: list[Any] | None
+    response_time_ms: int | None
+    error_message: str | None
+    created_at: datetime
+
+
+class ActivityCheckIn(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    trigger_type: str
+    message: str
+    created_at: datetime
+
+
+class AIActivity(BaseModel):
+    """The AI Observability page: the user's own calls and check-ins only."""
+
+    calls: list[ActivityCall]  # the latest 50
+    check_ins: list[ActivityCheckIn]  # the latest 10 from the coach
+    calls_this_week: int
+    calls_last_week: int
+    chat_messages_this_week: int

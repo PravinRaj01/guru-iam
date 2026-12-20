@@ -11,17 +11,19 @@ the error goes back.
 import time
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, NoReturn
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession, use_own_model
-from app.models.ai import AIIntervention
+from app.models.ai import AIIntervention, AIObservabilityLog
+from app.models.chat import ChatMessage
 from app.models.journal import JournalEntry
 from app.models.profile import Profile
 from app.schemas.ai import (
+    AIActivity,
     BiometricsRequest,
     BiometricsResponse,
     CopingRequest,
@@ -412,3 +414,40 @@ async def answer_intervention(
     await db.commit()
     await db.refresh(intervention)
     return intervention
+
+
+@router.get("/activity", response_model=AIActivity)
+async def my_activity(current_user: CurrentUser, db: DbSession) -> AIActivity:
+    """The AI Observability page: the user's own recent AI calls, the coach's
+    check-ins and this week's counts. Every query is the caller's rows only."""
+    log = AIObservabilityLog
+    mine = log.user_id == current_user.id
+    now = datetime.now(UTC)
+    week_ago, two_weeks_ago = now - timedelta(days=7), now - timedelta(days=14)
+    calls = await db.scalars(select(log).where(mine).order_by(log.created_at.desc()).limit(50))
+    check_ins = await db.scalars(
+        select(AIIntervention)
+        .where(AIIntervention.user_id == current_user.id)
+        .order_by(AIIntervention.created_at.desc())
+        .limit(10)
+    )
+    this_week, last_week = (
+        await db.execute(
+            select(
+                func.count().filter(log.created_at >= week_ago),
+                func.count().filter(log.created_at >= two_weeks_ago, log.created_at < week_ago),
+            ).where(mine)
+        )
+    ).one()
+    messages = await db.scalar(
+        select(func.count())
+        .select_from(ChatMessage)
+        .where(ChatMessage.user_id == current_user.id, ChatMessage.created_at >= week_ago)
+    )
+    return AIActivity(
+        calls=list(calls),
+        check_ins=list(check_ins),
+        calls_this_week=this_week,
+        calls_last_week=last_week,
+        chat_messages_this_week=messages or 0,
+    )
