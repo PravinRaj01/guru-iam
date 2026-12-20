@@ -18,6 +18,15 @@ class CheckInRead(BaseModel):
     created_at: datetime
 
 
+class CheckInCreated(CheckInRead):
+    """A new check-in and what it earned (#35)."""
+
+    xp_awarded: int
+    streak_bonus: int
+    current_streak: int
+    longest_streak: int
+
+
 class CheckInCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

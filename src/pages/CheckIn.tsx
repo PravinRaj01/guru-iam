@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createCheckIn } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
-import { getMyProfile, updateMyProfile } from "@/services/profileService";
+import { getMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,7 @@ const CheckIn = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
+  const queryClient = useQueryClient();
 
   const moods = [
     { value: "Great", emoji: "😊", label: t("checkIn.mood.great"), bgSelected: "bg-green-500/20", borderSelected: "border-green-500", textColor: "text-green-600" },
@@ -52,61 +53,26 @@ const CheckIn = () => {
       const { data: { user } } = await auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
-      // Start a transaction to handle check-in, XP, and achievements
-      const profileData = await getMyProfile().catch(() => null);
-
-      if (!profileData) throw new Error("Profile not found");
-
-      // Calculate streaks
-      let newCurrentStreak = 1;
-      let newLongestStreak = profileData.longest_streak || 1;
-      const lastCheckIn = profileData.last_check_in ? new Date(profileData.last_check_in) : null;
-      
-      if (lastCheckIn) {
-        const daysSinceLastCheckIn = Math.floor(
-          (new Date().getTime() - lastCheckIn.getTime()) / (1000 * 60 * 60 * 24)
-        );
-
-        if (daysSinceLastCheckIn === 1) {
-          // Consecutive day
-          newCurrentStreak = (profileData.current_streak || 0) + 1;
-          newLongestStreak = Math.max(newCurrentStreak, profileData.longest_streak || 0);
-        } else if (daysSinceLastCheckIn > 1) {
-          // Streak broken
-          newCurrentStreak = 1;
-        }
-      }
-
-      // Award XP based on check-in and streak
-      const baseXP = 50; // Base XP for checking in
-      const streakBonus = Math.min(newCurrentStreak * 10, 100); // Bonus XP for streaks, max 100
-      const totalXP = baseXP + streakBonus;
-
-      // Insert check-in
-      await createCheckIn({
+      // The server saves the check-in and works out the streak and XP (#35).
+      const saved = await createCheckIn({
         mood: selectedMood,
         urge_intensity: urgeIntensity[0],
         notes: notes.trim() || null,
       });
-
-      // Update profile with new XP and streak
-      await updateMyProfile({
-          xp: (profileData.xp || 0) + totalXP,
-          current_streak: newCurrentStreak,
-          longest_streak: newLongestStreak,
-          last_check_in: new Date().toISOString(),
-        });
+      const baseXP = saved.xp_awarded - saved.streak_bonus;
 
       toast({
         title: "Check-in saved!",
-        description: `+${totalXP} XP (${baseXP} base + ${streakBonus} streak bonus). Current streak: ${newCurrentStreak} days!`,
+        description: `+${saved.xp_awarded} XP (${baseXP} base + ${saved.streak_bonus} streak bonus). Current streak: ${saved.current_streak} days!`,
       });
       refetchProfile();
+      // Other screens show XP and streaks from the profile.
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
       navigate("/");
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: (error as Error).message,
         variant: "destructive",
       });
     } finally {
