@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { format, subDays, startOfMonth, endOfMonth, startOfWeek, endOfWeek, startOfYear, endOfYear } from "date-fns";
-import { Chart } from "chart.js/auto";
+import { Chart, type ChartConfiguration } from "chart.js/auto";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns } from "@/services/recoveryService";
 import { listJournalEntries } from "@/services/journalService";
@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { moodScore } from "@/lib/mood";
+import { cssColor, useThemeVersion } from "@/lib/cssColor";
 import { DateRange } from "react-day-picker";
 
 interface ProgressData {
@@ -32,6 +33,7 @@ export function ProgressCharts() {
   const [filterType, setFilterType] = useState<FilterType>("thisMonth");
   const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>();
   const chartRef = useRef<Chart | null>(null);
+  const themeVersion = useThemeVersion();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Memoize date range calculation to prevent infinite re-renders
@@ -48,12 +50,13 @@ export function ProgressCharts() {
           start: startOfMonth(now).toISOString(),
           end: endOfMonth(now).toISOString(),
         };
-      case "lastMonth":
+      case "lastMonth": {
         const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         return {
           start: startOfMonth(lastMonth).toISOString(),
           end: endOfMonth(lastMonth).toISOString(),
         };
+      }
       case "thisYear":
         return {
           start: startOfYear(now).toISOString(),
@@ -133,7 +136,14 @@ export function ProgressCharts() {
         existingChart.destroy();
       }
 
-      let chartConfig: any = null;
+      // Read the theme colours now: a canvas can't resolve hsl(var(--x)).
+      Chart.defaults.color = cssColor("--muted-foreground");
+      const primary = cssColor("--primary");
+      const warning = cssColor("--warning");
+      const success = cssColor("--success");
+      const grid = cssColor("--border");
+
+      let chartConfig: ChartConfiguration | null = null;
 
       if (activeTab === "emotions" && checkIns) {
         const labels = checkIns.map(ci => format(new Date(ci.created_at), "MMM d"));
@@ -152,14 +162,16 @@ export function ProgressCharts() {
               {
                 label: "Mood",
                 data: moodData,
-                borderColor: "hsl(var(--primary))",
+                borderColor: primary,
+                backgroundColor: primary,
                 tension: 0.4,
                 fill: false,
               },
               {
                 label: "Urge Intensity",
                 data: urgeData,
-                borderColor: "hsl(var(--warning))",
+                borderColor: warning,
+                backgroundColor: warning,
                 tension: 0.4,
                 fill: false,
               },
@@ -169,7 +181,7 @@ export function ProgressCharts() {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              y: { min: 0, max: 10, grid: { color: "rgba(255, 255, 255, 0.1)" } },
+              y: { min: 0, max: 10, grid: { color: grid } },
               x: { grid: { display: false } },
             },
           },
@@ -186,8 +198,8 @@ export function ProgressCharts() {
               {
                 label: "Urge Intensity",
                 data: urgeData,
-                backgroundColor: "hsl(var(--warning) / 0.5)",
-                borderColor: "hsl(var(--warning))",
+                backgroundColor: cssColor("--warning", 0.5),
+                borderColor: warning,
                 borderWidth: 1,
               },
             ],
@@ -196,7 +208,7 @@ export function ProgressCharts() {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              y: { beginAtZero: true, max: 10, grid: { color: "rgba(255, 255, 255, 0.1)" } },
+              y: { beginAtZero: true, max: 10, grid: { color: grid } },
               x: { grid: { display: false } },
             },
           },
@@ -215,8 +227,8 @@ export function ProgressCharts() {
               {
                 label: "Completed Goals",
                 data: completedOverTime,
-                borderColor: "hsl(var(--success))",
-                backgroundColor: "hsl(var(--success) / 0.1)",
+                borderColor: success,
+                backgroundColor: cssColor("--success", 0.1),
                 tension: 0.4,
                 fill: true,
               },
@@ -226,7 +238,7 @@ export function ProgressCharts() {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              y: { beginAtZero: true, grid: { color: "rgba(255, 255, 255, 0.1)" } },
+              y: { beginAtZero: true, grid: { color: grid } },
               x: { grid: { display: false } },
             },
           },
@@ -251,7 +263,7 @@ export function ProgressCharts() {
         chartRef.current = null;
       }
     };
-  }, [activeTab, checkIns, goals, dateRangeQuery]);
+  }, [activeTab, checkIns, goals, dateRangeQuery, themeVersion]);
 
   const renderContent = () => {
     const hasData = (activeTab === 'emotions' && checkIns && checkIns.length > 0) ||
