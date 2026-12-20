@@ -2,7 +2,7 @@
 Supabase queries returned them; numeric columns come back as numbers."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,3 +40,37 @@ class BiometricLogCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=2000)
     source: Literal["manual"] = "manual"
     logged_at: datetime | None = None
+
+
+class HealthConnectionRead(BaseModel):
+    """The user's Google Health link, without tokens. `available` is false
+    while the server has no Google OAuth client set up."""
+
+    available: bool
+    connected: bool
+    status: Literal["active", "needs_reconnect"] | None = None
+    granted_scopes: list[str] = []
+    readings: list[str] = []  # what a sync can read with the granted scopes
+    connected_at: datetime | None = None
+    last_synced_at: datetime | None = None
+
+
+class GoogleAuthorizeRead(BaseModel):
+    url: str
+
+
+class GoogleCallback(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=1, max_length=2048)
+    state: str = Field(min_length=1, max_length=2048)
+
+
+class SyncRead(BaseModel):
+    """One sync: the local day it covered, the row it wrote (none when Google
+    had nothing for that day), and readings it couldn't fetch."""
+
+    day: date
+    reading: BiometricLogRead | None
+    skipped: list[str]
+    last_synced_at: datetime
