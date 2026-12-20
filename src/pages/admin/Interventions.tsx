@@ -67,7 +67,7 @@ const INTERVENTION_TYPES = {
   support: { color: 'hsl(var(--primary))', label: 'Support', icon: MessageSquare },
 };
 
-const COLORS = ['hsl(var(--destructive))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--primary))'];
+const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 export default function Interventions() {
   // Enable real-time updates

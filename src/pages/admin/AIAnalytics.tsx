@@ -66,7 +66,7 @@ const MODEL_COSTS: Record<string, { input: number; output: number }> = {
   default: { input: 0.001, output: 0.002 },
 };
 
-const COLORS = ['hsl(var(--primary))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
+const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 export default function AIAnalytics() {
   // Enable real-time updates
