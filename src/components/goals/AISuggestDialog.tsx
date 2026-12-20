@@ -5,7 +5,7 @@ import { auth } from "@/services/authService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Sparkles, Plus, X } from "lucide-react";
+import { Loader2, Sparkles, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -90,20 +90,10 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              <DialogTitle>AI Goal Suggestions</DialogTitle>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="h-8 w-8 hover:bg-primary/10"
-            >
-              <X className="h-4 w-4" />
-            </Button>
+        <DialogHeader className="pr-8">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <DialogTitle>AI Goal Suggestions</DialogTitle>
           </div>
           <DialogDescription>
             Personalized recovery goals based on your journey

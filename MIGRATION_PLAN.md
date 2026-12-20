@@ -61,7 +61,7 @@ backend/
 - the `updated_at` triggers on `profiles`, `journal_entries` and `fitbit_tokens`
 - the `achievements` seed rows
 
-`handle_new_user` and its trigger on `auth.users` are not carried over: `/auth/signup` inserts the profile itself (§4). There are no level or streak triggers in the live database; the browser computes them (inventory §3), and the port keeps that.
+`handle_new_user` and its trigger on `auth.users` are not carried over: `/auth/signup` inserts the profile itself (§4). There are no level or streak triggers in the live database; the browser computed them (inventory §3). Since #35, `POST /check-ins` works out the streak and XP and `PATCH /profiles/me` refuses those fields; the browser still raises the level from XP.
 
 **Not carried over:**
 - RLS policies: replaced by route checks (§5)
@@ -169,7 +169,7 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
   - No database connection is held while the models write. Before saving, the cooldown is checked again under the per-user lock, so a check-in made from the dashboard meanwhile isn't doubled. One user's failure (a model error, an account deleted mid-run) doesn't stop the others.
   - A push that fails isn't retried: the check-in is saved, and the dashboard shows it.
   - As before, the notification shows the first 100 characters of the message.
-- `/cron/cleanup` runs daily. It deletes delivery rows older than 30 days, presence rows a day old and login attempts a day old. `refresh_tokens` stay until #73 decides a rule: expired rows still catch a stolen token coming back.
+- `/cron/cleanup` runs daily. It deletes delivery rows older than 30 days, presence rows a day old and login attempts a day old. It also deletes `refresh_tokens` a whole rotation chain at a time, once the chain's newest token expired more than 30 days ago (#73). Chains still being refreshed keep every row, so a stolen token coming back is still caught.
 - cron-job.org jobs:
 
   | Job | Schedule (UTC) | Endpoint |

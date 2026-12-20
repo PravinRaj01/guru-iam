@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
+import { moodScore } from "@/lib/mood";
 import { DateRange } from "react-day-picker";
 
 interface ProgressData {
@@ -136,10 +137,11 @@ export function ProgressCharts() {
 
       if (activeTab === "emotions" && checkIns) {
         const labels = checkIns.map(ci => format(new Date(ci.created_at), "MMM d"));
-        const moodMap: Record<string, number> = {
-          'great': 10, 'good': 8, 'okay': 5, 'struggling': 3, 'bad': 1
-        };
-        const moodData = checkIns.map(ci => moodMap[ci.mood] || 5);
+        // Mood shares the 0-10 axis with urge intensity, so double the 1-5 score.
+        const moodData = checkIns.map(ci => {
+          const score = moodScore(ci.mood);
+          return score === null ? null : score * 2;
+        });
         const urgeData = checkIns.map(ci => ci.urge_intensity || 0);
 
         chartConfig = {

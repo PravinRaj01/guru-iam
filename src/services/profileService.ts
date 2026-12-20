@@ -22,7 +22,19 @@ export interface Profile {
   preferred_language: string | null;
 }
 
-export type ProfileUpdate = Partial<Omit<Profile, "id" | "created_at" | "updated_at">>;
+// XP, streaks and last_check_in are earned through POST /check-ins only (#35).
+export type ProfileUpdate = Partial<
+  Omit<
+    Profile,
+    | "id"
+    | "created_at"
+    | "updated_at"
+    | "xp"
+    | "current_streak"
+    | "longest_streak"
+    | "last_check_in"
+  >
+>;
 
 export const getMyProfile = (): Promise<Profile> => apiClient.get<Profile>("/profiles/me");
 

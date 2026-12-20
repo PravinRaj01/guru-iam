@@ -103,7 +103,6 @@ async def test_update_changes_only_own_profile(client: httpx.AsyncClient) -> Non
             "onboarding_completed": True,
             "preferred_language": "ms",
             "privacy_settings": {"share_milestones": True},
-            "xp": 120,
         },
     )
 
@@ -113,7 +112,6 @@ async def test_update_changes_only_own_profile(client: httpx.AsyncClient) -> Non
     assert updated["onboarding_completed"] is True
     assert updated["preferred_language"] == "ms"
     assert updated["privacy_settings"] == {"share_milestones": True}
-    assert updated["xp"] == 120
 
     untouched = (await client.get(PROFILE, headers=bearer(bob))).json()
     assert untouched["addiction_type"] is None
@@ -149,7 +147,7 @@ async def test_update_can_clear_nullable_fields(client: httpx.AsyncClient) -> No
         {"addiction_type": "coffee"},
         {"addiction_type": "food"},  # removed (#67)
         {"preferred_language": "fr"},
-        {"xp": -5},
+        {"level": 0},
         {"sobriety_start_date": None},
         {"onboarding_completed": None},
     ],
@@ -166,10 +164,13 @@ async def test_reset_clears_own_data_only(client: httpx.AsyncClient, engine: Asy
     alice, bob = await signup(client), await signup(client)
     alice_id, bob_id = _user_id(alice), _user_id(bob)
     await client.patch(
-        PROFILE,
-        headers=bearer(alice),
-        json={"xp": 500, "level": 4, "current_streak": 9, "onboarding_completed": True},
+        PROFILE, headers=bearer(alice), json={"level": 4, "onboarding_completed": True}
     )
+    async with engine.begin() as conn:  # XP and streaks are only earned by checking in (#35)
+        await conn.execute(
+            text("UPDATE profiles SET xp = 500, current_streak = 9 WHERE id = :id"),
+            {"id": alice_id},
+        )
     await _seed_rows(engine, alice_id)
     await _seed_rows(engine, bob_id)
 

@@ -42,6 +42,14 @@ All colors MUST be HSL.
     --warning: 40 90% 55%;
     --warning-foreground: 0 0% 100%;
 
+    /* Chart series, in this order: teal, orange, blue, magenta, violet.
+       The order keeps neighbouring slices apart for colour-blind readers. */
+    --chart-1: 180 60% 45%;
+    --chart-2: 20 90% 57%;
+    --chart-3: 212 75% 51%;
+    --chart-4: 336 77% 72%;
+    --chart-5: 252 72% 59%;
+
     --destructive: 0 70% 55%;
     --destructive-foreground: 0 0% 100%;
 
@@ -99,6 +107,12 @@ All colors MUST be HSL.
 
     --warning: 40 90% 60%;
     --warning-foreground: 0 0% 100%;
+
+    --chart-1: 180 60% 42%;
+    --chart-2: 20 80% 52%;
+    --chart-3: 211 84% 56%;
+    --chart-4: 335 72% 59%;
+    --chart-5: 250 76% 73%;
 
     --destructive: 0 70% 60%;
     --destructive-foreground: 0 0% 100%;

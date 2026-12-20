@@ -171,12 +171,18 @@ class CheckInArgs(Args):
     ),
 )
 async def create_check_in(ctx: ToolContext, args: CheckInArgs) -> dict[str, Any]:
-    await recovery_service.create_check_in(
+    result = await recovery_service.create_check_in(
         ctx.db,
         ctx.user_id,
         CheckInCreate(mood=args.mood, urge_intensity=args.urge_intensity, notes=args.notes),
     )
-    return {"saved": True, "mood": args.mood, "urge_intensity": args.urge_intensity}
+    return {
+        "saved": True,
+        "mood": args.mood,
+        "urge_intensity": args.urge_intensity,
+        "xp_awarded": result.reward.xp_awarded,
+        "current_streak": result.reward.current_streak,
+    }
 
 
 class JournalArgs(Args):

@@ -18,7 +18,7 @@ from app.api.deps import DbSession, require_cron
 from app.models.notifications import NotificationDelivery
 from app.models.profile import OnlineMember
 from app.schemas.cron import CleanupRun, NotificationRun, ProactiveRun
-from app.services import login_throttle, push, scheduled_notifications
+from app.services import login_throttle, push, scheduled_notifications, token_cleanup
 from app.services.ai import scheduled_check
 
 router = APIRouter(prefix="/cron", tags=["cron"], dependencies=[Depends(require_cron)])
@@ -85,11 +85,13 @@ async def cleanup(db: DbSession) -> CleanupRun:
         delete(OnlineMember).where(OnlineMember.last_seen < now - KEEP_ONLINE)
     )
     attempts = await login_throttle.cleanup(db, now)
-    # refresh_tokens stay: expired rows still catch a stolen token coming
-    # back (routers/auth.py refresh), so they need their own rule (#73).
+    # Whole token chains only, 30 days after their newest token expired, so
+    # a stolen token coming back is still caught (token_cleanup, #73).
+    tokens = await token_cleanup.cleanup(db, now)
     await db.commit()
     return CleanupRun(
         notification_deliveries=deliveries.rowcount,
         online_members=online.rowcount,
         login_attempts=attempts,
+        refresh_tokens=tokens,
     )

@@ -47,15 +47,11 @@ class ProfileUpdate(BaseModel):
     onboarding_completed: bool | None = None
     background_image_url: str | None = Field(default=None, max_length=2048)
 
-    # The browser still computes XP, level and streaks after a check-in
-    # (CheckIn.tsx, useLevelUp), exactly as Supabase RLS allowed. #13 moves
-    # that calculation to the server and removes these from the update body.
-    xp: int | None = Field(default=None, ge=0)
+    # XP, streaks and last_check_in are set only by POST /check-ins (#35), so
+    # they aren't accepted here. The browser still raises the level from XP
+    # (useLevelUp) and nothing writes points yet.
     level: int | None = Field(default=None, ge=1)
     points: int | None = Field(default=None, ge=0)
-    current_streak: int | None = Field(default=None, ge=0)
-    longest_streak: int | None = Field(default=None, ge=0)
-    last_check_in: datetime | None = None
 
 
 # Columns that may be set to null; the rest refuse an explicit null.
@@ -65,5 +61,4 @@ NULLABLE_UPDATE_FIELDS = {
     "privacy_settings",
     "notification_preferences",
     "background_image_url",
-    "last_check_in",
 }
