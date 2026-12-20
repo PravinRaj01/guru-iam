@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.api.routers import cron as cron_routes
 from app.core.config import settings
@@ -492,5 +492,97 @@ async def test_cleanup_deletes_only_what_nothing_reads(
         "notification_deliveries": 1,
         "online_members": 1,
         "login_attempts": 1,
+        "refresh_tokens": 0,  # every chain here is younger than the 30-day window
     }
     assert await deliveries(engine, me) == ["recent"]
+
+
+# --- refresh token retention (#73) ------------------------------------------------
+
+
+async def _token(
+    conn: AsyncConnection, user_id: str, name: str, expires: datetime, replaced_by: str | None
+) -> str:
+    """Inserts a refresh token row and returns its id."""
+    return (
+        await conn.execute(
+            text(
+                "INSERT INTO refresh_tokens (user_id, token_hash, expires_at, replaced_by,"
+                " revoked_at) VALUES (:u, :h, :e, :r, :revoked) RETURNING id"
+            ),
+            {
+                "u": user_id,
+                "h": f"{name}-{user_id}",
+                "e": expires,
+                "r": replaced_by,
+                "revoked": None if replaced_by is None else datetime.now(UTC),
+            },
+        )
+    ).scalar_one()
+
+
+async def _token_hashes(engine: AsyncEngine, user_id: str) -> set[str]:
+    async with engine.connect() as conn:
+        rows = await conn.scalars(
+            text("SELECT token_hash FROM refresh_tokens WHERE user_id = :u"), {"u": user_id}
+        )
+        return {row.split("-")[0] for row in rows}
+
+
+async def test_cleanup_deletes_whole_token_chains_past_the_window(
+    client: httpx.AsyncClient, engine: AsyncEngine, cron: dict
+) -> None:
+    me = await signup(client)
+    uid = me["user"]["id"]
+    now = datetime.now(UTC)
+    async with engine.begin() as conn:
+        await conn.execute(text("DELETE FROM refresh_tokens WHERE user_id = :u"), {"u": uid})
+        # Newest token expired 31 days ago: the whole chain goes.
+        c = await _token(conn, uid, "c", now - timedelta(days=31), None)
+        b = await _token(conn, uid, "b", now - timedelta(days=45), c)
+        await _token(conn, uid, "a", now - timedelta(days=60), b)
+        # Newest expired 29 days ago: still inside the window.
+        e = await _token(conn, uid, "e", now - timedelta(days=29), None)
+        await _token(conn, uid, "d", now - timedelta(days=50), e)
+        # Still being refreshed: its long-expired first token stays, so a
+        # replay of it is still caught.
+        g = await _token(conn, uid, "g", now + timedelta(days=20), None)
+        await _token(conn, uid, "f", now - timedelta(days=90), g)
+
+    response = await client.post(f"{API}/cron/cleanup", headers=cron)
+
+    assert response.status_code == 200
+    assert response.json()["refresh_tokens"] == 3
+    assert await _token_hashes(engine, uid) == {"d", "e", "f", "g"}
+
+
+async def test_a_replayed_old_token_is_still_caught_after_cleanup(
+    client: httpx.AsyncClient, engine: AsyncEngine, cron: dict
+) -> None:
+    session = await signup(client)
+    rotated = (
+        await client.post(f"{API}/auth/refresh", json={"refresh_token": session["refresh_token"]})
+    ).json()
+    async with engine.begin() as conn:
+        # The first token expired long ago and was rotated away outside the
+        # race window; its chain is still live through the rotated token.
+        await conn.execute(
+            text(
+                "UPDATE refresh_tokens SET expires_at = now() - interval '90 days',"
+                " revoked_at = now() - interval '89 days'"
+                " WHERE user_id = :u AND replaced_by IS NOT NULL"
+            ),
+            {"u": session["user"]["id"]},
+        )
+
+    await client.post(f"{API}/cron/cleanup", headers=cron)
+    replay = await client.post(
+        f"{API}/auth/refresh", json={"refresh_token": session["refresh_token"]}
+    )
+
+    assert replay.status_code == 401
+    # The replay revoked the live session too.
+    again = await client.post(
+        f"{API}/auth/refresh", json={"refresh_token": rotated["refresh_token"]}
+    )
+    assert again.status_code == 401

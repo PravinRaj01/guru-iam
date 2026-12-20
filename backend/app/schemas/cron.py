@@ -28,3 +28,4 @@ class CleanupRun(BaseModel):
     notification_deliveries: int
     online_members: int
     login_attempts: int
+    refresh_tokens: int
