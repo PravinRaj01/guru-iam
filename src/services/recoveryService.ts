@@ -13,6 +13,14 @@ export interface CheckIn {
   created_at: string;
 }
 
+/** A new check-in and what it earned; the server works out XP and streaks (#35). */
+export interface CheckInCreated extends CheckIn {
+  xp_awarded: number;
+  streak_bonus: number;
+  current_streak: number;
+  longest_streak: number;
+}
+
 export interface Relapse {
   id: string;
   user_id: string;
@@ -41,7 +49,7 @@ export const createCheckIn = (checkIn: {
   mood: string;
   urge_intensity?: number | null;
   notes?: string | null;
-}): Promise<CheckIn> => apiClient.post<CheckIn>("/check-ins", checkIn);
+}): Promise<CheckInCreated> => apiClient.post<CheckInCreated>("/check-ins", checkIn);
 
 /** Most recent first unless `order` is "asc". */
 export const listRelapses = (
