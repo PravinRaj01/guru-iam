@@ -7,6 +7,7 @@ Triggers, reflections and motivations have no routes: only the AI agent
 writes them, and its port (#8) does that on the server.
 """
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -17,6 +18,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.models.recovery import CheckIn, CopingActivity, Relapse
 from app.schemas.recovery import (
     CheckInCreate,
+    CheckInCreated,
     CheckInRead,
     CopingActivityRead,
     RelapseCreate,
@@ -49,14 +51,19 @@ async def list_check_ins(
     return list(await db.scalars(query.order_by(sort).limit(limit)))
 
 
-@router.post("/check-ins", response_model=CheckInRead, status_code=status.HTTP_201_CREATED)
+@router.post("/check-ins", response_model=CheckInCreated, status_code=status.HTTP_201_CREATED)
 async def create_check_in(
     payload: CheckInCreate, current_user: CurrentUser, db: DbSession
-) -> CheckIn:
-    check_in = await recovery_service.create_check_in(db, current_user.id, payload)
+) -> CheckInCreated:
+    """Saves the check-in and returns it with what it earned: the XP and the
+    streak are worked out here, never by the browser (#35)."""
+    result = await recovery_service.create_check_in(db, current_user.id, payload)
     await db.commit()
-    await db.refresh(check_in)
-    return check_in
+    await db.refresh(result.check_in)
+    return CheckInCreated(
+        **CheckInRead.model_validate(result.check_in).model_dump(),
+        **asdict(result.reward),
+    )
 
 
 @router.get("/relapses", response_model=list[RelapseRead])

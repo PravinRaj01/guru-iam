@@ -176,17 +176,25 @@ async def test_check_in_and_goal_award_achievements(client: httpx.AsyncClient) -
 
 
 @pytest.mark.usefixtures("catalogue")
-async def test_streak_and_days_sober_award_achievements(client: httpx.AsyncClient) -> None:
+async def test_streak_and_days_sober_award_achievements(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
     session = await signup(client)
+    async with engine.begin() as conn:  # six days in a row, the last one yesterday
+        await conn.execute(
+            text("UPDATE profiles SET current_streak = 6, last_check_in = :at WHERE id = :id"),
+            {"at": datetime.now(UTC) - timedelta(days=1), "id": session["user"]["id"]},
+        )
 
-    await client.patch(f"{API}/profiles/me", headers=bearer(session), json={"current_streak": 7})
-    assert await _earned(client, session) == {"Week Warrior"}
+    # The seventh check-in makes the streak 7 before achievements are checked.
+    await client.post(f"{API}/check-ins", headers=bearer(session), json={"mood": "Good"})
+    assert await _earned(client, session) == {"First Step", "Week Warrior"}
 
     long_ago = (datetime.now(UTC) - timedelta(days=120)).isoformat()
     await client.patch(
         f"{API}/profiles/me", headers=bearer(session), json={"sobriety_start_date": long_ago}
     )
-    assert await _earned(client, session) == {"Week Warrior", "Century Club"}
+    assert await _earned(client, session) == {"First Step", "Week Warrior", "Century Club"}
 
 
 @pytest.mark.usefixtures("catalogue")
