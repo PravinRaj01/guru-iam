@@ -124,7 +124,7 @@ Every FK that pointed at `auth.users(id)` now points at `users(id)`, with the sa
 | ai | `POST /ai/{chat, journal-sentiment, mood-patterns, triggers, motivation, meditation, coping-strategies, recovery-goals, biometrics-analysis, transcribe, proactive-check}` | U | the AI Edge Functions |
 | push | `GET /push/vapid-key` (P), `POST/DELETE /push/subscriptions` (U), `POST /push/test` (U) | P/U | get-vapid-key, send-push-notification (send-supporter-notification moves to #13, see §8) |
 | wearables | `GET/DELETE /wearables/connection`, `POST /wearables/google/authorize`, `POST /wearables/google/callback`, `POST /wearables/sync` (§8a) | U (callback checks a signed `state`) | fitbit-auth |
-| admin | `GET /admin/stats/{usage, ai, interventions, users}`, `GET /admin/errors/recent`, `GET /admin/push/users`, `POST /admin/push/test`, `GET /admin/ai/health`; AI Analytics, Interventions and Error Logs routes follow in #27 | A | admin pages, AdminPanel |
+| admin | `GET /admin/stats/{usage, ai, interventions, users}`, `GET /admin/errors/recent`, `GET /admin/push/users`, `POST /admin/push/test`, `GET /admin/ai/{health, analytics}`; Interventions and Error Logs routes follow in #27 | A | admin pages, AdminPanel |
 | cron | `POST /cron/{daily-reminder, weekly-report, milestone-alert, proactive-check, cleanup}` | C | the 4 pg_cron jobs + cleanup |
 
 Response bodies keep the current column names, so `src/` components keep working when their hook switches over.

@@ -55,3 +55,37 @@ class UserStats(BaseModel):
     total_achievements: int
     level_distribution: list[LevelCount]  # the lowest 10 levels anyone has
     streak_distribution: list[StreakBucket]
+
+
+class NamedCount(BaseModel):
+    name: str
+    count: int
+
+
+class HourCount(BaseModel):
+    start: datetime  # the bucket is [start, start + 1 h)
+    calls: int
+
+
+class ModelUse(BaseModel):
+    model: str  # as logged, old values (cerebras-..., sarvam-...) included
+    calls: int
+    avg_latency_ms: int  # over the calls that recorded a time
+    tokens: int
+
+
+class AIAnalytics(BaseModel):
+    total_calls: int
+    avg_latency_ms: int
+    p50_ms: int
+    p95_ms: int
+    p99_ms: int
+    calls_by_hour: list[HourCount]  # the last 24 hours, oldest first
+    calls_last_hour: int
+    calls_last_12h: int
+    calls_previous_12h: int
+    functions: list[NamedCount]  # the 5 most used
+    tools: list[NamedCount]  # the 8 most used
+    models: list[ModelUse]  # most calls first
+    input_tokens: int
+    output_tokens: int

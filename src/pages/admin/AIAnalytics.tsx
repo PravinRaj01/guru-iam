@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/services/apiClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -72,21 +72,13 @@ export default function AIAnalytics() {
   // Enable real-time updates
   useAIAnalyticsRealtime();
 
-  // Fetch all AI logs for comprehensive analytics
-  const { data: aiLogs, isLoading } = useQuery({
+  // Totals and breakdowns over every call, worked out on the server
+  const { data: analytics, isLoading } = useQuery({
     queryKey: ["admin-ai-analytics-full"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_observability_logs")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(2000);
-      return data || [];
-    },
+    queryFn: () => apiClient.get<AdminAIAnalytics>("/admin/ai/analytics"),
   });
 
-  // Calculate advanced metrics
-  const metrics = aiLogs ? calculateMetrics(aiLogs) : null;
+  const metrics = analytics ? calculateMetrics(analytics) : null;
 
   return (
     <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
@@ -366,117 +358,68 @@ export default function AIAnalytics() {
 }
 
 // Helper function to calculate all metrics
-function calculateMetrics(logs: any[]) {
-  if (!logs.length) return null;
+interface AdminAIAnalytics {
+  total_calls: number;
+  avg_latency_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  calls_by_hour: { start: string; calls: number }[];
+  calls_last_hour: number;
+  calls_last_12h: number;
+  calls_previous_12h: number;
+  functions: { name: string; count: number }[];
+  tools: { name: string; count: number }[];
+  models: { model: string; calls: number; avg_latency_ms: number; tokens: number }[];
+  input_tokens: number;
+  output_tokens: number;
+}
 
-  const responseTimes = logs.map(l => l.response_time_ms || 0).filter(t => t > 0).sort((a, b) => a - b);
-  const totalCalls = logs.length;
-  
-  // Percentiles
-  const p50 = responseTimes[Math.floor(responseTimes.length * 0.5)] || 0;
-  const p95 = responseTimes[Math.floor(responseTimes.length * 0.95)] || 0;
-  const p99 = responseTimes[Math.floor(responseTimes.length * 0.99)] || 0;
-  const avgLatency = Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length) || 0;
+// Shapes the API's totals the way the charts read them; costs stay estimates here
+function calculateMetrics(a: AdminAIAnalytics) {
+  if (!a.total_calls) return null;
 
-  // Calls over time (last 24 hours)
-  const now = new Date();
-  const callsOverTime = [];
-  for (let i = 23; i >= 0; i--) {
-    const hourStart = new Date(now.getTime() - i * 60 * 60 * 1000);
-    const hourEnd = new Date(hourStart.getTime() + 60 * 60 * 1000);
-    const calls = logs.filter(l => {
-      const logTime = new Date(l.created_at);
-      return logTime >= hourStart && logTime < hourEnd;
-    }).length;
-    callsOverTime.push({
-      hour: hourStart.getHours().toString().padStart(2, '0') + ':00',
-      calls,
-    });
-  }
+  const callsOverTime = a.calls_by_hour.map((h) => ({
+    hour: new Date(h.start).getHours().toString().padStart(2, '0') + ':00',
+    calls: h.calls,
+  }));
 
-  // Throughput
-  const lastHourLogs = logs.filter(l => new Date(l.created_at) > new Date(now.getTime() - 60 * 60 * 1000));
-  const throughputPerHour = lastHourLogs.length;
+  const functionBreakdown = a.functions.map((f) => ({ name: f.name.replace(/-/g, ' '), value: f.count }));
+  const toolUsageData = a.tools.map((t) => ({ tool: t.name, count: t.count }));
 
-  // Function breakdown
-  const functionCounts: Record<string, number> = {};
-  logs.forEach(l => {
-    const fn = l.function_name || 'unknown';
-    functionCounts[fn] = (functionCounts[fn] || 0) + 1;
-  });
-  const functionBreakdown = Object.entries(functionCounts)
-    .map(([name, value]) => ({ name: name.replace(/-/g, ' '), value }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 5);
-
-  // Tool usage
-  const toolCounts: Record<string, number> = {};
-  logs.forEach(l => {
-    const tools = l.tools_called as string[] | null;
-    if (tools && Array.isArray(tools)) {
-      tools.forEach((tool: string) => {
-        toolCounts[tool] = (toolCounts[tool] || 0) + 1;
-      });
-    }
-  });
-  const toolUsageData = Object.entries(toolCounts)
-    .map(([tool, count]) => ({ tool, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  // Model performance
-  const modelStats: Record<string, { calls: number; totalLatency: number; tokens: number }> = {};
-  logs.forEach(l => {
-    const model = l.model_used || 'unknown';
-    if (!modelStats[model]) {
-      modelStats[model] = { calls: 0, totalLatency: 0, tokens: 0 };
-    }
-    modelStats[model].calls++;
-    modelStats[model].totalLatency += l.response_time_ms || 0;
-    modelStats[model].tokens += (l.input_tokens || 0) + (l.output_tokens || 0);
-  });
-  const modelPerformance = Object.entries(modelStats).map(([name, stats]) => {
-    const costs = MODEL_COSTS[name as keyof typeof MODEL_COSTS] || MODEL_COSTS.default;
+  const modelPerformance = a.models.map((m) => {
+    const costs = MODEL_COSTS[m.model as keyof typeof MODEL_COSTS] || MODEL_COSTS.default;
     return {
-      name,
-      calls: stats.calls,
-      avgLatency: Math.round(stats.totalLatency / stats.calls),
-      cost: (stats.tokens / 1000) * ((costs.input + costs.output) / 2),
+      name: m.model,
+      calls: m.calls,
+      avgLatency: m.avg_latency_ms,
+      cost: (m.tokens / 1000) * ((costs.input + costs.output) / 2),
     };
-  }).sort((a, b) => b.calls - a.calls);
+  });
 
-  // Token totals
-  const totalInputTokens = logs.reduce((sum, l) => sum + (l.input_tokens || 0), 0);
-  const totalOutputTokens = logs.reduce((sum, l) => sum + (l.output_tokens || 0), 0);
-  
-  const inputCost = (totalInputTokens / 1000) * MODEL_COSTS.default.input;
-  const outputCost = (totalOutputTokens / 1000) * MODEL_COSTS.default.output;
-  const estimatedCost = inputCost + outputCost;
+  const inputCost = (a.input_tokens / 1000) * MODEL_COSTS.default.input;
+  const outputCost = (a.output_tokens / 1000) * MODEL_COSTS.default.output;
 
-  // Trend (compare last 12h to previous 12h)
-  const last12h = logs.filter(l => new Date(l.created_at) > new Date(now.getTime() - 12 * 60 * 60 * 1000)).length;
-  const prev12h = logs.filter(l => {
-    const t = new Date(l.created_at);
-    return t > new Date(now.getTime() - 24 * 60 * 60 * 1000) && t <= new Date(now.getTime() - 12 * 60 * 60 * 1000);
-  }).length;
-  const callsTrend = prev12h > 0 ? Math.round(((last12h - prev12h) / prev12h) * 100) : 0;
+  // Trend: the last 12 h against the 12 h before
+  const prev = a.calls_previous_12h;
+  const callsTrend = prev > 0 ? Math.round(((a.calls_last_12h - prev) / prev) * 100) : 0;
 
   return {
-    totalCalls,
-    avgLatency,
-    p50,
-    p95,
-    p99,
+    totalCalls: a.total_calls,
+    avgLatency: a.avg_latency_ms,
+    p50: a.p50_ms,
+    p95: a.p95_ms,
+    p99: a.p99_ms,
     callsOverTime,
-    throughputPerHour,
+    throughputPerHour: a.calls_last_hour,
     functionBreakdown,
     toolUsageData,
     modelPerformance,
-    totalInputTokens,
-    totalOutputTokens,
+    totalInputTokens: a.input_tokens,
+    totalOutputTokens: a.output_tokens,
     inputCost,
     outputCost,
-    estimatedCost,
+    estimatedCost: inputCost + outputCost,
     callsTrend,
   };
 }

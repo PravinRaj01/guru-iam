@@ -5,7 +5,7 @@ leave the server."""
 
 from datetime import UTC, datetime, timedelta, tzinfo
 
-from sqlalchemy import func, select, text
+from sqlalchemy import Integer, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ai import AIObservabilityLog
@@ -14,9 +14,13 @@ from app.models.journal import JournalEntry
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
 from app.schemas.admin import (
+    AIAnalytics,
     AIStats,
+    HourCount,
     InterventionStats,
     LevelCount,
+    ModelUse,
+    NamedCount,
     RecentError,
     StreakBucket,
     UsageStats,
@@ -48,8 +52,9 @@ _TOOL_USAGE = text(
     WHERE name IS NOT NULL AND name <> ''
     GROUP BY name
     ORDER BY uses DESC, name
+    LIMIT :limit
     """
-)
+)  # a NULL limit is no limit
 
 
 async def _count(db: AsyncSession, model: type) -> int:
@@ -84,7 +89,7 @@ async def ai(db: AsyncSession, zone: tzinfo, now: datetime | None = None) -> AIS
         )
     ).one()
     total, avg_ms, errors, calls_today, calls_week = row
-    tools = (await db.execute(_TOOL_USAGE)).all()
+    tools = (await db.execute(_TOOL_USAGE, {"limit": None})).all()
     return AIStats(
         total_calls=total,
         avg_response_ms=round(avg_ms or 0),
@@ -156,4 +161,93 @@ async def users(db: AsyncSession) -> UserStats:
             StreakBucket(label=label, min=low, max=high, count=n)
             for (label, low, high), n in zip(STREAK_BUCKETS, buckets, strict=True)
         ],
+    )
+
+
+async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnalytics:
+    """The AI Analytics screen. Percentiles skip calls with no recorded time,
+    as the old screen did."""
+    now = now or datetime.now(UTC)
+    log = AIObservabilityLog
+    timed = log.response_time_ms > 0
+    day_ago, half_ago, hour_ago = (now - timedelta(hours=h) for h in (24, 12, 1))
+    row = (
+        await db.execute(
+            select(
+                func.count(),
+                func.avg(log.response_time_ms).filter(timed),
+                *(
+                    func.percentile_disc(p).within_group(log.response_time_ms).filter(timed)
+                    for p in (0.5, 0.95, 0.99)
+                ),
+                func.count().filter(log.created_at > hour_ago, log.created_at <= now),
+                func.count().filter(log.created_at > half_ago, log.created_at <= now),
+                func.count().filter(log.created_at > day_ago, log.created_at <= half_ago),
+                func.coalesce(func.sum(log.input_tokens), 0),
+                func.coalesce(func.sum(log.output_tokens), 0),
+            )
+        )
+    ).one()
+    total, avg_ms, p50, p95, p99, last_hour, last_12h, prev_12h, tokens_in, tokens_out = row
+
+    # Whole hours before `now`: 0 is the last hour
+    ago = func.floor(func.extract("epoch", now - log.created_at) / 3600).cast(Integer)
+    hourly = dict(
+        (
+            await db.execute(
+                select(ago, func.count())
+                .where(log.created_at > day_ago, log.created_at <= now)
+                .group_by(ago)
+            )
+        ).all()
+    )
+    calls_by_hour = [
+        HourCount(start=now - timedelta(hours=h + 1), calls=hourly.get(h, 0))
+        for h in range(23, -1, -1)
+    ]
+
+    function = func.coalesce(log.function_name, "unknown")
+    functions = (
+        await db.execute(
+            select(function, func.count())
+            .group_by(function)
+            .order_by(func.count().desc(), function)
+            .limit(5)
+        )
+    ).all()
+    tools = (await db.execute(_TOOL_USAGE, {"limit": 8})).all()
+
+    model = func.coalesce(log.model_used, "unknown")
+    models = (
+        await db.execute(
+            select(
+                model,
+                func.count(),
+                func.avg(log.response_time_ms).filter(log.response_time_ms.is_not(None)),
+                func.coalesce(func.sum(log.input_tokens), 0)
+                + func.coalesce(func.sum(log.output_tokens), 0),
+            )
+            .group_by(model)
+            .order_by(func.count().desc(), model)
+        )
+    ).all()
+
+    return AIAnalytics(
+        total_calls=total,
+        avg_latency_ms=round(avg_ms or 0),
+        p50_ms=p50 or 0,
+        p95_ms=p95 or 0,
+        p99_ms=p99 or 0,
+        calls_by_hour=calls_by_hour,
+        calls_last_hour=last_hour,
+        calls_last_12h=last_12h,
+        calls_previous_12h=prev_12h,
+        functions=[NamedCount(name=n, count=c) for n, c in functions],
+        tools=[NamedCount(name=n, count=c) for n, c in tools],
+        models=[
+            ModelUse(model=m, calls=c, avg_latency_ms=round(a or 0), tokens=t)
+            for m, c, a, t in models
+        ],
+        input_tokens=tokens_in,
+        output_tokens=tokens_out,
     )
