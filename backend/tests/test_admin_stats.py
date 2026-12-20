@@ -25,6 +25,7 @@ ROUTES = [
     "/push/users",
     "/ai/health",
     "/ai/analytics",
+    "/interventions",
 ]
 
 
@@ -163,7 +164,14 @@ async def test_recent_errors_newest_first(client: httpx.AsyncClient, engine: Asy
 
     rows = await _get(client, admin, "/errors/recent", limit=2)
     assert [r["error_message"] for r in rows] == [f"newer {marker}", f"older {marker}"]
-    assert set(rows[0]) == {"function_name", "error_message", "created_at"}  # no user id
+    assert set(rows[0]) == {
+        "id",
+        "function_name",
+        "error_message",
+        "model_used",
+        "response_time_ms",
+        "created_at",
+    }  # no user id
 
 
 async def test_user_stats_streaks_and_levels(
@@ -250,3 +258,76 @@ async def test_ai_analytics_route(client: httpx.AsyncClient, engine: AsyncEngine
     body = await _get(client, admin, "/ai/analytics")
     assert len(body["calls_by_hour"]) == 24
     assert "user_id" not in str(body)
+
+
+async def _intervention(engine: AsyncEngine, user: dict, **values) -> None:
+    columns = {
+        "id": uuid.uuid4(),
+        "user_id": user["user"]["id"],
+        "trigger_type": "high_urges",
+        "message": "private coach message",
+        **values,
+    }
+    names = ", ".join(columns)
+    params = ", ".join(f":{k}" for k in columns)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(f"INSERT INTO ai_interventions ({names}) VALUES ({params})"), columns
+        )
+
+
+async def test_interventions_report(
+    client: httpx.AsyncClient, engine: AsyncEngine, db: AsyncSession
+) -> None:
+    admin = await _admin(client, engine)
+    before = await _get(client, admin, "/interventions")
+    member = await signup(client)
+    kind = f"kind_{uuid.uuid4().hex[:8]}"
+    created = datetime.now(UTC) - timedelta(minutes=30)
+    await _intervention(
+        engine,
+        member,
+        trigger_type=kind,
+        risk_score=8.5,
+        was_acknowledged=True,
+        acknowledged_at=created + timedelta(minutes=10),
+        was_helpful=True,
+        action_taken="talked_to_coach",
+        created_at=created,
+    )
+    await _intervention(engine, member, trigger_type=kind, risk_score=2, was_helpful=False)
+    await _intervention(engine, member, trigger_type=kind, risk_score=None)
+
+    after = await _get(client, admin, "/interventions", tz="Asia/Kuala_Lumpur")
+    assert after["total"] == before["total"] + 3
+    assert after["acknowledged"] == before["acknowledged"] + 1
+    assert after["helpful"] == before["helpful"] + 1
+    assert after["not_helpful"] == before["not_helpful"] + 1
+    assert after["no_feedback"] == before["no_feedback"] + 1
+    risk = {b["label"]: b["count"] for b in after["risk_distribution"]}
+    old = {b["label"]: b["count"] for b in before["risk_distribution"]}
+    assert risk["Critical (9-10)"] == old["Critical (9-10)"] + 1  # 8.5 is above 8
+    assert risk["Low (1-3)"] == old["Low (1-3)"] + 1
+    assert {"name": kind, "count": 3} in after["by_type"]
+    assert len(after["per_day"]) == 14
+    assert sum(d["count"] for d in after["per_day"]) >= 3
+
+    newest = after["recent"][0]
+    assert newest["trigger_type"] == kind
+    assert "message" not in newest and "user_id" not in newest
+    assert "private coach message" not in str(after)
+
+
+async def test_interventions_days_are_the_admins(
+    client: httpx.AsyncClient, engine: AsyncEngine, db: AsyncSession
+) -> None:
+    """20:00 UTC on 1 Jan 2097 is 04:00 on 2 Jan in Kuala Lumpur."""
+    member = await signup(client)
+    await _intervention(engine, member, created_at=datetime(2097, 1, 1, 20, 0, tzinfo=UTC))
+    now = datetime(2097, 1, 2, 6, 0, tzinfo=UTC)
+
+    kl = await admin_stats.interventions_report(db, ZoneInfo("Asia/Kuala_Lumpur"), now=now)
+    utc = await admin_stats.interventions_report(db, UTC, now=now)
+    assert (kl.per_day[-1].day.isoformat(), kl.per_day[-1].count) == ("2097-01-02", 1)
+    assert (utc.per_day[-2].day.isoformat(), utc.per_day[-2].count) == ("2097-01-01", 1)
+    assert utc.per_day[-1].count == 0

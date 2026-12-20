@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from sqlalchemy import Integer, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.ai import AIObservabilityLog
+from app.models.ai import AIIntervention, AIObservabilityLog
 from app.models.goals import Goal, UserAchievement
 from app.models.journal import JournalEntry
 from app.models.profile import Profile
@@ -16,12 +16,16 @@ from app.models.recovery import CheckIn
 from app.schemas.admin import (
     AIAnalytics,
     AIStats,
+    DayCount,
     HourCount,
+    InterventionsReport,
     InterventionStats,
     LevelCount,
     ModelUse,
     NamedCount,
     RecentError,
+    RecentIntervention,
+    RiskBucket,
     StreakBucket,
     UsageStats,
     UserStats,
@@ -35,6 +39,13 @@ STREAK_BUCKETS: tuple[tuple[str, int, int | None], ...] = (
     ("90+", 91, None),
 )
 LEVELS_SHOWN = 10
+# (label, above, up to): the Interventions screen's risk bands
+RISK_BUCKETS: tuple[tuple[str, float | None, float | None], ...] = (
+    ("Low (1-3)", None, 3),
+    ("Medium (4-6)", 3, 6),
+    ("High (7-8)", 6, 8),
+    ("Critical (9-10)", 8, None),
+)
 
 # Each element of tools_called, as a name. The coach stores names; older rows
 # may hold objects, which count by their "name" (or "tool").
@@ -115,14 +126,23 @@ async def interventions(db: AsyncSession) -> InterventionStats:
 
 
 async def recent_errors(db: AsyncSession, limit: int) -> list[RecentError]:
+    """Technical columns only: the error is the provider's status and code
+    (llm_gateway._http_detail), never a response body or the user."""
     log = AIObservabilityLog
     rows = await db.execute(
-        select(log.function_name, log.error_message, log.created_at)
+        select(
+            log.id,
+            log.function_name,
+            log.error_message,
+            log.model_used,
+            log.response_time_ms,
+            log.created_at,
+        )
         .where(log.error_message.is_not(None))
         .order_by(log.created_at.desc())
         .limit(limit)
     )
-    return [RecentError(function_name=f, error_message=e, created_at=c) for f, e, c in rows.all()]
+    return [RecentError.model_validate(r, from_attributes=True) for r in rows.all()]
 
 
 async def users(db: AsyncSession) -> UserStats:
@@ -250,4 +270,106 @@ async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnaly
         ],
         input_tokens=tokens_in,
         output_tokens=tokens_out,
+    )
+
+
+async def interventions_report(
+    db: AsyncSession, zone: tzinfo, now: datetime | None = None
+) -> InterventionsReport:
+    """The Interventions screen, over every intervention. Risk counts only
+    scores above 0, as the old screen's filter(Boolean) did."""
+    now = now or datetime.now(UTC)
+    iv = AIIntervention
+    scored = iv.risk_score > 0
+
+    def band(above: float | None, up_to: float | None):
+        conds = [scored]
+        if above is not None:
+            conds.append(iv.risk_score > above)
+        if up_to is not None:
+            conds.append(iv.risk_score <= up_to)
+        return func.count().filter(*conds)
+
+    acked = iv.was_acknowledged.is_(True)
+    minutes = func.extract("epoch", iv.acknowledged_at - iv.created_at) / 60
+    row = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(acked),
+                func.count().filter(iv.was_helpful.is_(True)),
+                func.count().filter(iv.was_helpful.is_(False)),
+                func.count().filter(iv.was_helpful.is_(None)),
+                func.avg(minutes).filter(acked, iv.acknowledged_at.is_not(None)),
+                func.avg(iv.risk_score).filter(scored),
+                *(band(above, up_to) for _, above, up_to in RISK_BUCKETS),
+            )
+        )
+    ).one()
+    total, acknowledged, helpful, not_helpful, no_feedback, avg_minutes, avg_risk, *bands = row
+
+    today = now.astimezone(zone).date()
+    first = today - timedelta(days=13)
+    local_day = func.date(func.timezone(str(zone), iv.created_at))
+    daily = dict(
+        (
+            await db.execute(
+                select(local_day, func.count())
+                .where(local_day >= first, local_day <= today)
+                .group_by(local_day)
+            )
+        ).all()
+    )
+
+    by_type = (
+        await db.execute(
+            select(iv.trigger_type, func.count())
+            .group_by(iv.trigger_type)
+            .order_by(func.count().desc(), iv.trigger_type)
+        )
+    ).all()
+    action = func.coalesce(iv.action_taken, "no action")
+    by_action = (
+        await db.execute(
+            select(action, func.count())
+            .group_by(action)
+            .order_by(func.count().desc(), action)
+            .limit(6)
+        )
+    ).all()
+    recent = (
+        await db.execute(
+            select(
+                iv.id,
+                iv.trigger_type,
+                iv.risk_score,
+                func.coalesce(iv.was_acknowledged, False).label("was_acknowledged"),
+                iv.was_helpful,
+                iv.action_taken,
+                iv.created_at,
+            )
+            .order_by(iv.created_at.desc())
+            .limit(20)
+        )
+    ).all()
+
+    return InterventionsReport(
+        total=total,
+        acknowledged=acknowledged,
+        helpful=helpful,
+        not_helpful=not_helpful,
+        no_feedback=no_feedback,
+        avg_minutes_to_acknowledge=round(avg_minutes or 0),
+        avg_risk_score=float(avg_risk or 0),
+        risk_distribution=[
+            RiskBucket(label=label, count=n)
+            for (label, _, _), n in zip(RISK_BUCKETS, bands, strict=True)
+        ],
+        per_day=[
+            DayCount(day=first + timedelta(days=d), count=daily.get(first + timedelta(days=d), 0))
+            for d in range(14)
+        ],
+        by_type=[NamedCount(name=n, count=c) for n, c in by_type],
+        by_action=[NamedCount(name=n, count=c) for n, c in by_action],
+        recent=[RecentIntervention.model_validate(r, from_attributes=True) for r in recent],
     )
