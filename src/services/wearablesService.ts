@@ -36,3 +36,45 @@ export const listBiometricLogs = (
 /** Saves a reading the user typed in (`source` is "manual"). */
 export const createBiometricLog = (reading: BiometricReading): Promise<BiometricLog> =>
   apiClient.post<BiometricLog>("/biometric-logs", reading);
+
+// --- Google Health connection (#10; MIGRATION_PLAN.md §8a) ---------------
+
+/** Readings a sync can write; which ones depends on what the user allowed on Google's screen. */
+export type HealthReading = "heart_rate" | "hrv" | "blood_oxygen" | "steps" | "sleep_hours";
+
+export interface HealthConnection {
+  /** False until the server has a Google OAuth client set up. */
+  available: boolean;
+  connected: boolean;
+  status: "active" | "needs_reconnect" | null;
+  granted_scopes: string[];
+  readings: HealthReading[];
+  connected_at: string | null;
+  last_synced_at: string | null;
+}
+
+export interface HealthSync {
+  /** The user's local day the sync covered (YYYY-MM-DD). */
+  day: string;
+  /** The day's row, or null when Google had nothing for that day. */
+  reading: BiometricLog | null;
+  skipped: HealthReading[];
+  last_synced_at: string;
+}
+
+export const getHealthConnection = (): Promise<HealthConnection> =>
+  apiClient.get<HealthConnection>("/wearables/connection");
+
+/** Google's consent page for this user; the browser goes there next. */
+export const startGoogleHealthConnect = async (): Promise<string> =>
+  (await apiClient.post<{ url: string }>("/wearables/google/authorize")).url;
+
+/** Finishes the connection with the `code` and `state` Google sent back to /wearables. */
+export const finishGoogleHealthConnect = (code: string, state: string): Promise<HealthConnection> =>
+  apiClient.post<HealthConnection>("/wearables/google/callback", { code, state });
+
+export const syncGoogleHealth = (): Promise<HealthSync> => apiClient.post<HealthSync>("/wearables/sync");
+
+/** Unlinks Google Health; readings already synced stay. */
+export const disconnectGoogleHealth = (): Promise<void> =>
+  apiClient.delete<void>("/wearables/connection");
