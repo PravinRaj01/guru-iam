@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import settings
 from app.models.notifications import PushSubscription
+from app.models.profile import Profile
 from app.schemas.push import PushSent, SubscriptionIn, TestPush, VapidKey
 from app.services import push
 
@@ -83,7 +84,10 @@ async def test_push(body: TestPush, current_user: CurrentUser, db: DbSession) ->
         else "Notifications are working. Check-in reminders and coach messages will show here."
     )
     message = push.notification("🎉 Test notification", text, "/settings", {"type": "test"})
-    result = await push.deliver(db, subscription, message)
+    prefs = await db.scalar(
+        select(Profile.notification_preferences).where(Profile.id == current_user.id)
+    )
+    result = await push.deliver(db, subscription, message, discreet=push.discreet(prefs))
     await db.commit()
     if result.gone:
         raise HTTPException(

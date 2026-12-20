@@ -116,6 +116,25 @@ def notification(
     }
 
 
+# What a discreet push says on the lock screen (#76). The link and data stay,
+# so a tap still opens the right page, where the full text is.
+DISCREET_TITLE = "Reminder"
+DISCREET_BODY = "You have something new in the app."
+
+
+def discreet(preferences: Any) -> bool:
+    """Settings → Notifications → Discreet notifications, from
+    `profiles.notification_preferences`. On unless the user turned it off."""
+    prefs = preferences if isinstance(preferences, dict) else {}  # JSONB: could be anything
+    return prefs.get("discreet_notifications") is not False
+
+
+def _lock_screen(message: dict[str, Any], *, discreet: bool) -> dict[str, Any]:
+    if not discreet:
+        return message
+    return {**message, "title": DISCREET_TITLE, "body": DISCREET_BODY}
+
+
 @dataclass(frozen=True)
 class PushResult:
     status: int  # 0: the push service couldn't be reached
@@ -123,11 +142,17 @@ class PushResult:
     gone: bool  # the subscription no longer exists
 
 
-async def send(subscription: PushSubscription, message: dict[str, Any]) -> PushResult:
+async def send(
+    subscription: PushSubscription, message: dict[str, Any], *, discreet: bool
+) -> PushResult:
+    """Every push goes through here. `discreet` has no default, so each
+    caller passes the recipient's setting (`push.discreet(prefs)`) and a new
+    kind of notification can't leave it out."""
     if not configured():
         raise RuntimeError("Web push isn't configured (VAPID_* settings).")
     if not allowed_endpoint(subscription.endpoint):
         return PushResult(0, sent=False, gone=True)
+    message = _lock_screen(message, discreet=discreet)
     body = encrypt(json.dumps(message).encode(), subscription.p256dh, subscription.auth)
     headers = {
         "Authorization": vapid_authorization(subscription.endpoint, time.time()),
@@ -146,11 +171,11 @@ async def send(subscription: PushSubscription, message: dict[str, Any]) -> PushR
 
 
 async def deliver(
-    db: AsyncSession, subscription: PushSubscription, message: dict[str, Any]
+    db: AsyncSession, subscription: PushSubscription, message: dict[str, Any], *, discreet: bool
 ) -> PushResult:
     """Sends, and deletes the subscription when the push service says it's
     gone. The caller commits."""
-    result = await send(subscription, message)
+    result = await send(subscription, message, discreet=discreet)
     if result.gone:
         await db.delete(subscription)
     return result

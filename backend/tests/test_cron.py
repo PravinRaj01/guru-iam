@@ -22,7 +22,12 @@ from tests.push_fakes import API, Browser, FakePushService, subscribe
 
 KL = "Asia/Kuala_Lumpur"
 SECRET = "test-cron-secret-0123456789abcdef"
-ALL_OFF = {"daily_reminder": False, "weekly_report": False, "milestone_alerts": False}
+ALL_OFF = {
+    "daily_reminder": False,
+    "weekly_report": False,
+    "milestone_alerts": False,
+    "discreet_notifications": False,  # these tests read what each message says
+}
 
 
 @pytest.fixture
@@ -373,10 +378,10 @@ async def test_one_broken_subscription_doesnt_stop_the_others(
     _, fine_browser = await member(client, engine, prefs)
     real_send = sn.push.send
 
-    async def send(subscription, message):
+    async def send(subscription, message, *, discreet):
         if subscription.endpoint == broken_browser.endpoint:
             raise ValueError("keys no push service would accept")
-        return await real_send(subscription, message)
+        return await real_send(subscription, message, discreet=discreet)
 
     monkeypatch.setattr(sn.push, "send", send)
 
@@ -494,3 +499,32 @@ async def test_cleanup_deletes_only_what_nothing_reads(
         "login_attempts": 1,
     }
     assert await deliveries(engine, me) == ["recent"]
+
+
+# --- discreet notifications (#76) --------------------------------------------------
+
+
+async def test_scheduled_pushes_are_discreet_unless_turned_off(
+    client, engine, push_ready: FakePushService, run_at
+) -> None:
+    start = "2026-12-11T00:00:00+08:00"  # 7 full days by 09:00 there
+    discreet, discreet_browser = await member(
+        client, engine, {"milestone_alerts": True, "discreet_notifications": True}, start=start
+    )
+    _, default_browser = await member(client, engine, None, start=start)
+    _, detailed_browser = await member(client, engine, {"milestone_alerts": True}, start=start)
+
+    await run_at("2026-12-18T01:05:00+00:00")  # 09:05 there
+
+    [message] = push_ready.received(discreet_browser)
+    assert (message["title"], message["body"]) == (sn.push.DISCREET_TITLE, sn.push.DISCREET_BODY)
+    assert message["url"] == "/achievements"  # a tap still opens the right page
+    assert await deliveries(engine, discreet) == ["milestone_alert:2026-12-18:7:09:00"]
+    # No preferences saved at all: the defaults apply, discreet included.
+    for received in push_ready.received(default_browser):
+        assert (received["title"], received["body"]) == (
+            sn.push.DISCREET_TITLE,
+            sn.push.DISCREET_BODY,
+        )
+    [detailed] = push_ready.received(detailed_browser)
+    assert detailed["title"] == "🎉 7 Days Sober!"
