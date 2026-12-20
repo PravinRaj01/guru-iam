@@ -61,7 +61,7 @@ backend/
 - the `updated_at` triggers on `profiles`, `journal_entries` and `fitbit_tokens`
 - the `achievements` seed rows
 
-`handle_new_user` and its trigger on `auth.users` are not carried over: `/auth/signup` inserts the profile itself (§4). There are no level or streak triggers in the live database; the browser computes them (inventory §3), and the port keeps that.
+`handle_new_user` and its trigger on `auth.users` are not carried over: `/auth/signup` inserts the profile itself (§4). There are no level or streak triggers in the live database; the browser computed them (inventory §3). Since #35, `POST /check-ins` works out the streak and XP and `PATCH /profiles/me` refuses those fields; the browser still raises the level from XP.
 
 **Not carried over:**
 - RLS policies: replaced by route checks (§5)

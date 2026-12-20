@@ -281,9 +281,9 @@ does, so a chat request's writes, messages and log row land in one transaction.
 Each router becomes a thin call into its service. The existing router tests must pass
 unchanged; that proves the move.
 
-Goals carry no XP in this app; only check-ins do, and the check-in page works out the streak
-and XP in the browser. Until that moves to the server (#35), a check-in from the chat stamps
-`last_check_in` and awards achievements but earns no XP, as today.
+Goals carry no XP in this app; only check-ins do. Since #35 the shared check-in service works
+out the streak and XP on the server, so a check-in from the chat earns the same as one from the
+check-in page, and the tool's result tells the coach the XP and the new streak.
 
 ### 6.4 Confirming destructive actions on the server
 
@@ -364,8 +364,8 @@ Where the code differs from §3–§6.5, and why:
     `bad-output`, so the chain moves on. Calls that offer no tools also say so in the prompt.
   - Groq's per-minute token budget is counted per model, as Groq counts it, not per
     provider. The estimate includes the tool definitions.
-- **Check-in XP** is still worked out by the check-in page, so chat check-ins earn none
-  until #35.
+- **Check-in XP** was worked out by the check-in page, so chat check-ins earned none. #35
+  moved it to the server.
 
 ### 6.7 As built (PR 3c, 2026-12-16)
 
