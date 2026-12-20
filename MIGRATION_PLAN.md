@@ -121,7 +121,7 @@ Every FK that pointed at `auth.users(id)` now points at `users(id)`, with the sa
 | biometrics | `GET/POST /biometrics` | U | `biometric_logs` |
 | conversations | CRUD `/conversations`, `GET/POST /conversations/{id}/messages` | U | `conversations`, `chat_messages` |
 | community | `GET /community` (paginated), `POST/PATCH/DELETE /community/{id}`, `…/comments`, `…/reactions`, `GET /community/stats`, `GET /community/online`, `POST /community/heartbeat` | U | `community_*`, `online_members`, check-ownership, moderate-content (run on the server before an insert) |
-| ai | `POST /ai/{chat, journal-sentiment, mood-patterns, triggers, motivation, meditation, coping-strategies, recovery-goals, biometrics-analysis, transcribe, proactive-check}` | U | the AI Edge Functions |
+| ai | `POST /ai/{chat, journal-sentiment, mood-patterns, triggers, motivation, meditation, coping-strategies, recovery-goals, biometrics-analysis, transcribe, proactive-check}`, `GET /ai/activity` | U | the AI Edge Functions; AIObservability reads its own calls from `/ai/activity` |
 | push | `GET /push/vapid-key` (P), `POST/DELETE /push/subscriptions` (U), `POST /push/test` (U) | P/U | get-vapid-key, send-push-notification (send-supporter-notification moves to #13, see §8) |
 | wearables | `GET/DELETE /wearables/connection`, `POST /wearables/google/authorize`, `POST /wearables/google/callback`, `POST /wearables/sync` (§8a) | U (callback checks a signed `state`) | fitbit-auth |
 | admin | `GET /admin/stats/{usage, ai, interventions, users}`, `GET /admin/errors/recent`, `GET /admin/interventions`, `GET /admin/push/users`, `POST /admin/push/test`, `GET /admin/ai/{health, analytics}` | A | admin pages, AdminPanel |
