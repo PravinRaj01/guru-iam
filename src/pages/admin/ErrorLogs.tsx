@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/services/apiClient";
+
+interface AdminErrorLog {
+  id: string;
+  function_name: string;
+  error_message: string;
+  model_used: string | null;
+  response_time_ms: number | null;
+  created_at: string;
+}
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -72,19 +81,18 @@ export default function ErrorLogs() {
   // Fetch all error logs
   const { data: errorLogs, isLoading, refetch } = useQuery({
     queryKey: ["admin-error-logs"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_observability_logs")
-        .select("id, error_message, function_name, created_at, response_time_ms, model_used")
-        .not("error_message", "is", null)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      return data || [];
-    },
+    // The latest 500 errors: technical columns only, no user
+    queryFn: () => apiClient.get<AdminErrorLog[]>("/admin/errors/recent?limit=500"),
+  });
+
+  // The share of all AI calls that failed (the page only loads the errors)
+  const { data: aiStats } = useQuery({
+    queryKey: ["admin-ai-metrics-error-rate"],
+    queryFn: () => apiClient.get<{ error_rate: number }>("/admin/stats/ai"),
   });
 
   // Calculate metrics
-  const metrics = errorLogs ? calculateErrorMetrics(errorLogs) : null;
+  const metrics = errorLogs ? calculateErrorMetrics(errorLogs, aiStats?.error_rate ?? 0) : null;
 
   // Filter errors
   const filteredErrors = errorLogs?.filter(error => {
@@ -388,7 +396,7 @@ function getSeverity(message: string | null): string {
 }
 
 // Calculate error metrics
-function calculateErrorMetrics(logs: any[]) {
+function calculateErrorMetrics(logs: AdminErrorLog[], errorRateAll: number) {
   const totalErrors = logs.length;
   const now = new Date();
   const last24h = logs.filter(l => new Date(l.created_at) > new Date(now.getTime() - 24 * 60 * 60 * 1000)).length;
@@ -441,7 +449,7 @@ function calculateErrorMetrics(logs: any[]) {
     .slice(0, 8);
 
   // Error rate (need total calls for this)
-  const errorRate = 0; // Would need total calls to calculate
+  const errorRate = errorRateAll.toFixed(2);
 
   return {
     totalErrors,

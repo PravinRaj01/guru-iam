@@ -1,7 +1,8 @@
 """What the admin screens read (#27). Totals and breakdowns across all users,
 never one user's rows: the screens only ever showed aggregates."""
 
-from datetime import datetime
+import uuid
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -29,8 +30,11 @@ class InterventionStats(BaseModel):
 
 
 class RecentError(BaseModel):
+    id: uuid.UUID
     function_name: str
     error_message: str
+    model_used: str | None
+    response_time_ms: int | None
     created_at: datetime
 
 
@@ -89,3 +93,40 @@ class AIAnalytics(BaseModel):
     models: list[ModelUse]  # most calls first
     input_tokens: int
     output_tokens: int
+
+
+class RiskBucket(BaseModel):
+    label: str
+    count: int
+
+
+class DayCount(BaseModel):
+    day: date  # in the admin's time zone
+    count: int
+
+
+class RecentIntervention(BaseModel):
+    """What the Recent Interventions list shows: never the message or the user."""
+
+    id: uuid.UUID
+    trigger_type: str
+    risk_score: float | None
+    was_acknowledged: bool
+    was_helpful: bool | None
+    action_taken: str | None
+    created_at: datetime
+
+
+class InterventionsReport(BaseModel):
+    total: int
+    acknowledged: int
+    helpful: int
+    not_helpful: int
+    no_feedback: int
+    avg_minutes_to_acknowledge: int
+    avg_risk_score: float  # over the interventions with a score
+    risk_distribution: list[RiskBucket]
+    per_day: list[DayCount]  # the last 14 days, oldest first
+    by_type: list[NamedCount]
+    by_action: list[NamedCount]  # the 6 most common; "no action" when none was taken
+    recent: list[RecentIntervention]  # the latest 20

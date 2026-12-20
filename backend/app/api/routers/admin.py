@@ -19,6 +19,7 @@ from app.models.users import User
 from app.schemas.admin import (
     AIAnalytics,
     AIStats,
+    InterventionsReport,
     InterventionStats,
     RecentError,
     UsageStats,
@@ -153,7 +154,7 @@ async def intervention_stats(_admin: AdminUser, db: DbSession) -> InterventionSt
 
 @router.get("/errors/recent", response_model=list[RecentError])
 async def recent_errors(
-    _admin: AdminUser, db: DbSession, limit: Annotated[int, Query(ge=1, le=50)] = 10
+    _admin: AdminUser, db: DbSession, limit: Annotated[int, Query(ge=1, le=500)] = 10
 ) -> list[RecentError]:
     return await admin_stats.recent_errors(db, limit)
 
@@ -167,3 +168,12 @@ async def user_stats(_admin: AdminUser, db: DbSession) -> UserStats:
 async def ai_analytics(_admin: AdminUser, db: DbSession) -> AIAnalytics:
     """The AI Analytics screen: latency, volume and breakdowns over every call."""
     return await admin_stats.ai_analytics(db)
+
+
+@router.get("/interventions", response_model=InterventionsReport)
+async def interventions_report(
+    _admin: AdminUser, db: DbSession, zone: Annotated[tzinfo, Depends(_zone)]
+) -> InterventionsReport:
+    """The Interventions screen: totals, feedback, risk, days and the latest
+    20, without any message or user."""
+    return await admin_stats.interventions_report(db, zone)
