@@ -6,7 +6,7 @@
 // comes back 401. The backend rotates the refresh token on every use, so only
 // one renewal may run at a time across all tabs (see refreshSession).
 //
-// Unlike supabase-js it throws on failure instead of returning { data, error }.
+// It throws on failure instead of returning { data, error }.
 
 export const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
@@ -25,8 +25,8 @@ export interface AuthUser {
   created_at: string;
 }
 
-// Same field names as the backend's SessionResponse, which follows Supabase's
-// session object, plus expires_at (seconds since the epoch) as supabase-js had.
+// Same field names as the backend's SessionResponse, plus expires_at (seconds since
+// the epoch).
 export interface Session {
   access_token: string;
   refresh_token: string;

@@ -1,5 +1,5 @@
 // Sign-in, sign-up and sign-out against the FastAPI /auth routes, plus `auth`:
-// a stand-in for the parts of supabase.auth the app still calls, with the same
+// a stand-in for the parts of the old auth client the app still calls, with the same
 // return shapes, so those call sites only change their import.
 import {
   apiClient,

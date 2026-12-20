@@ -1,5 +1,5 @@
 // Biometric readings of the signed-in user. Rows keep the table's column
-// names, as the Supabase queries returned them.
+// names, as the old queries returned them.
 import { apiClient } from "@/services/apiClient";
 
 export interface BiometricLog {

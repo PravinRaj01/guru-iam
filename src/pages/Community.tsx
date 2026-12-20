@@ -57,7 +57,7 @@ const Community = () => {
       }
       return listPosts(options);
     },
-    // Replaces Supabase Realtime: new posts, loves and comments from others
+    // Replaces the old realtime feed: new posts, loves and comments from others
     // show up within one interval. React Query pauses it in background tabs
     // and refetches when the tab regains focus.
     refetchInterval: COMMUNITY_POLL_MS,

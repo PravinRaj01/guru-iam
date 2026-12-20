@@ -1,5 +1,5 @@
 // The community feed: posts, loves, comments, stats and the online heartbeat.
-// Field names match the table columns, as the Supabase queries returned them;
+// Field names match the table columns, as the old queries returned them;
 // the author sits under `public_profiles`, as the old join named it.
 import { apiClient } from "@/services/apiClient";
 

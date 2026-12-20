@@ -1,5 +1,5 @@
 // The signed-in user's profile, from /profiles/me. Field names are the
-// `profiles` columns, as the Supabase queries returned them.
+// `profiles` columns, as the old queries returned them.
 import { apiClient, clearSession } from "@/services/apiClient";
 
 export interface Profile {
