@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { apiClient } from "@/services/apiClient";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -73,35 +73,17 @@ export default function Interventions() {
   // Enable real-time updates
   useInterventionsRealtime();
 
-  // Fetch intervention data from ai_observability_logs
-  const { data: interventionLogs, isLoading: logsLoading } = useQuery({
-    queryKey: ["admin-intervention-logs"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_observability_logs")
-        .select("*")
-        .eq("intervention_triggered", true)
-        .order("created_at", { ascending: false })
-        .limit(500);
-      return data || [];
-    },
-  });
-
-  // Fetch actual interventions table
-  const { data: interventions, isLoading: interventionsLoading } = useQuery({
+  // Totals and the latest 20 from the server: no message or user comes back
+  const { data: report, isLoading } = useQuery({
     queryKey: ["admin-interventions-table"],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("ai_interventions")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      return data || [];
+    queryFn: () => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      return apiClient.get<AdminInterventionsReport>(`/admin/interventions?tz=${encodeURIComponent(tz)}`);
     },
   });
 
-  const isLoading = logsLoading || interventionsLoading;
-  const metrics = interventions ? calculateInterventionMetrics(interventions, interventionLogs || []) : null;
+  const interventions = report?.recent;
+  const metrics = report ? calculateInterventionMetrics(report) : null;
 
   return (
     <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
@@ -426,102 +408,64 @@ export default function Interventions() {
 }
 
 // Calculate intervention metrics
-function calculateInterventionMetrics(interventions: any[], logs: any[]) {
-  const total = interventions.length;
-  const acknowledged = interventions.filter(i => i.was_acknowledged).length;
-  const helpful = interventions.filter(i => i.was_helpful === true).length;
-  const notHelpful = interventions.filter(i => i.was_helpful === false).length;
-  const noFeedback = interventions.filter(i => i.was_helpful === null).length;
+interface AdminInterventionsReport {
+  total: number;
+  acknowledged: number;
+  helpful: number;
+  not_helpful: number;
+  no_feedback: number;
+  avg_minutes_to_acknowledge: number;
+  avg_risk_score: number;
+  risk_distribution: { label: string; count: number }[];
+  per_day: { day: string; count: number }[];
+  by_type: { name: string; count: number }[];
+  by_action: { name: string; count: number }[];
+  recent: {
+    id: string;
+    trigger_type: string;
+    risk_score: number | null;
+    was_acknowledged: boolean;
+    was_helpful: boolean | null;
+    action_taken: string | null;
+    created_at: string;
+  }[];
+}
 
-  const acknowledgementRate = total > 0 ? Math.round((acknowledged / total) * 100) : 0;
-  const helpfulRate = total > 0 ? Math.round((helpful / total) * 100) : 0;
-  const notHelpfulRate = total > 0 ? Math.round((notHelpful / total) * 100) : 0;
-  const noFeedbackRate = total > 0 ? Math.round((noFeedback / total) * 100) : 0;
-  const feedbackRate = total > 0 ? Math.round(((helpful + notHelpful) / total) * 100) : 0;
+// Shapes the server's totals the way the cards and charts read them
+function calculateInterventionMetrics(r: AdminInterventionsReport) {
+  const total = r.total;
+  const rate = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 
-  // Time to acknowledge (in minutes)
-  const ackTimes = interventions
-    .filter(i => i.was_acknowledged && i.acknowledged_at)
-    .map(i => {
-      const created = new Date(i.created_at);
-      const acked = new Date(i.acknowledged_at);
-      return (acked.getTime() - created.getTime()) / 60000;
-    });
-  const avgTimeToAck = ackTimes.length > 0 ? Math.round(ackTimes.reduce((a, b) => a + b, 0) / ackTimes.length) : 0;
+  const maxRisk = Math.max(...r.risk_distribution.map((b) => b.count), 1);
+  const riskDistribution = r.risk_distribution.map((b) => ({
+    label: b.label,
+    count: b.count,
+    percentage: (b.count / maxRisk) * 100,
+  }));
 
-  // Risk scores
-  const riskScores = interventions.map(i => i.risk_score).filter(Boolean);
-  const avgRiskScore = riskScores.length > 0 ? riskScores.reduce((a, b) => a + b, 0) / riskScores.length : 0;
-
-  // Risk distribution
-  const riskDistribution = [
-    { label: 'Low (1-3)', count: riskScores.filter(r => r <= 3).length, percentage: 0 },
-    { label: 'Medium (4-6)', count: riskScores.filter(r => r > 3 && r <= 6).length, percentage: 0 },
-    { label: 'High (7-8)', count: riskScores.filter(r => r > 6 && r <= 8).length, percentage: 0 },
-    { label: 'Critical (9-10)', count: riskScores.filter(r => r > 8).length, percentage: 0 },
-  ];
-  const maxRisk = Math.max(...riskDistribution.map(r => r.count), 1);
-  riskDistribution.forEach(r => r.percentage = (r.count / maxRisk) * 100);
-
-  // Interventions over time
-  const now = new Date();
-  const interventionsOverTime = [];
-  for (let i = 13; i >= 0; i--) {
-    const dayStart = new Date(now);
-    dayStart.setDate(dayStart.getDate() - i);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
-    
-    const count = interventions.filter(int => {
-      const t = new Date(int.created_at);
-      return t >= dayStart && t < dayEnd;
-    }).length;
-    
-    interventionsOverTime.push({
-      date: dayStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-      count,
-    });
-  }
-
-  // Type breakdown
-  const typeCounts: Record<string, number> = {};
-  interventions.forEach(i => {
-    const type = i.trigger_type || 'unknown';
-    typeCounts[type] = (typeCounts[type] || 0) + 1;
-  });
-  const typeBreakdown = Object.entries(typeCounts)
-    .map(([name, value]) => ({ name: name.replace(/_/g, ' '), value }))
-    .sort((a, b) => b.value - a.value);
-
-  // Actions breakdown
-  const actionCounts: Record<string, number> = {};
-  interventions.forEach(i => {
-    const action = i.action_taken || 'no action';
-    actionCounts[action] = (actionCounts[action] || 0) + 1;
-  });
-  const actionsBreakdown = Object.entries(actionCounts)
-    .map(([action, count]) => ({ action: action.replace(/_/g, ' '), count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 6);
+  // `day` is a calendar date in the admin's zone: read it as local noon so it can't shift a day
+  const interventionsOverTime = r.per_day.map((d) => ({
+    date: new Date(`${d.day}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    count: d.count,
+  }));
 
   return {
     totalInterventions: total,
-    acknowledgedCount: acknowledged,
-    acknowledgementRate,
-    helpfulCount: helpful,
-    notHelpfulCount: notHelpful,
-    noFeedbackCount: noFeedback,
-    helpfulRate,
-    notHelpfulRate,
-    noFeedbackRate,
-    feedbackRate,
-    avgTimeToAck,
-    avgRiskScore,
+    acknowledgedCount: r.acknowledged,
+    acknowledgementRate: rate(r.acknowledged),
+    helpfulCount: r.helpful,
+    notHelpfulCount: r.not_helpful,
+    noFeedbackCount: r.no_feedback,
+    helpfulRate: rate(r.helpful),
+    notHelpfulRate: rate(r.not_helpful),
+    noFeedbackRate: rate(r.no_feedback),
+    feedbackRate: rate(r.helpful + r.not_helpful),
+    avgTimeToAck: r.avg_minutes_to_acknowledge,
+    avgRiskScore: r.avg_risk_score,
     riskDistribution,
     interventionsOverTime,
-    typeBreakdown,
-    actionsBreakdown,
+    typeBreakdown: r.by_type.map((t) => ({ name: t.name.replace(/_/g, ' '), value: t.count })),
+    actionsBreakdown: r.by_action.map((a) => ({ action: a.name.replace(/_/g, ' '), count: a.count })),
   };
 }
 
