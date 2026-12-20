@@ -126,8 +126,8 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
-        {/* The shared dialog has no close button; this one says "close this". */}
+      <DialogContent hideClose className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        {/* Its own close button, labelled "Close for now": closing doesn't dismiss the check-in. */}
         <DialogClose asChild>
           <Button
             variant="ghost"
