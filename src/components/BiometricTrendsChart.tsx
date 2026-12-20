@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Activity, TrendingUp } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { format, subDays, parseISO } from "date-fns";
+import { moodScore } from "@/lib/mood";
 
 export const BiometricTrendsChart = () => {
   const { data: biometrics, isLoading } = useQuery({
@@ -65,14 +66,6 @@ export const BiometricTrendsChart = () => {
   }
 
   // Prepare chart data
-  const moodMap: Record<string, number> = {
-    'great': 5,
-    'good': 4,
-    'okay': 3,
-    'struggling': 2,
-    'crisis': 1
-  };
-
   const chartData = biometrics.map((b) => {
     const date = b.logged_at ? format(parseISO(b.logged_at), 'MMM dd') : '';
     
@@ -88,7 +81,7 @@ export const BiometricTrendsChart = () => {
       stress: b.stress_level,
       steps: b.steps ? Math.round(b.steps / 1000) : null, // In thousands
       heartRate: b.heart_rate,
-      mood: matchingCheckIn ? moodMap[matchingCheckIn.mood] || null : null,
+      mood: matchingCheckIn ? moodScore(matchingCheckIn.mood) : null,
       urge: matchingCheckIn?.urge_intensity || null,
     };
   });
