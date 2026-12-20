@@ -36,7 +36,7 @@ const saveSubscription = async (subscription: PushSubscription): Promise<void> =
 
 /**
  * Whether a subscription was made with this VAPID key. One made with another
- * key (Supabase's, before the move to the API) can't be sent to any more.
+ * key (the old backend's, before the move to the API) can't be sent to any more.
  */
 const madeWithKey = (subscription: PushSubscription, vapidKey: string): boolean => {
   const used = subscription.options?.applicationServerKey;

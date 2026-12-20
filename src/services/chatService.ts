@@ -1,5 +1,5 @@
 // AI chat history of the signed-in user: conversations and their messages.
-// Rows keep the table's column names, as the Supabase queries returned them.
+// Rows keep the table's column names, as the old queries returned them.
 import { apiClient } from "@/services/apiClient";
 
 export interface Conversation {

@@ -22,7 +22,7 @@ interface UseAdminRealtimeOptions {
  * Keeps an admin screen current by refetching its queries every 15 s while
  * the tab is visible, and as soon as it becomes visible again.
  *
- * This replaced Supabase Realtime subscriptions (#6). Those also raised a
+ * This replaced the old realtime subscriptions (#6). Those also raised a
  * toast for each new AI error or intervention; the screens now show new rows
  * on the next refresh instead.
  */

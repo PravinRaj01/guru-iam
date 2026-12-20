@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// The images that used to live in Supabase Storage are served from
+// The images that used to live in the old storage buckets are served from
 // public/logos/ and public/illustrations/.
 interface StorageImageProps {
   bucket: 'logos' | 'illustrations';

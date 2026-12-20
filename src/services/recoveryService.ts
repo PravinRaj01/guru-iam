@@ -1,5 +1,5 @@
 // Check-ins, relapses and coping activities of the signed-in user. Rows keep
-// the table's column names, as the Supabase queries returned them.
+// the table's column names, as the old queries returned them.
 import { apiClient } from "@/services/apiClient";
 
 type Order = "asc" | "desc";

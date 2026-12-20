@@ -1,5 +1,5 @@
 // Journal entries of the signed-in user. Rows keep the table's column names,
-// as the Supabase queries returned them.
+// as the old queries returned them.
 import { apiClient } from "@/services/apiClient";
 
 export interface JournalEntry {
