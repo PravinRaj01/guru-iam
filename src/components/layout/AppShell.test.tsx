@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -84,5 +84,11 @@ describe("AppShell", () => {
     show("/settings");
     expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
     expect(screen.queryAllByRole("link", { current: "page" })).toHaveLength(0);
+  });
+
+  it("offers Install Guru in the account menu while not installed (#13)", async () => {
+    show("/");
+    fireEvent.keyDown(screen.getByRole("button", { name: "Account menu" }), { key: "Enter" });
+    expect(await screen.findByRole("menuitem", { name: "Install Guru" })).toBeInTheDocument();
   });
 });
