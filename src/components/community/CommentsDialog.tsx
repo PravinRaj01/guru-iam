@@ -19,8 +19,10 @@ import {
   listComments,
 } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
-import { formatDistanceToNow } from "date-fns";
 import { errorMessage } from "@/lib/errors";
+import { relativeTime } from "@/lib/relativeTime";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill } from "@/i18n";
 
 interface CommentsDialogProps {
   open: boolean;
@@ -33,6 +35,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { t, language } = useLanguage();
   const queryClient = useQueryClient();
 
   // Polled while the dialog is open (replaces the realtime channel).
@@ -61,13 +64,13 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
       setNewComment("");
       refresh();
       toast({
-        title: "Comment added",
-        description: "Your comment has been posted",
+        title: t("community.comments.added"),
+        description: t("community.comments.addedDesc"),
       });
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: refused ? "Content not allowed" : "Error",
+        title: t(refused ? "community.notAllowed" : "common.error"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -82,12 +85,12 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
       refresh();
 
       toast({
-        title: "Comment deleted",
-        description: "Your comment has been removed",
+        title: t("community.comments.deleted"),
+        description: t("community.comments.deletedDesc"),
       });
     } catch (error) {
       toast({
-        title: "Error",
+        title: t("common.error"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -98,14 +101,14 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Comments ({comments.length})</DialogTitle>
+          <DialogTitle>{fill(t("community.comments.title"), { count: comments.length })}</DialogTitle>
         </DialogHeader>
 
         <ScrollArea className="flex-1 pr-4">
           <div className="space-y-4">
             {comments.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">
-                No comments yet. Be the first to comment!
+                {t("community.comments.empty")}
               </p>
             ) : (
               comments.map((comment) => (
@@ -118,11 +121,13 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-medium">
-                        {isAnonymous ? "Anonymous" : (comment.public_profiles?.pseudonym || "Community Member")}
+                        {isAnonymous
+                          ? t("community.comments.anonymous")
+                          : comment.public_profiles?.pseudonym || t("community.card.member")}
                       </p>
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
+                          {relativeTime(comment.created_at, dateLocales[language])}
                         </span>
                         {comment.is_mine && (
                           <Button
@@ -130,6 +135,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                             size="sm"
                             onClick={() => handleDelete(comment.id)}
                             className="h-6 w-6 p-0"
+                            aria-label={t("community.comments.delete")}
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>
@@ -148,7 +154,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
           <Textarea
             value={newComment}
             onChange={(e) => setNewComment(e.target.value.slice(0, 500))}
-            placeholder="Add a supportive comment..."
+            placeholder={t("community.comments.placeholder")}
             className="min-h-[80px] resize-none"
             disabled={loading}
           />
@@ -156,6 +162,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
             type="submit" 
             disabled={!newComment.trim() || loading}
             className="self-end"
+            aria-label={t("community.comments.send")}
           >
             <Send className="h-4 w-4" />
           </Button>

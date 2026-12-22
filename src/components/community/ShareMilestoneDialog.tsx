@@ -10,6 +10,8 @@ import { ApiError } from "@/services/apiClient";
 import { createPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/errors";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fill } from "@/i18n";
 
 interface ShareMilestoneDialogProps {
   open: boolean;
@@ -23,6 +25,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
   const [anonymous, setAnonymous] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { t } = useLanguage();
   const queryClient = useQueryClient();
 
   const maxChars = 280;
@@ -34,13 +37,13 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
       // The server moderates the post and refuses it with a 422.
       await createPost({
         type: "milestone",
-        message: message.trim() || `${daysSober} days sober!`,
+        message: message.trim() || fill(t("community.share.default"), { days: daysSober }),
         anonymous,
       });
 
       toast({
-        title: "Milestone shared! 🎉",
-        description: "Your achievement has been shared with the community.",
+        title: t("community.share.done"),
+        description: t("community.share.doneDesc"),
       });
 
       setMessage("");
@@ -52,7 +55,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: refused ? "Content not allowed" : "Failed to share",
+        title: t(refused ? "community.notAllowed" : "community.share.failed"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -67,24 +70,22 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Share2 className="h-5 w-5 text-primary" />
-            Share Your Milestone
+            {t("community.share.title")}
           </DialogTitle>
-          <DialogDescription>
-            Celebrate your {daysSober} days of sobriety with the community!
-          </DialogDescription>
+          <DialogDescription>{fill(t("community.share.desc"), { days: daysSober })}</DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="message">Your Message (optional)</Label>
+              <Label htmlFor="message">{t("community.share.message")}</Label>
               <span className={`text-xs ${remainingChars < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                {remainingChars} characters left
+                {fill(t("community.share.left"), { count: remainingChars })}
               </span>
             </div>
             <Textarea
               id="message"
-              placeholder="Share your thoughts, feelings, or tips for others..."
+              placeholder={t("community.share.placeholder")}
               value={message}
               onChange={(e) => {
                 if (e.target.value.length <= maxChars) {
@@ -100,11 +101,9 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
           <div className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
             <div className="space-y-0.5">
               <Label htmlFor="anonymous" className="text-sm font-medium">
-                Post Anonymously
+                {t("community.share.anonymous")}
               </Label>
-              <p className="text-xs text-muted-foreground">
-                Hide your name from other users
-              </p>
+              <p className="text-xs text-muted-foreground">{t("community.share.anonymousHint")}</p>
             </div>
             <Switch
               id="anonymous"
@@ -121,7 +120,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
               className="flex-1"
               disabled={loading}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               onClick={handleShare}
@@ -131,12 +130,12 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Sharing...
+                  {t("community.share.sharing")}
                 </>
               ) : (
                 <>
                   <Share2 className="h-4 w-4 mr-2" />
-                  Share Milestone
+                  {t("community.share.submit")}
                 </>
               )}
             </Button>

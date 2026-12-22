@@ -5,7 +5,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Trash2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { deletePost, lovePost, unlovePost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -27,6 +26,10 @@ import {
 import CommentsDialog from "./CommentsDialog";
 import EditMilestoneDialog from "./EditMilestoneDialog";
 import { errorMessage } from "@/lib/errors";
+import { relativeTime } from "@/lib/relativeTime";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill } from "@/i18n";
+import { daysInPost } from "@/lib/milestones";
 
 interface MilestoneCardProps {
   interactionId: string;
@@ -62,25 +65,25 @@ const MilestoneCard = ({
   const [showEdit, setShowEdit] = useState(false);
   const [showDeleteAlert, setShowDeleteAlert] = useState(false);
   const { toast } = useToast();
+  const { t, language } = useLanguage();
   const queryClient = useQueryClient();
   // Counts, loves and ownership come with the feed, which polls; after the
   // user's own change, refresh it now instead of waiting for the next poll.
   const refreshFeed = () => queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
 
-  // Extract days from milestone message
-  const daysMatch = milestone.match(/(\d+)\s+days?/i);
-  const days = daysMatch ? parseInt(daysMatch[1]) : 0;
+  const days = daysInPost(milestone);
   
   // Determine milestone badge
   // Each tier tints the badge with a chart colour; the label stays in the text
   // colour, so it reads in both themes and never relies on the hue alone.
   const getMilestoneBadge = (days: number) => {
-    if (days >= 365) return { text: "1 Year+", color: "bg-chart-5/15 text-foreground border-chart-5/40" };
-    if (days >= 180) return { text: "6 Months", color: "bg-chart-4/15 text-foreground border-chart-4/40" };
-    if (days >= 90) return { text: "90 Days", color: "bg-chart-3/15 text-foreground border-chart-3/40" };
-    if (days >= 30) return { text: "30 Days", color: "bg-chart-2/15 text-foreground border-chart-2/40" };
-    if (days >= 7) return { text: "7 Days", color: "bg-chart-1/15 text-foreground border-chart-1/40" };
-    return { text: "New", color: "bg-primary/10 text-primary border-primary/20" };
+    const tier = (n: number) => fill(t("community.badge.days"), { days: n });
+    if (days >= 365) return { text: t("community.badge.year"), color: "bg-chart-5/15 text-foreground border-chart-5/40" };
+    if (days >= 180) return { text: t("community.badge.sixMonths"), color: "bg-chart-4/15 text-foreground border-chart-4/40" };
+    if (days >= 90) return { text: tier(90), color: "bg-chart-3/15 text-foreground border-chart-3/40" };
+    if (days >= 30) return { text: tier(30), color: "bg-chart-2/15 text-foreground border-chart-2/40" };
+    if (days >= 7) return { text: tier(7), color: "bg-chart-1/15 text-foreground border-chart-1/40" };
+    return { text: t("community.badge.new"), color: "bg-primary/10 text-primary border-primary/20" };
   };
 
   const badge = getMilestoneBadge(days);
@@ -106,13 +109,13 @@ const MilestoneCard = ({
         await lovePost(interactionId);
 
         toast({
-          title: "❤️ Loved!",
-          description: "Your support means a lot",
+          title: t("community.card.loved"),
+          description: t("community.card.lovedDesc"),
         });
       }
     } catch (error) {
       toast({
-        title: "Error",
+        title: t("common.error"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -128,12 +131,12 @@ const MilestoneCard = ({
       refreshFeed();
 
       toast({
-        title: "Post deleted",
-        description: "Your milestone has been removed",
+        title: t("community.card.deleted"),
+        description: t("community.card.deletedDesc"),
       });
     } catch (error) {
       toast({
-        title: "Error",
+        title: t("common.error"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -156,11 +159,11 @@ const MilestoneCard = ({
               <div className="flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-semibold text-sm">
-                    {isAnonymous ? "Anonymous Warrior" : (pseudonym || "Community Member")}
+                    {isAnonymous ? t("community.card.anonymous") : (pseudonym || t("community.card.member"))}
                   </p>
                   {!isAnonymous && userLevel && (
                     <Badge variant="outline" className="text-xs">
-                      Lvl {userLevel}
+                      {fill(t("community.card.level"), { level: userLevel })}
                     </Badge>
                   )}
                   <Badge className={`text-xs ${badge.color} border`}>
@@ -168,7 +171,7 @@ const MilestoneCard = ({
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {formatDistanceToNow(new Date(createdAt), { addSuffix: true })}
+                  {relativeTime(createdAt, dateLocales[language])}
                 </p>
               </div>
             </div>
@@ -176,21 +179,21 @@ const MilestoneCard = ({
             {isMine && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("community.card.options")}>
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => setShowEdit(true)}>
                     <Edit2 className="h-4 w-4 mr-2" />
-                    Edit
+                    {t("common.edit")}
                   </DropdownMenuItem>
                   <DropdownMenuItem 
                     onClick={() => setShowDeleteAlert(true)}
                     className="text-destructive"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    Delete
+                    {t("common.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -224,7 +227,7 @@ const MilestoneCard = ({
             className={`gap-1.5 ${lovedByMe ? "bg-destructive/10 text-destructive" : ""}`}
           >
             <Heart className={`h-4 w-4 ${lovedByMe ? "fill-current" : ""}`} />
-            <span className="text-xs">{loveCount > 0 ? loveCount : "Love"}</span>
+            <span className="text-xs">{loveCount > 0 ? loveCount : t("community.card.love")}</span>
           </Button>
           <Button
             variant="ghost"
@@ -233,7 +236,7 @@ const MilestoneCard = ({
             className="gap-1.5"
           >
             <MessageCircle className="h-4 w-4" />
-            <span className="text-xs">{commentCount > 0 ? commentCount : "Comment"}</span>
+            <span className="text-xs">{commentCount > 0 ? commentCount : t("community.card.comment")}</span>
           </Button>
         </div>
       </CardContent>
@@ -257,15 +260,13 @@ const MilestoneCard = ({
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Milestone</AlertDialogTitle>
-          <AlertDialogDescription>
-            Are you sure you want to delete this milestone? This action cannot be undone.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{t("community.card.deleteTitle")}</AlertDialogTitle>
+          <AlertDialogDescription>{t("community.card.deleteDesc")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={handleDelete} className="bg-destructive">
-            Delete
+            {t("common.delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

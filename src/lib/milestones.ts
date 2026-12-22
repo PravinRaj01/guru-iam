@@ -18,3 +18,13 @@ export function nextMilestone(days: number) {
 }
 
 export const isMilestone = (days: number) => MILESTONES.some((m) => m.days === days);
+
+// A shared milestone post names its days in the member's language: "30 days sober!",
+// "30 hari bebas!" or "30 நாட்கள் நிதானம்!" (community.share.default).
+const POST_DAYS = /(\d+)\s*(?:days?|hari|நாட்கள்|நாள்)/i;
+
+/** The days a milestone post names, or 0 when it names none. */
+export function daysInPost(text: string): number {
+  const match = text.match(POST_DAYS);
+  return match ? parseInt(match[1], 10) : 0;
+}

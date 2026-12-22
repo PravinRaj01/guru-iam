@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatDistanceToNow } from "date-fns";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -23,6 +22,9 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { aiModelKey, useAiModel } from "@/hooks/useAiModel";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill, type TranslationKey } from "@/i18n";
+import { relativeTime } from "@/lib/relativeTime";
 import { ApiError } from "@/services/apiClient";
 import { HealthAiConsentDialog } from "@/components/wearables/HealthAiConsentDialog";
 import {
@@ -37,28 +39,33 @@ import {
   type HealthSync,
 } from "@/services/wearablesService";
 
-const READINGS: { key: HealthReading; label: string; icon: LucideIcon }[] = [
-  { key: "heart_rate", label: "Resting heart rate", icon: Heart },
-  { key: "hrv", label: "HRV", icon: TrendingUp },
-  { key: "blood_oxygen", label: "Blood oxygen", icon: Droplets },
-  { key: "steps", label: "Steps", icon: Footprints },
-  { key: "sleep_hours", label: "Sleep", icon: Moon },
+type T = (key: TranslationKey) => string;
+
+const READINGS: { key: HealthReading; label: TranslationKey; icon: LucideIcon }[] = [
+  { key: "heart_rate", label: "health.reading.heartRate", icon: Heart },
+  { key: "hrv", label: "health.reading.hrv", icon: TrendingUp },
+  { key: "blood_oxygen", label: "health.reading.bloodOxygen", icon: Droplets },
+  { key: "steps", label: "wearables.steps", icon: Footprints },
+  { key: "sleep_hours", label: "wearables.sleep", icon: Moon },
 ];
 
-const labelOf = (key: HealthReading) => READINGS.find((r) => r.key === key)?.label ?? key;
+const labelOf = (key: HealthReading, t: T) => {
+  const label = READINGS.find((r) => r.key === key)?.label;
+  return label ? t(label) : key;
+};
 
 const BIOMETRIC_KEYS = [["biometric-logs"], ["health-status-biometrics"], ["biometric-trends"]];
 
-function describeSync(result: HealthSync): string {
+function describeSync(result: HealthSync, t: T, locale: string): string {
   const r = result.reading;
-  if (!r) return "Google has nothing for today yet. Wear your device and sync again later.";
+  if (!r) return t("health.sync.nothing");
   const parts: string[] = [];
-  if (r.steps != null) parts.push(`${r.steps.toLocaleString()} steps`);
-  if (r.sleep_hours != null) parts.push(`${r.sleep_hours}h sleep`);
-  if (r.heart_rate != null) parts.push(`${r.heart_rate} bpm resting`);
-  if (r.hrv != null) parts.push(`HRV ${r.hrv} ms`);
-  if (r.blood_oxygen != null) parts.push(`SpO₂ ${r.blood_oxygen}%`);
-  return `Today: ${parts.join(", ")}.`;
+  if (r.steps != null) parts.push(fill(t("health.sync.steps"), { count: r.steps.toLocaleString(locale) }));
+  if (r.sleep_hours != null) parts.push(fill(t("health.sync.sleep"), { hours: r.sleep_hours }));
+  if (r.heart_rate != null) parts.push(fill(t("health.sync.heartRate"), { bpm: r.heart_rate }));
+  if (r.hrv != null) parts.push(fill(t("health.sync.hrv"), { ms: r.hrv }));
+  if (r.blood_oxygen != null) parts.push(fill(t("health.sync.bloodOxygen"), { percent: r.blood_oxygen }));
+  return fill(t("health.sync.today"), { parts: parts.join(", ") });
 }
 
 /**
@@ -68,6 +75,8 @@ function describeSync(result: HealthSync): string {
  */
 export function GoogleHealthCard() {
   const { toast } = useToast();
+  const { t, language } = useLanguage();
+  const locale = dateLocales[language];
   const queryClient = useQueryClient();
   const [redirecting, setRedirecting] = useState(false);
   const handledReturn = useRef(false);
@@ -86,10 +95,10 @@ export function GoogleHealthCard() {
       finishGoogleHealthConnect(code, state),
     onSuccess: (value) => {
       setConnection(value);
-      toast({ title: "Google Health connected", description: "Now sync today's readings." });
+      toast({ title: t("health.toast.connected"), description: t("health.toast.connectedDesc") });
     },
     onError: (error: Error) =>
-      toast({ title: "Couldn't connect Google Health", description: error.message, variant: "destructive" }),
+      toast({ title: t("health.toast.connectFailed"), description: error.message, variant: "destructive" }),
   });
 
   // Back from Google's consent screen: finish once (StrictMode runs effects twice).
@@ -104,14 +113,13 @@ export function GoogleHealthCard() {
     window.history.replaceState({}, "", "/wearables");
     if (error) {
       toast({
-        title: "Google Health not connected",
-        description:
-          error === "access_denied" ? "You cancelled on Google's screen. Connect again whenever you like." : error,
+        title: t("health.toast.notConnected"),
+        description: error === "access_denied" ? t("health.toast.cancelled") : error,
       });
       return;
     }
     if (code && state) finish.mutate({ code, state });
-  }, [finish, toast]);
+  }, [finish, toast, t]);
 
   // Where the readings may go is asked first (#106), unless the user's own model answers.
   const { user } = useAuth();
@@ -133,8 +141,8 @@ export function GoogleHealthCard() {
         return;
       }
       toast({
-        title: "Couldn't open Google",
-        description: error instanceof Error ? error.message : "Try again in a minute.",
+        title: t("health.toast.openFailed"),
+        description: error instanceof Error ? error.message : t("health.toast.tryLater"),
         variant: "destructive",
       });
     }
@@ -148,14 +156,12 @@ export function GoogleHealthCard() {
       setConnection(value);
       setConsentFor(null);
       toast({
-        title: consent ? "The AI can use your readings" : "The AI no longer uses your readings",
-        description: consent
-          ? "Your coach and insights can now take them into account."
-          : "Your readings stay here and in your history, but no AI model receives them.",
+        title: t(consent ? "health.toast.aiOn" : "health.toast.aiOff"),
+        description: t(consent ? "health.toast.aiOnDesc" : "health.toast.aiOffDesc"),
       });
     },
     onError: (error: Error) =>
-      toast({ title: "It couldn't be changed", description: error.message, variant: "destructive" }),
+      toast({ title: t("health.toast.changeFailed"), description: error.message, variant: "destructive" }),
   });
 
   const sync = useMutation({
@@ -166,15 +172,20 @@ export function GoogleHealthCard() {
       const shared = connection?.readings ?? [];
       const refused = result.skipped.filter((key) => shared.includes(key));
       toast({
-        title: "Synced",
-        description:
-          describeSync(result) +
-          (refused.length ? ` Google didn't allow: ${refused.map(labelOf).join(", ")}.` : ""),
+        title: t("health.toast.synced"),
+        description: [
+          describeSync(result, t, locale),
+          refused.length
+            ? fill(t("health.sync.refused"), { readings: refused.map((key) => labelOf(key, t)).join(", ") })
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     },
     onError: (error: Error) => {
       if (error instanceof ApiError && (error.status === 409 || error.status === 404)) refreshConnection();
-      toast({ title: "Sync didn't finish", description: error.message, variant: "destructive" });
+      toast({ title: t("health.toast.syncFailed"), description: error.message, variant: "destructive" });
     },
   });
 
@@ -183,12 +194,12 @@ export function GoogleHealthCard() {
     onSuccess: () => {
       refreshConnection();
       toast({
-        title: "Google Health disconnected",
-        description: "Readings you already synced stay in your history.",
+        title: t("health.toast.disconnected"),
+        description: t("health.toast.disconnectedDesc"),
       });
     },
     onError: (error: Error) =>
-      toast({ title: "Couldn't disconnect", description: error.message, variant: "destructive" }),
+      toast({ title: t("health.toast.disconnectFailed"), description: error.message, variant: "destructive" }),
   });
 
   const connected = connection?.connected === true;
@@ -200,55 +211,54 @@ export function GoogleHealthCard() {
 
   // Goal-gradient: connect, choose on Google, sync.
   const steps = [
-    { label: "Connect with Google", done: connected },
-    { label: "Choose what to share on Google's screen", done: connected && shared.length > 0 },
-    { label: "Sync today's readings", done: connected && !!connection?.last_synced_at },
+    { label: t("health.step1"), done: connected },
+    { label: t("health.step2"), done: connected && shared.length > 0 },
+    { label: t("health.step3"), done: connected && !!connection?.last_synced_at },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   const setUp = doneCount === steps.length && !needsReconnect;
 
   const statusBadge = needsReconnect ? (
-    <Badge variant="outline" className="border-warning text-warning-strong">Connect again</Badge>
+    <Badge variant="outline" className="border-warning text-warning-strong">{t("health.badge.reconnect")}</Badge>
   ) : connected ? (
-    <Badge variant="secondary" className="bg-success/15 text-success">Connected</Badge>
+    <Badge variant="secondary" className="bg-success/15 text-success">{t("health.badge.connected")}</Badge>
   ) : (
-    <Badge variant="outline">Not connected</Badge>
+    <Badge variant="outline">{t("health.badge.notConnected")}</Badge>
   );
 
   return (
     <Card className="border-primary/30 bg-linear-to-br from-primary/5 to-transparent">
       <CardHeader className="space-y-1.5">
-        <div className="flex items-start justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <CardTitle className="flex items-center gap-2 whitespace-nowrap">
             <Watch className="h-5 w-5 text-primary" />
             Google Health
           </CardTitle>
           {!isLoading && statusBadge}
         </div>
-        <CardDescription>
-          Brings in resting heart rate, HRV, blood oxygen, steps and sleep from a Fitbit or Pixel Watch.
-          Used Fitbit here before? Connect again through Google: Fitbit's data now lives there.
-        </CardDescription>
+        <CardDescription>{t("health.desc")}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-5">
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Checking your connection...
+            <Loader2 className="h-4 w-4 animate-spin" /> {t("health.checking")}
           </div>
         ) : !available ? (
-          <p className="text-sm text-muted-foreground">
-            Wearable connections aren't set up on this server yet. You can still log readings by hand below.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("health.unavailable")}</p>
         ) : (
           <>
             {!setUp && !needsReconnect && (
-              <div className="space-y-3" aria-label="Setup progress">
+              <div className="space-y-3" aria-label={t("health.setupProgress")}>
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-medium">
-                    {finish.isPending ? "Finishing the connection..." : `Step ${Math.min(doneCount + 1, 3)} of 3`}
+                    {finish.isPending
+                      ? t("health.finishing")
+                      : fill(t("blocks.stepOf"), { current: Math.min(doneCount + 1, steps.length), total: steps.length })}
                   </span>
-                  <span className="text-muted-foreground">{doneCount} of 3 done</span>
+                  <span className="text-muted-foreground">
+                    {fill(t("health.doneOf"), { done: doneCount, total: steps.length })}
+                  </span>
                 </div>
                 <Progress value={(doneCount / steps.length) * 100} className="h-2" />
                 <ol className="space-y-1.5">
@@ -269,16 +279,13 @@ export function GoogleHealthCard() {
             {needsReconnect && (
               <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
-                <p>
-                  Google stopped this connection, for example after a password change or when access was
-                  removed in your Google account. Connect again to keep syncing.
-                </p>
+                <p>{t("health.stopped")}</p>
               </div>
             )}
 
             {connected && shared.length > 0 && (
               <div className="space-y-2">
-                <p className="text-sm font-medium">Sharing with Guru</p>
+                <p className="text-sm font-medium">{t("health.sharing")}</p>
                 <div className="flex flex-wrap gap-2">
                   {READINGS.filter((r) => shared.includes(r.key)).map(({ key, label, icon: Icon }) => (
                     <span
@@ -286,19 +293,18 @@ export function GoogleHealthCard() {
                       className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/60 px-2.5 py-1 text-xs"
                     >
                       <Icon className="h-3.5 w-3.5 text-primary" />
-                      {label}
+                      {t(label)}
                     </span>
                   ))}
                 </div>
                 {notShared.length > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Not shared: {notShared.map((r) => r.label).join(", ")}. To add them, connect again and tick
-                    them on Google's screen.
+                    {fill(t("health.notShared"), { readings: notShared.map((r) => t(r.label)).join(", ") })}
                   </p>
                 )}
                 {connection?.last_synced_at && (
                   <p className="text-xs text-muted-foreground">
-                    Last synced {formatDistanceToNow(new Date(connection.last_synced_at), { addSuffix: true })}
+                    {fill(t("health.lastSynced"), { when: relativeTime(connection.last_synced_at, locale) })}
                   </p>
                 )}
               </div>
@@ -313,18 +319,22 @@ export function GoogleHealthCard() {
                   <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                   <div className="space-y-0.5">
                     <p id="health-ai-use" className="text-sm font-medium">
-                      {connection.ai_consent_at
-                        ? "Shared AI models may receive these readings"
-                        : connection.ai_uses_readings
-                          ? "Only your own AI model receives these readings"
-                          : "The AI doesn't use these readings"}
+                      {t(
+                        connection.ai_consent_at
+                          ? "health.ai.shared"
+                          : connection.ai_uses_readings
+                            ? "health.ai.own"
+                            : "health.ai.none",
+                      )}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {connection.ai_consent_at
-                        ? "Groq, Google Gemini and SEA-LION, on their free tiers, as you agreed. You can stop it at any time."
-                        : connection.ai_uses_readings
-                          ? "They go to your model and nowhere else."
-                          : "Your coach and insights leave them out. Allow it, or use your own AI model."}
+                      {t(
+                        connection.ai_consent_at
+                          ? "health.ai.sharedDesc"
+                          : connection.ai_uses_readings
+                            ? "health.ai.ownDesc"
+                            : "health.ai.noneDesc",
+                      )}
                     </p>
                   </div>
                 </div>
@@ -337,7 +347,7 @@ export function GoogleHealthCard() {
                     onClick={() => aiConsent.mutate(false)}
                   >
                     {aiConsent.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                    Stop sharing with AI
+                    {t("health.ai.stop")}
                   </Button>
                 ) : (
                   !connection.ai_uses_readings && (
@@ -347,7 +357,7 @@ export function GoogleHealthCard() {
                       className="shrink-0"
                       onClick={() => setConsentFor("allow")}
                     >
-                      Allow the AI to use them
+                      {t("health.ai.allow")}
                     </Button>
                   )
                 )}
@@ -358,19 +368,19 @@ export function GoogleHealthCard() {
               {!connected || needsReconnect ? (
                 <Button onClick={connect} disabled={busy} className="sm:w-auto">
                   {busy ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Opening Google...</>
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("health.opening")}</>
                   ) : needsReconnect ? (
-                    "Connect Google Health again"
+                    t("health.reconnect")
                   ) : (
-                    "Connect Google Health"
+                    t("health.connect")
                   )}
                 </Button>
               ) : (
                 <Button onClick={() => sync.mutate()} disabled={sync.isPending} className="sm:w-auto">
                   {sync.isPending ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Syncing...</>
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("health.syncing")}</>
                   ) : (
-                    <><RefreshCw className="mr-2 h-4 w-4" /> Sync today's readings</>
+                    <><RefreshCw className="mr-2 h-4 w-4" /> {t("health.step3")}</>
                   )}
                 </Button>
               )}
@@ -382,18 +392,16 @@ export function GoogleHealthCard() {
                   disabled={disconnect.isPending}
                 >
                   {disconnect.isPending ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Disconnecting...</>
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("health.disconnecting")}</>
                   ) : (
-                    "Disconnect"
+                    t("health.disconnect")
                   )}
                 </Button>
               )}
             </div>
             {!connected && (
               <p className="text-xs text-muted-foreground">
-                {ownModel
-                  ? "Google opens next. Choose what to share there, then you come back here."
-                  : "First choose where your readings may go. Then Google opens: choose what to share there, and you come back here."}
+                {t(ownModel ? "health.nextOwn" : "health.nextShared")}
               </p>
             )}
           </>
@@ -405,7 +413,7 @@ export function GoogleHealthCard() {
           busy={redirecting || aiConsent.isPending}
           onAgree={() => (consentFor === "allow" ? aiConsent.mutate(true) : goToGoogle(true))}
         />
-        <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">Apple Health: coming soon.</p>
+        <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">{t("health.apple")}</p>
       </CardContent>
     </Card>
   );
