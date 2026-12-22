@@ -136,3 +136,22 @@ async def test_first_entry_earns_journal_journey(client: httpx.AsyncClient) -> N
     achievements = (await client.get(f"{API}/achievements", headers=bearer(session))).json()
     earned = {a["title"] for a in achievements if a["earned_at"]}
     assert earned == {"Journal Journey"}
+
+
+@pytest.mark.usefixtures("catalogue")
+async def test_an_achievement_pays_its_xp_once_and_stays(client: httpx.AsyncClient) -> None:
+    """#173: the reward was shown but never added to the profile."""
+    session = await signup(client)
+
+    async def xp() -> int:
+        return (await client.get(f"{API}/profiles/me", headers=bearer(session))).json()["xp"]
+
+    first = await _new_entry(client, session)
+    assert await xp() == 10  # Journal Journey
+
+    await client.delete(f"{PATH}/{first['id']}", headers=bearer(session))
+    await _new_entry(client, session)
+
+    assert await xp() == 10  # kept, and not paid again
+    achievements = (await client.get(f"{API}/achievements", headers=bearer(session))).json()
+    assert {a["title"] for a in achievements if a["earned_at"]} == {"Journal Journey"}

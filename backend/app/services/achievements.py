@@ -9,7 +9,10 @@ inserts every catalogue entry whose requirements the user meets.
 Each catalogue row's `requirements` holds one rule:
 `check_ins`, `completed_goals`, `journal_entries`, `days_sober` or `streak`,
 all "at least N". Rows with any other rule are skipped. Awards are kept once
-earned, and the XP reward isn't added to the profile (it never was).
+earned, even if the entry that earned one is deleted: each is earned once, so
+writing and deleting can't farm XP. Earning one adds its `xp_reward` to the
+profile in the same transaction (#173); before, the reward was shown but
+never paid, in the Supabase app too.
 """
 
 import uuid
@@ -56,8 +59,9 @@ def _meets(requirements: dict, stats: dict[str, int]) -> bool:
 
 
 async def award_earned(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
-    """Inserts newly earned achievements and returns their ids. Doesn't
-    commit: the caller's transaction does, together with its own write."""
+    """Inserts newly earned achievements, adds their XP to the profile and
+    returns their ids. Doesn't commit: the caller's transaction does,
+    together with its own write."""
     await db.flush()
     earned = set(
         await db.scalars(
@@ -69,11 +73,22 @@ async def award_earned(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
         return []
 
     stats = await stats_for(db, user_id)
-    new_ids = [a.id for a in candidates if _meets(a.requirements, stats)]
-    if new_ids:
-        await db.execute(
+    met = {a.id: a for a in candidates if _meets(a.requirements, stats)}
+    if not met:
+        return []
+    # Only the rows inserted now pay XP: one earned at the same moment by
+    # another request is skipped by the conflict clause and not paid twice.
+    inserted = list(
+        await db.scalars(
             insert(UserAchievement)
-            .values([{"user_id": user_id, "achievement_id": a_id} for a_id in new_ids])
+            .values([{"user_id": user_id, "achievement_id": a_id} for a_id in met])
             .on_conflict_do_nothing(index_elements=["user_id", "achievement_id"])
+            .returning(UserAchievement.achievement_id)
         )
-    return new_ids
+    )
+    reward = sum(met[a_id].xp_reward or 0 for a_id in inserted)
+    if reward:
+        profile = await db.get(Profile, user_id, with_for_update=True)
+        if profile is not None:
+            profile.xp = (profile.xp or 0) + reward
+    return inserted
