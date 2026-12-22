@@ -29,8 +29,8 @@ export function PersonalizedStrategies() {
   const generateStrategies = async () => {
     if (!situation.trim()) {
       toast({
-        title: "Please describe your situation",
-        description: "We need some context to provide personalized strategies.",
+        title: t("coping.situationNeeded"),
+        description: t("coping.situationNeededDesc"),
         variant: "destructive",
       });
       return;
@@ -43,7 +43,7 @@ export function PersonalizedStrategies() {
       setSituation("");
     } catch (error) {
       toast({
-        title: "Error generating strategies",
+        title: t("coping.strategiesFailed"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -57,7 +57,8 @@ export function PersonalizedStrategies() {
       <div className="space-y-6">
         <div className="space-y-4">
           <Textarea
-            placeholder="Describe what you're struggling with (e.g., 'I'm feeling triggered after seeing alcohol in a TV show')"
+            placeholder={t("coping.situationPlaceholder")}
+            aria-label={t("coping.aiTitle")}
             value={situation}
             onChange={(e) => setSituation(e.target.value)}
             rows={3}
@@ -69,7 +70,7 @@ export function PersonalizedStrategies() {
             className="w-full bg-gradient-primary"
           >
             <Sparkles className="h-4 w-4 mr-2" />
-            Get Personalized Strategies
+            {t("coping.getStrategies")}
           </Button>
         </div>
 

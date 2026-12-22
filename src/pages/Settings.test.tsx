@@ -85,6 +85,14 @@ describe("Settings", () => {
     await waitFor(() => expect(save).toBeDisabled());
   });
 
+  it("shows reminders that were never saved as on, as the scheduler sends them (#183)", async () => {
+    getProfile.mockResolvedValue({ ...PROFILE, notification_preferences: {} } as Profile);
+    show("/settings#reminders");
+    for (const name of ["Daily check-in reminder", "Weekly progress report", "Milestone alerts"]) {
+      expect(await screen.findByRole("switch", { name })).toBeChecked();
+    }
+  });
+
   it("points from Reminders to the quiet hours that also pause them", async () => {
     show("/settings#reminders");
     fireEvent.click(await screen.findByRole("link", { name: "Set quiet hours" }));

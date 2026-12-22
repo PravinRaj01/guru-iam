@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
+import { useOptionalT } from "@/contexts/LanguageContext";
 import { cn } from "@/lib/utils";
 import { useGrowFromPress } from "@/lib/openOrigin";
 
@@ -36,6 +37,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
 const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, DialogContentProps>(
   ({ className, children, hideClose = false, ...props }, ref) => {
   const growRef = useGrowFromPress(ref);
+  const t = useOptionalT();
   return (
   <DialogPortal>
     <DialogOverlay />
@@ -50,7 +52,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
       {children}
       {!hideClose && (
         <DialogPrimitive.Close
-          aria-label="Close"
+          aria-label={t("common.close")}
           className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
         >
           <X className="h-4 w-4" aria-hidden />

@@ -461,12 +461,14 @@ async def test_unreadable_preferences_fall_back_to_the_defaults(
         engine,
         {"timezone": "Mars/Olympus_Mons", "daily_reminder": True, "daily_reminder_time": "25:99"},
     )
-    _, unset = await member(client, engine, None)  # no preferences at all: nothing is on
+    # No preferences at all: on, as a new profile's column default and
+    # Settings show it (#183).
+    _, unset = await member(client, engine, None)
 
     await run_at("2026-12-18T09:05:00+00:00")  # 09:00 UTC, the defaults
 
     assert len(push_ready.received(odd)) == 1
-    assert push_ready.received(unset) == []
+    assert len(push_ready.received(unset)) == 1
 
 
 def test_preferences_read() -> None:
@@ -496,10 +498,24 @@ def test_an_unknown_time_zone_means_utc(name) -> None:
     assert sn.Preferences.read({"timezone": name}).zone is UTC
 
 
-@pytest.mark.parametrize("raw", [None, [], "on", 3])
-def test_preferences_that_arent_an_object_turn_everything_off(raw) -> None:
+@pytest.mark.parametrize("raw", [None, {}, [], "on", 3])
+def test_switches_that_were_never_stored_are_on(raw) -> None:
+    """Settings shows a missing switch as on and a new profile stores them on;
+    the scheduler agrees (#183). Anything unreadable counts as missing."""
     prefs = sn.Preferences.read(raw)
-    assert (prefs.daily, prefs.weekly, prefs.milestones, prefs.zone) == (None, None, None, UTC)
+    assert (prefs.daily, prefs.weekly, prefs.milestones, prefs.zone) == (
+        time(9, 0),
+        time(10, 0),
+        time(9, 0),
+        UTC,
+    )
+
+
+def test_a_switch_stored_as_off_stays_off() -> None:
+    prefs = sn.Preferences.read(
+        {"daily_reminder": False, "weekly_report": False, "milestone_alerts": False}
+    )
+    assert (prefs.daily, prefs.weekly, prefs.milestones) == (None, None, None)
 
 
 # --- cleanup ---------------------------------------------------------------------
