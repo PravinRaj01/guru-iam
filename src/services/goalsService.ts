@@ -35,6 +35,15 @@ export interface Achievement {
   earned_at: string | null; // set once the user has earned it
 }
 
+/** The user's totals for each achievement rule (#128). */
+export interface AchievementProgress {
+  check_ins: number;
+  completed_goals: number;
+  journal_entries: number;
+  days_sober: number;
+  streak: number;
+}
+
 type GoalFields = {
   title: string;
   description?: string | null;
@@ -73,5 +82,8 @@ export const listAchievements = (): Promise<Achievement[]> =>
   apiClient.get<Achievement[]>("/achievements");
 
 /** Awards anything earned that no write has triggered yet (days sober). */
+export const getAchievementProgress = (): Promise<AchievementProgress> =>
+  apiClient.get<AchievementProgress>("/achievements/progress");
+
 export const evaluateAchievements = (): Promise<string[]> =>
   apiClient.post<string[]>("/achievements/evaluate");
