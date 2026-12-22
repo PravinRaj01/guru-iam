@@ -38,7 +38,7 @@ const Achievements = () => {
   const userId = user?.id;
   const dateFormat = new Intl.DateTimeFormat(dateLocales[language], { day: "numeric", month: "short", year: "numeric" });
 
-  const { data: profile } = useQuery({ queryKey: ["profile", userId], queryFn: getMyProfile, enabled: !!userId });
+  const { data: profile, isLoading: profileLoading } = useQuery({ queryKey: ["profile", userId], queryFn: getMyProfile, enabled: !!userId });
   const achievementsQuery = useQuery({
     queryKey: ["achievements", userId],
     queryFn: async () => {
@@ -92,28 +92,34 @@ const Achievements = () => {
       <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-6 pt-4 sm:space-y-6">
         <Section title={t("achievements.levelTitle")} description={t("achievements.levelHint")}>
           <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-                <p className="bg-linear-to-b from-warning to-warning-strong bg-clip-text text-5xl font-bold tabular-nums text-transparent sm:text-6xl">
-                  {fill(t("achievements.levelValue"), { level })}
-                </p>
-                <p className="pb-1.5 text-sm text-muted-foreground">
-                  {fill(t("achievements.earnedOf"), { earned: earnedCount, total: achievements.length })}
+            {profileLoading ? (
+              <CardSkeleton lines={2} className="border-0 bg-transparent p-0 shadow-none" />
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
+                  <p className="bg-linear-to-b from-warning to-warning-strong bg-clip-text text-5xl font-bold tabular-nums text-transparent sm:text-6xl">
+                    {fill(t("achievements.levelValue"), { level })}
+                  </p>
+                  {!achievementsQuery.isLoading && (
+                    <p className="pb-1.5 text-sm text-muted-foreground">
+                      {fill(t("achievements.earnedOf"), { earned: earnedCount, total: achievements.length })}
+                    </p>
+                  )}
+                </div>
+                <ProgressBar
+                  value={into}
+                  max={step}
+                  label={fill(t("achievements.xpOf"), { current: into, total: step })}
+                  className="h-3"
+                  trackClassName="bg-muted"
+                  fillClassName="bg-linear-to-r from-warning to-success"
+                />
+                <p className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="tabular-nums">{fill(t("achievements.xpOf"), { current: into, total: step })}</span>
+                  <span>{fill(t("achievements.xpToNext"), { xp: toNext, level: level + 1 })}</span>
                 </p>
               </div>
-              <ProgressBar
-                value={into}
-                max={step}
-                label={fill(t("achievements.xpOf"), { current: into, total: step })}
-                className="h-3"
-                trackClassName="bg-muted"
-                fillClassName="bg-linear-to-r from-warning to-success"
-              />
-              <p className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                <span className="tabular-nums">{fill(t("achievements.xpOf"), { current: into, total: step })}</span>
-                <span>{fill(t("achievements.xpToNext"), { xp: toNext, level: level + 1 })}</span>
-              </p>
-            </div>
+            )}
 
             <div className="rounded-xl border border-warning/30 bg-warning/10 p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-warning-strong">{t("achievements.next")}</p>
