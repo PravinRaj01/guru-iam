@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import StorageImage from "@/components/StorageImage";

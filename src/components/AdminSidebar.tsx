@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink } from "react-router";
 import { LayoutDashboard, Bot, AlertTriangle, TrendingUp, Users, ArrowLeft, Shield, LogOut, Sparkles, BarChart3, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";

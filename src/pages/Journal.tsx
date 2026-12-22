@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { analyzeJournalSentiment } from "@/services/aiService";
 import { auth } from "@/services/authService";
 import { getMyProfile } from "@/services/profileService";

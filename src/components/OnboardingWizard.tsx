@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { auth } from "@/services/authService";
 import { updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
@@ -134,7 +134,7 @@ export const OnboardingWizard = () => {
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0 bg-popover/95 backdrop-blur-xl pointer-events-auto">
-                    <Calendar mode="single" selected={sobrietyDate} onSelect={(date) => date && setSobrietyDate(date)} disabled={(date) => date > new Date()} initialFocus className="pointer-events-auto" />
+                    <Calendar mode="single" selected={sobrietyDate} onSelect={(date) => date && setSobrietyDate(date)} disabled={(date) => date > new Date()} autoFocus className="pointer-events-auto" />
                   </PopoverContent>
                 </Popover>
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns } from "@/services/recoveryService";
 import { getMyProfile } from "@/services/profileService";

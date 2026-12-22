@@ -4,7 +4,7 @@ import { Users, ArrowRight, Award } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { listPosts } from "@/services/communityService";
 import { formatDistanceToNow } from "date-fns";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const RecentCommunityCard = () => {
