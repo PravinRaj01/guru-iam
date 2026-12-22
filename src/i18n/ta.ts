@@ -262,7 +262,7 @@ export const ta: Record<TranslationKey, string> = {
   "auth.privacy": "தனியுரிமைக் கொள்கை",
 
   // Onboarding
-  "onboarding.welcome": "I Am Sober-க்கு வரவேற்கிறோம்",
+  "onboarding.welcome": "Guru-க்கு வரவேற்கிறோம்",
   "onboarding.selectType": "உங்கள் அனுபவத்தை தனிப்பயனாக்குவோம். எதிலிருந்து மீள்கிறீர்கள்?",
   "onboarding.continue": "தொடரவும்",
   "onboarding.whenStart": "எப்போது தொடங்கினீர்கள்?",

@@ -106,9 +106,9 @@ const Auth = () => {
       <Card className="w-full max-w-md p-8 bg-card/80 backdrop-blur-xl border-border/50">
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
-            <StorageImage bucket="logos" path="logo.webp" alt="I Am Sober" className="h-20 w-20" />
+            <StorageImage bucket="logos" path="logo.webp" alt="Guru" className="h-20 w-20" />
           </div>
-          <h1 className="text-2xl font-alfa-slab text-teal-600">i am sober.</h1>
+          <h1 className="text-2xl font-alfa-slab text-teal-600">guru.</h1>
           <p className="text-muted-foreground text-neutral-300">{t("auth.tagline")}</p>
         </div>
 

@@ -53,7 +53,7 @@ export class ApiError extends Error {
 // ---------------------------------------------------------------------------
 // Session storage
 
-export const SESSION_STORAGE_KEY = "iam_sober_session";
+export const SESSION_STORAGE_KEY = "guru_session";
 
 export const getStoredSession = (): Session | null => {
   const raw = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -130,7 +130,7 @@ let refreshInFlight: Promise<Session | null> | null = null;
 // tabs could send the same refresh token; the server refuses the second one.
 const withRefreshLock = <T>(fn: () => Promise<T>): Promise<T> =>
   typeof navigator !== "undefined" && navigator.locks
-    ? navigator.locks.request("iam-sober-refresh", fn)
+    ? navigator.locks.request("guru-refresh", fn)
     : fn();
 
 /**

@@ -1,9 +1,9 @@
 # Migration plan: Supabase → FastAPI + Neon Postgres
 
-This document specifies the backend that replaces Supabase for iam-sober, and the order to move to it in. Read it with:
+This document specifies the backend that replaces Supabase for Guru (called iam-sober until #107), and the order to move to it in. Read it with:
 - [`SUPABASE_MIGRATION_INVENTORY.md`](SUPABASE_MIGRATION_INVENTORY.md): what exists today and which files use it
 
-The approach follows gg-portfolio's migration (`../Porfolio Groups/gg-portfolio/MIGRATION_PLAN.md`). The main difference: iam-sober has **many end users**, so auth, per-user ownership and data copying matter much more here.
+The approach follows gg-portfolio's migration (`../Porfolio Groups/gg-portfolio/MIGRATION_PLAN.md`). The main difference: Guru has **many end users**, so auth, per-user ownership and data copying matter much more here.
 
 Tracking: epic #1. Each part is an issue and its own PR (or several).
 
@@ -12,7 +12,7 @@ Tracking: epic #1. Each part is an issue and its own PR (or several).
 | Topic | Decision | Why |
 |---|---|---|
 | Backend | FastAPI + SQLAlchemy 2 async (asyncpg) + Alembic + Pydantic v2 | same stack as gg-portfolio, so its code and lessons carry over |
-| Database | Neon project `iam-sober` (`winter-mud-52039458`), Postgres 18, AWS ap-southeast-1, branches `main` and `dev` | next to Vercel `sin1`; branches give safe rehearsals |
+| Database | Neon project `guru` (`winter-mud-52039458`), Postgres 18, AWS ap-southeast-1, branches `main` and `dev` | next to Vercel `sin1`; branches give safe rehearsals |
 | Storage | none for now: the 14 public images move to `public/`. R2 (as in gg-portfolio) only if a user-upload feature returns | the live database has no user uploads (inventory §8) |
 | Auth | backend-issued JWTs: 15 min access token + rotating 30-day refresh token | no extra service; full control over migrated users |
 | Passwords | pwdlib `[Argon2Hasher(), BcryptHasher()]` | migrated Supabase bcrypt hashes verify, and are rehashed to argon2 on the next login. Users keep their passwords |
@@ -180,7 +180,7 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
 
 - The admin panel's test card uses `GET /admin/push/users` (pseudonym and whether push is on, never email) and `POST /admin/push/test`, which sends one fixed message to one subscribed user and logs which admin sent it. The old card called `send-push-notification` with any `userId`, and that function had no auth check, so anyone could push any text to any user. A broadcast route was in the router map; nothing asked for one, so it isn't built.
 - `send-supporter-notification` isn't ported here. Supporters are email contacts, not app accounts, so a push can't reach them; nothing calls the function, and it had no auth check either. What the supporter feature should send is #13's question.
-- **Discreet notifications, decided in #76: on by default.** Unless `notification_preferences.discreet_notifications` is `false`, every push says only "Reminder" / "You have something new in the app." on the lock screen. The link and data stay, so a tap opens the same page, where the full text is. `push.send` applies it and takes `discreet` as a required keyword argument, so every caller (the three scheduled kinds, the coach's check-in, both test buttons) passes the recipient's setting and a new kind can't leave it out. Settings → Notifications has the switch. The browser still names the app ("I Am Sober") as the sender; web push can't change that.
+- **Discreet notifications, decided in #76: on by default.** Unless `notification_preferences.discreet_notifications` is `false`, every push says only "Reminder" / "You have something new in the app." on the lock screen. The link and data stay, so a tap opens the same page, where the full text is. `push.send` applies it and takes `discreet` as a required keyword argument, so every caller (the three scheduled kinds, the coach's check-in, both test buttons) passes the recipient's setting and a new kind can't leave it out. Settings → Notifications has the switch. The browser still names the app ("Guru") as the sender; web push can't change that.
 - `public/sw-push.js` stays as it is. Notification payloads carry a `url` that the service worker opens (deep links, Part 11).
 
 ## §8a Wearables: Google Health API (Part 8, #10)
@@ -188,7 +188,7 @@ Rows in `ai_observability_logs` keep their old `model_used` values (`cerebras-�
 **Why.** The Fitbit Web API is shut down (inventory §5). Google's replacement is the Google Health API: Google OAuth 2.0 instead of Fitbit OAuth, and `https://health.googleapis.com/v4` instead of `api.fitbit.com`. Fitbit tokens can't be transferred, so every user connects again. The backup holds 1 Fitbit connection and 2 biometric rows, so almost nobody loses anything.
 
 **Google Cloud setup** (done once, by the account owner; values go only into `backend/.env` and the Vercel env):
-1. A Google Cloud project for iam-sober. Enable the **Google Health API** (`health.googleapis.com`).
+1. A Google Cloud project for Guru. Enable the **Google Health API** (`health.googleapis.com`).
 2. OAuth consent screen: External; app name, support email, privacy policy URL, and the three scopes below.
 3. OAuth client of type "Web application". Authorized redirect URIs: `http://localhost:8080/wearables` and the production `https://<frontend>/wearables`, plus the preview URL while testing.
 4. Publishing status: Google caps a new, unverified OAuth client at **100 users**, in testing and in production. In **Testing**, only listed test users can connect and refresh tokens **expire after 7 days**, so users would have to reconnect every week. The plan is to **publish to production unverified**: users see Google's "unverified app" warning, but tokens last. Confirm this in the Cloud console during setup; if Google blocks it for these scopes, start in Testing with the active users added as test users. Before 100 users connect, apply for verification. Google requires a **third-party security review** to go above 100 users. That gets its own issue when usage gets close.

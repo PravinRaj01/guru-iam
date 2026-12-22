@@ -100,8 +100,7 @@ async def check_endpoint(url: str) -> str:
         raise OwnModelError("The address couldn't be found.") from exc
     if not addresses or not all(_public(a) for a in addresses):
         raise OwnModelError(
-            "The address is private or local. iam-sober can only call endpoints on the "
-            "public internet."
+            "The address is private or local. Guru can only call endpoints on the public internet."
         )
     return addresses[0]
 

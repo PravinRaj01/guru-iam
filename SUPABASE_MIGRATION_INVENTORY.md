@@ -1,6 +1,6 @@
 # Supabase migration inventory
 
-What Supabase project `jivpbjhroujuoatdqtpx` does for iam-sober today, and which files depend on each piece. It's the checklist for [`MIGRATION_PLAN.md`](MIGRATION_PLAN.md): a piece is done when nothing listed here still talks to Supabase.
+What Supabase project `jivpbjhroujuoatdqtpx` does for iam-sober (now Guru) today, and which files depend on each piece. It's the checklist for [`MIGRATION_PLAN.md`](MIGRATION_PLAN.md): a piece is done when nothing listed here still talks to Supabase.
 
 Captured 2026-12-14 from `src/`, `supabase/migrations/` (39 files), `supabase/functions/` (22 functions) and `src/integrations/supabase/types.ts`, then **checked against the live database**: the Supabase backup of 2026-12-09, restored into a local Postgres 18. Where the migration files and the live database disagree, this document follows the live database (see §10).
 

@@ -117,7 +117,7 @@ class Settings(BaseSettings):
     opik_enabled: bool = False
     opik_api_key: str = ""
     opik_workspace: str = ""
-    opik_project_name: str = "iam-sober"
+    opik_project_name: str = "guru"
     opik_url: str = "https://www.comet.com/opik/api"
     opik_flush_timeout: float = 3.0
     # Messages and replies are health data: they go to Opik only when this is on.

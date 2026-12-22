@@ -102,13 +102,13 @@ export function AppSidebar() {
                   <StorageImage
                     bucket="logos"
                     path="logo.webp"
-                    alt="I Am Sober Logo"
+                    alt="Guru logo"
                     className="h-8 w-auto"
                   />
-                  <h2 className="ml-1.5 text-xl font-alfa-slab text-teal-600 whitespace-nowrap">i am sober.</h2>
+                  <h2 className="ml-1.5 text-xl font-alfa-slab text-teal-600 whitespace-nowrap">guru.</h2>
                 </>
               ) : (
-                <h2 className="text-2xl font-alfa-slab text-teal-600 ml-4 whitespace-nowrap">i am sober.</h2>
+                <h2 className="text-2xl font-alfa-slab text-teal-600 ml-4 whitespace-nowrap">guru.</h2>
               )}
             </div>
           )}

@@ -59,7 +59,7 @@ also the repair.
   `navigate` action ("show me my goals" opens Goals). That fits Part 11 (feature and page
   connectivity) better than this port; `chat_stream.py` is the pattern to use then.
 - **Voice check-in** (follow-up issue). pivotin-'s check-in agent turns a dictated week into
-  structured data, with strict "use only what was said, never invent" rules. iam-sober
+  structured data, with strict "use only what was said, never invent" rules. Guru
   already records and transcribes voice, so "tell me how today went" could become a check-in
   proposal: mood, urge intensity, triggers, notes. The user reviews it before anything is
   saved, as paun does with scanned receipts. It's a new feature, so it gets its own issue
@@ -650,7 +650,7 @@ button: the app's shared dialog has none.
     would have chosen. Rows where it disagrees with the model are candidate eval cases: the
     "labelled decisions from live use" that Synapsed's blueprint waits for, and Bill-a's
     cross-check of the AI against plain rules, used here to grow the router set.
-- **Opik traces** (optional; on when `OPIK_ENABLED=true` and `OPIK_API_KEY` is set, with `OPIK_WORKSPACE` and `OPIK_PROJECT_NAME=iam-sober`) use gg-portfolio's `tracing.py`
+- **Opik traces** (optional; on when `OPIK_ENABLED=true` and `OPIK_API_KEY` is set, with `OPIK_WORKSPACE` and `OPIK_PROJECT_NAME=guru`) use gg-portfolio's `tracing.py`
   as it is:
   - REST over httpx, no SDK; the SDK is about 245 MB and its background thread doesn't
     survive a serverless freeze
@@ -942,7 +942,7 @@ Screens that change (the chat surfaces, Wearables, the dashboard card, the BYOM 
 | gg-portfolio `services/evals.py`, `opik_eval.py`, `scripts/eval_*.py` | pure scoring core + scripts; a model judge for groundedness and relevance; runs recorded as Opik experiments |
 | gg-portfolio `services/chat_throttle.py` | rate limits counted from Postgres rows, because instances share no memory |
 | gg-portfolio `services/chat_stream.py` | not used now: the pattern for streaming and validated page-opening actions later (§2) |
-| gg-portfolio `services/chat_guard.py` | considered, not used: it needs an embedding of every message, which iam-sober doesn't compute. Layer 0 and the moderation chain cover the same need. |
+| gg-portfolio `services/chat_guard.py` | considered, not used: it needs an embedding of every message, which Guru doesn't compute. Layer 0 and the moderation chain cover the same need. |
 | Synapsed `ai_pipeline/providers.py` | named chains from env, 429 cooldown, empty-reply fallback, `failed_before`, Gemini tool-call signatures, per-provider extra body |
 | Synapsed `ai_pipeline/chat_agent.py` | bounded tool loop, call cache, per-tool error limit, final call without tools; every figure in a data answer must appear in the data |
 | Synapsed `providers.py` `Budget` | sliding per-minute token and request window for the free tiers, with a much shorter wait for a live chat |

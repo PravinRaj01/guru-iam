@@ -262,7 +262,7 @@ export const ms: Record<TranslationKey, string> = {
   "auth.privacy": "Dasar privasi",
 
   // Onboarding
-  "onboarding.welcome": "Selamat Datang ke I Am Sober",
+  "onboarding.welcome": "Selamat Datang ke Guru",
   "onboarding.selectType": "Mari peribadikan pengalaman anda. Apa yang anda sedang pulih dari?",
   "onboarding.continue": "Teruskan",
   "onboarding.whenStart": "Bila anda bermula?",

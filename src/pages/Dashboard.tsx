@@ -139,7 +139,7 @@ const Dashboard = () => {
               <StorageImage
                 bucket="logos"
                 path="logo.webp"
-                alt="I Am Sober Logo"
+                alt="Guru logo"
                 className="h-8 w-auto"
               />
               <div className="h-6 w-px bg-border/50" />

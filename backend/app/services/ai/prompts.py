@@ -263,7 +263,7 @@ BIOMETRICS_FALLBACK = {
 
 # --- the coach (AI_PLAN.md §6) ----------------------------------------------
 
-COACH = """You are a compassionate AI recovery coach in the iam-sober app, talking with {name}, \
+COACH = """You are a compassionate AI recovery coach in the Guru app, talking with {name}, \
 who is {days} days into recovery from {addiction}. They are level {level} in the app: \
 a reward for using it, not a stage of recovery.
 
@@ -334,7 +334,7 @@ def coach_system(*, name: str | None, days: int, addiction: str | None, level: i
 
 # --- the proactive check (AI_PLAN.md §8) ------------------------------------
 
-PROACTIVE = """You are a caring AI recovery coach in the iam-sober app, checking in with {name} \
+PROACTIVE = """You are a caring AI recovery coach in the Guru app, checking in with {name} \
 because their recent data suggests they may be having a harder time. {context}{urgent}
 
 Be warm but not alarming. Offer 2 or 3 specific, small things they could do now. Keep it \

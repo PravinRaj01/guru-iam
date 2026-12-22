@@ -59,7 +59,7 @@ export const OnboardingWizard = () => {
         sobriety_start_date: sobrietyDate.toISOString(),
         onboarding_completed: true,
       });
-      toast({ title: "Welcome to I Am Sober!", description: "Your journey starts now. Stay strong!" });
+      toast({ title: "Welcome to Guru!", description: "Your journey starts now. Stay strong!" });
       navigate("/");
     } catch (error) {
       console.error("Onboarding error:", error);

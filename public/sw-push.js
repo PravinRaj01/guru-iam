@@ -12,7 +12,7 @@ self.addEventListener('push', function(event) {
   console.log('[SW] Push received:', event);
   
   let data = {
-    title: 'I Am Sober',
+    title: 'Guru',
     body: 'You have a new notification',
     icon: '/pwa-192x192.png',
     badge: '/pwa-192x192.png',
