@@ -72,12 +72,14 @@ const MilestoneCard = ({
   const days = daysMatch ? parseInt(daysMatch[1]) : 0;
   
   // Determine milestone badge
+  // Each tier tints the badge with a chart colour; the label stays in the text
+  // colour, so it reads in both themes and never relies on the hue alone.
   const getMilestoneBadge = (days: number) => {
-    if (days >= 365) return { text: "1 Year+", color: "bg-purple-500/10 text-purple-500 border-purple-500/20" };
-    if (days >= 180) return { text: "6 Months", color: "bg-blue-500/10 text-blue-500 border-blue-500/20" };
-    if (days >= 90) return { text: "90 Days", color: "bg-green-500/10 text-green-500 border-green-500/20" };
-    if (days >= 30) return { text: "30 Days", color: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20" };
-    if (days >= 7) return { text: "7 Days", color: "bg-orange-500/10 text-orange-500 border-orange-500/20" };
+    if (days >= 365) return { text: "1 Year+", color: "bg-chart-5/15 text-foreground border-chart-5/40" };
+    if (days >= 180) return { text: "6 Months", color: "bg-chart-4/15 text-foreground border-chart-4/40" };
+    if (days >= 90) return { text: "90 Days", color: "bg-chart-3/15 text-foreground border-chart-3/40" };
+    if (days >= 30) return { text: "30 Days", color: "bg-chart-2/15 text-foreground border-chart-2/40" };
+    if (days >= 7) return { text: "7 Days", color: "bg-chart-1/15 text-foreground border-chart-1/40" };
     return { text: "New", color: "bg-primary/10 text-primary border-primary/20" };
   };
 
@@ -86,14 +88,7 @@ const MilestoneCard = ({
   // Avatar color for anonymous users: picked from the post id, so it stays
   // the same when the polled feed re-renders the card.
   const getAvatarColor = () => {
-    const colors = [
-      "bg-red-500/20",
-      "bg-blue-500/20",
-      "bg-green-500/20",
-      "bg-purple-500/20",
-      "bg-yellow-500/20",
-      "bg-pink-500/20"
-    ];
+    const colors = ["bg-chart-1/20", "bg-chart-2/20", "bg-chart-3/20", "bg-chart-4/20", "bg-chart-5/20"];
     const hash = [...interactionId].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
     return colors[hash % colors.length];
   };
@@ -226,7 +221,7 @@ const MilestoneCard = ({
             size="sm"
             onClick={handleLove}
             disabled={loading}
-            className={`gap-1.5 ${lovedByMe ? "bg-red-500/10 text-red-500" : ""}`}
+            className={`gap-1.5 ${lovedByMe ? "bg-destructive/10 text-destructive" : ""}`}
           >
             <Heart className={`h-4 w-4 ${lovedByMe ? "fill-current" : ""}`} />
             <span className="text-xs">{loveCount > 0 ? loveCount : "Love"}</span>
