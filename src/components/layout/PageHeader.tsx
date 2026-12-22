@@ -27,18 +27,23 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
   const tabs = section ? visiblePages(section, devUnlocked) : [];
 
   return (
-    <div className={cn("mx-auto w-full px-4 pt-5 sm:pt-6", className)}>
+    <div className={cn("mx-auto w-full px-4 pb-2 pt-6 sm:pt-8", className)}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-title font-semibold tracking-tight">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitle && <p className="mt-2 text-sm leading-relaxed text-muted-foreground sm:text-base">{subtitle}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
 
       {tabs.length > 1 && (
-        <nav aria-label={t("shell.sectionPages")} className="-mx-4 mt-4 overflow-x-auto px-4">
-          <ul className="inline-flex min-w-max gap-1 rounded-lg bg-muted p-1">
+        // Centred while the tabs fit (mx-auto on a w-max list); they scroll from
+        // the start when they don't, with the scrollbar hidden (#151).
+        <nav
+          aria-label={t("shell.sectionPages")}
+          className="-mx-4 mt-6 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          <ul className="mx-auto flex w-max gap-1 rounded-full border bg-card/80 p-1 shadow-soft">
             {tabs.map((page) => {
               const active = page.path === pathname;
               return (
@@ -47,11 +52,11 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
                     to={page.path}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex min-h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors",
+                      "flex min-h-10 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors",
                       "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                       active
-                        ? "bg-card text-foreground shadow-soft"
-                        : "text-muted-foreground hover:text-foreground",
+                        ? "bg-primary text-primary-foreground shadow-soft"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
                     )}
                   >
                     {t(page.labelKey)}
