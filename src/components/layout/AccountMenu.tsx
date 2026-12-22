@@ -1,7 +1,9 @@
-// The avatar menu in the top bar: Settings, Appearance, Language and Sign out (#124).
+// The avatar menu in the top bar: Settings, Appearance, Language, Install and
+// Sign out (#124). Install is the only way into /install from the app (#13),
+// so it hides once Guru runs as an installed app.
 import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
-import { Globe, LogOut, Monitor, Moon, Palette, Settings, Sun, User } from "lucide-react";
+import { Download, Globe, LogOut, Monitor, Moon, Palette, Settings, Sun, User } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,6 +34,7 @@ export function AccountMenu() {
   const { language, setLanguage, t } = useLanguage();
   const { signOut } = useAuth();
   const { toast } = useToast();
+  const installed = typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches ?? false);
 
   const handleSignOut = async () => {
     clearSessionInfo();
@@ -85,6 +88,12 @@ export function AccountMenu() {
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        {!installed && (
+          <DropdownMenuItem onSelect={() => navigate("/install")}>
+            <Download className="mr-2 h-4 w-4" aria-hidden />
+            {t("install.title")}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={handleSignOut}>
           <LogOut className="mr-2 h-4 w-4" aria-hidden />

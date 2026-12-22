@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { subDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
@@ -9,10 +9,14 @@ const shareMilestone = vi.fn();
 vi.mock("@/utils/shareMilestone", () => ({ shareMilestone: (...args: unknown[]) => shareMilestone(...args) }));
 vi.mock("@/services/aiService", () => ({ getMotivation: async () => ({ message: "One day at a time.", from_ai: false }) }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({ default: () => null }));
+const createRelapse = vi.fn(async () => ({}));
+vi.mock("@/services/recoveryService", () => ({ createRelapse: () => createRelapse() }));
+const updateMyProfile = vi.fn();
+vi.mock("@/services/profileService", () => ({ updateMyProfile: (...a: unknown[]) => updateMyProfile(...a) }));
 
-const show = (daysAgo: number) =>
+const show = (daysAgo: number, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   renderWithApp(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <RecoveryHero userId="user-a" startDate={subDays(new Date(), daysAgo).toISOString()} addictionType="alcohol" shareAnonymously onRelapseRecorded={() => {}} />
     </QueryClientProvider>,
   );
@@ -43,5 +47,20 @@ describe("RecoveryHero", () => {
     show(3);
     expect(screen.getByRole("button", { name: "I Relapsed" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Share Milestone" })).toBeInTheDocument();
+  });
+
+  it("records a relapse in one save and refreshes every screen with the count (#13)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    show(3, client);
+
+    fireEvent.click(screen.getByRole("button", { name: "I Relapsed" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Record Relapse" }));
+
+    await waitFor(() => expect(createRelapse).toHaveBeenCalledTimes(1));
+    // The server restarts the count itself; no second call that could fail on its own.
+    expect(updateMyProfile).not.toHaveBeenCalled();
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
+    expect(keys).toEqual(expect.arrayContaining(["profile", "dashboard", "relapses", "achievement-progress"]));
   });
 });

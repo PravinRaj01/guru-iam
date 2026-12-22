@@ -150,7 +150,11 @@ const AIAgent = () => {
     setInput(e.target.value);
   }, []);
 
-  const { data: conversations } = useQuery({
+  const {
+    data: conversations,
+    isError: conversationsFailed,
+    refetch: refetchConversations,
+  } = useQuery({
     queryKey: ["conversations"],
     queryFn: async () => {
       const { data: { user } } = await auth.getUser();
@@ -160,7 +164,12 @@ const AIAgent = () => {
     },
   });
 
-  const { data: messages, isLoading } = useQuery({
+  const {
+    data: messages,
+    isLoading,
+    isError: messagesFailed,
+    refetch: refetchMessages,
+  } = useQuery({
     queryKey: ["chat-messages", currentConversationId],
     queryFn: async () => {
       const { data: { user } } = await auth.getUser();
@@ -352,6 +361,8 @@ const AIAgent = () => {
                 setConversationToDelete={setConversationToDelete}
                 setShowDeleteDialog={setShowDeleteDialog}
                 conversationsCount={conversations?.length || 0}
+                loadError={conversationsFailed}
+                onRetry={() => void refetchConversations()}
               />
             </div>
           ) : (
@@ -363,6 +374,8 @@ const AIAgent = () => {
                 conversations={conversations}
                 messages={messages}
                 messagesLoading={isLoading}
+                messagesError={messagesFailed}
+                onRetryMessages={() => void refetchMessages()}
                 input={input}
                 handleInputChange={handleInputChange}
                 streaming={streaming}
@@ -395,6 +408,8 @@ const AIAgent = () => {
                 setConversationToDelete={setConversationToDelete}
                 setShowDeleteDialog={setShowDeleteDialog}
                 conversationsCount={conversations?.length || 0}
+                loadError={conversationsFailed}
+                onRetry={() => void refetchConversations()}
               />
             </ResizablePanel>
             <ResizableHandle withHandle className="hidden md:flex" />
@@ -405,6 +420,8 @@ const AIAgent = () => {
                 conversations={conversations}
                 messages={messages}
                 messagesLoading={isLoading}
+                messagesError={messagesFailed}
+                onRetryMessages={() => void refetchMessages()}
                 input={input}
                 handleInputChange={handleInputChange}
                 streaming={streaming}

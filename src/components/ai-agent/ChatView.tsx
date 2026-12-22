@@ -3,6 +3,7 @@
 import { memo, type RefObject } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, Bot, Cpu, Loader2, Mic, MicOff, Send, Trash2, Users } from "lucide-react";
+import { ErrorState } from "@/components/blocks/ErrorState";
 import ChatMessage from "@/components/chatbot/ChatMessage";
 import { CrisisHelp } from "@/components/chatbot/CrisisHelp";
 import QuickActions from "@/components/chatbot/QuickActions";
@@ -34,6 +35,9 @@ interface ChatViewProps {
   conversations: Conversation[] | undefined;
   messages: ChatMessage[] | undefined;
   messagesLoading: boolean;
+  /** This conversation's messages couldn't be loaded (#13). */
+  messagesError?: boolean;
+  onRetryMessages?: () => void;
   input: string;
   handleInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   streaming: boolean;
@@ -103,6 +107,8 @@ const ChatView = memo(function ChatView({
   conversations,
   messages,
   messagesLoading,
+  messagesError = false,
+  onRetryMessages,
   input,
   handleInputChange,
   streaming,
@@ -161,7 +167,9 @@ const ChatView = memo(function ChatView({
       <div className="flex-1 overflow-hidden">
         <ScrollArea className="h-full">
           <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-6 sm:px-6 lg:px-8">
-            {messagesLoading ? (
+            {messagesError ? (
+              <ErrorState onRetry={onRetryMessages} />
+            ) : messagesLoading ? (
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-muted-foreground">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
                 <p>{t("chatbot.loadingConversation")}</p>

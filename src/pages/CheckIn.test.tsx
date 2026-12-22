@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   latest: [] as unknown[],
   created: [] as unknown[],
   navigate: [] as string[],
+  profileFails: false,
 }));
 
 vi.mock("react-router", async (importOriginal) => ({
@@ -17,7 +18,10 @@ vi.mock("react-router", async (importOriginal) => ({
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@/services/profileService", () => ({
-  getMyProfile: async () => ({ id: "user-a", current_streak: 4, longest_streak: 9 }),
+  getMyProfile: async () => {
+    if (api.profileFails) throw new Error("offline");
+    return { id: "user-a", current_streak: 4, longest_streak: 9 };
+  },
 }));
 vi.mock("@/services/recoveryService", () => ({
   listCheckIns: async () => api.latest,
@@ -48,6 +52,14 @@ describe("CheckIn", () => {
     api.latest = [];
     api.created = [];
     api.navigate = [];
+    api.profileFails = false;
+  });
+
+  it("says when the streak can't be loaded instead of calling it broken", async () => {
+    api.profileFails = true;
+    show();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("needs a mood before step 2, then saves and goes back to Today", async () => {
@@ -73,7 +85,10 @@ describe("CheckIn", () => {
     await waitFor(() => expect(api.navigate).toEqual(["/"]));
     expect(api.created).toEqual([{ mood: "Good", urge_intensity: 0, notes: "Walked it off." }]);
     const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey?.[0]);
-    expect(keys).toEqual(expect.arrayContaining(["profile", "dashboard", "mood-patterns", "check-ins"]));
+    // The server may award XP and achievements with the check-in (#13).
+    expect(keys).toEqual(
+      expect.arrayContaining(["profile", "dashboard", "mood-patterns", "check-ins", "achievements", "achievement-progress"]),
+    );
   });
 
   it("Back keeps the answers already given", () => {

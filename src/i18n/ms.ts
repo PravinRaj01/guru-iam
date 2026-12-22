@@ -235,6 +235,7 @@ export const ms: Record<TranslationKey, string> = {
   "journal.emptyHint": "Menulis tentang hari anda membantu anda perasan apa yang menaikkan semangat dan apa yang menjatuhkan anda.",
   "journal.noMatches": "Tiada entri sepadan dengan \"{query}\".",
   "journal.untitled": "Entri tanpa tajuk",
+  "journal.dayMood": "Daftar masuk: {mood}",
   "journal.analyse": "Analisis nada",
   "journal.analyseHint": "Menghantar entri ini kepada AI untuk menilai nadanya",
   "journal.analysing": "Membaca nada…",

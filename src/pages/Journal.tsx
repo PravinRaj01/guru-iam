@@ -31,11 +31,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { dateLocales, fill } from "@/i18n";
+import { dayKey } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
+import { moodFor } from "@/lib/mood";
+import { EARNINGS_KEYS } from "@/lib/refreshAfterSave";
 import { TONE_KEYS, TONES, toneOf, type Tone } from "@/lib/sentiment";
 import { cn } from "@/lib/utils";
 import { analyzeJournalSentiment } from "@/services/aiService";
 import { getMyProfile } from "@/services/profileService";
+import { listCheckIns } from "@/services/recoveryService";
 import {
   createJournalEntry,
   deleteJournalEntry,
@@ -130,6 +134,20 @@ const Journal = () => {
     refetchInterval: 15_000,
   });
   const entries = entriesQuery.data ?? [];
+  // Each entry shows that day's check-in mood (#13), from the oldest entry on.
+  const oldest = entries.at(-1)?.created_at;
+  const oldestDay = oldest ? dayKey(new Date(oldest)) : undefined;
+  const checkIns = useQuery({
+    queryKey: ["check-ins", user?.id, "journal", oldestDay],
+    queryFn: () => listCheckIns({ since: new Date(`${oldestDay}T00:00:00`).toISOString(), limit: 1000 }),
+    enabled: !!user && !!oldestDay,
+  });
+  // Newest first, so the first one seen for a day is that day's latest.
+  const moodByDay = new Map<string, string>();
+  for (const c of checkIns.data ?? []) {
+    const key = dayKey(new Date(c.created_at));
+    if (!moodByDay.has(key)) moodByDay.set(key, c.mood);
+  }
   const query = searchQuery.trim().toLowerCase();
   const filtered = query
     ? entries.filter((e) => e.title?.toLowerCase().includes(query) || e.content.toLowerCase().includes(query))
@@ -148,8 +166,10 @@ const Journal = () => {
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["journal-entries"] }),
-      // Today's plan ticks "Write in your journal" off from this.
+      // Today's activity feed lists entries.
       queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+      // An entry can earn an achievement and XP on the server.
+      ...EARNINGS_KEYS.map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
     ]);
 
   const resetEditor = () => {
@@ -267,6 +287,7 @@ const Journal = () => {
               const long = entry.content.length > LONG;
               const open = expanded.has(entry.id);
               const name = titleOf(entry);
+              const mood = moodFor(moodByDay.get(dayKey(new Date(entry.created_at))));
               return (
                 <li key={entry.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
@@ -275,8 +296,14 @@ const Journal = () => {
                         <h3 className="min-w-0 break-words font-medium">{name}</h3>
                         <SentimentBadge sentiment={entry.sentiment?.label} isAnalyzing={analysingId === entry.id} />
                       </div>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <time dateTime={entry.created_at}>{dateFormat.format(new Date(entry.created_at))}</time>
+                        {mood && (
+                          <span className="inline-flex items-center gap-1">
+                            <span className={cn("h-2 w-2 rounded-full", mood.dotClass)} aria-hidden />
+                            {fill(t("journal.dayMood"), { mood: `${mood.emoji} ${t(mood.labelKey)}` })}
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="-my-1 flex shrink-0 gap-1">

@@ -235,6 +235,7 @@ export const ta: Record<TranslationKey, string> = {
   "journal.emptyHint": "உங்கள் நாளைப் பற்றி எழுதுவது எது உங்களை உயர்த்துகிறது, எது தாழ்த்துகிறது என்பதைக் கவனிக்க உதவும்.",
   "journal.noMatches": "\"{query}\" உடன் பொருந்தும் பதிவுகள் இல்லை.",
   "journal.untitled": "தலைப்பில்லா பதிவு",
+  "journal.dayMood": "செக் இன்: {mood}",
   "journal.analyse": "தொனியைப் பகுப்பாய்வு செய்",
   "journal.analyseHint": "இந்தப் பதிவின் தொனியை மதிப்பிட AI-க்கு அனுப்பும்",
   "journal.analysing": "தொனியைப் படிக்கிறோம்…",
