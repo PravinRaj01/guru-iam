@@ -331,3 +331,63 @@ async def test_interventions_days_are_the_admins(
     assert (kl.per_day[-1].day.isoformat(), kl.per_day[-1].count) == ("2097-01-02", 1)
     assert (utc.per_day[-2].day.isoformat(), utc.per_day[-2].count) == ("2097-01-01", 1)
     assert utc.per_day[-1].count == 0
+
+
+async def test_ai_analytics_over_a_range_of_days(
+    client: httpx.AsyncClient, engine: AsyncEngine, db: AsyncSession
+) -> None:
+    """With days, totals and breakdowns count only that window; the hourly
+    figures still cover the last 24 hours."""
+    member = await signup(client)
+    fn = f"fn-{uuid.uuid4().hex[:8]}"
+    tool = f"tool_{uuid.uuid4().hex[:6]}"
+    now = datetime(2099, 3, 1, 12, 0, tzinfo=UTC)
+    for days_ago in (1, 5, 20):
+        await _log(
+            engine,
+            member,
+            function_name=fn,
+            model_used=fn,
+            tools_called=f'["{tool}"]',
+            response_time_ms=100,
+            created_at=now - timedelta(days=days_ago),
+        )
+
+    week = await admin_stats.ai_analytics(db, now=now, days=7)
+    month = await admin_stats.ai_analytics(db, now=now, days=30)
+    assert {"name": fn, "count": 2} in [f.model_dump() for f in week.functions]
+    assert {"name": tool, "count": 2} in [t.model_dump() for t in week.tools]
+    assert [m.calls for m in week.models if m.model == fn] == [2]
+    assert [m.calls for m in month.models if m.model == fn] == [3]
+    assert week.total_calls == 2  # far in the future: nothing else is that recent
+    assert len(week.calls_by_hour) == 24
+
+
+async def test_interventions_over_a_range_of_days(
+    client: httpx.AsyncClient, engine: AsyncEngine, db: AsyncSession
+) -> None:
+    member = await signup(client)
+    kind = f"kind_{uuid.uuid4().hex[:8]}"
+    now = datetime(2099, 5, 1, 12, 0, tzinfo=UTC)
+    for days_ago in (2, 40):
+        await _intervention(
+            engine, member, trigger_type=kind, created_at=now - timedelta(days=days_ago)
+        )
+
+    week = await admin_stats.interventions_report(db, UTC, now=now, days=7)
+    quarter = await admin_stats.interventions_report(db, UTC, now=now, days=90)
+    assert week.total == 1 and {"name": kind, "count": 1} in [t.model_dump() for t in week.by_type]
+    assert quarter.total == 2
+    assert len(week.per_day) == 7 and len(quarter.per_day) == 90
+    assert [r.trigger_type for r in week.recent] == [kind]
+
+
+async def test_the_day_range_is_checked(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
+    admin = await _admin(client, engine)
+    body = await _get(client, admin, "/interventions", days=30)
+    assert len(body["per_day"]) == 30
+    for bad in (0, 400, "week"):
+        response = await client.get(
+            f"{API}/ai/analytics", headers=bearer(admin), params={"days": bad}
+        )
+        assert response.status_code == 422

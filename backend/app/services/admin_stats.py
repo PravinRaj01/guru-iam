@@ -59,13 +59,14 @@ _TOOL_USAGE = text(
                END AS name
         FROM ai_observability_logs, jsonb_array_elements(tools_called) AS tool
         WHERE jsonb_typeof(tools_called) = 'array'
+          AND (CAST(:since AS timestamptz) IS NULL OR created_at > :since)
     ) AS tools
     WHERE name IS NOT NULL AND name <> ''
     GROUP BY name
     ORDER BY uses DESC, name
     LIMIT :limit
     """
-)  # a NULL limit is no limit
+)  # a NULL limit is no limit; a NULL since is every row
 
 
 async def _count(db: AsyncSession, model: type) -> int:
@@ -100,7 +101,7 @@ async def ai(db: AsyncSession, zone: tzinfo, now: datetime | None = None) -> AIS
         )
     ).one()
     total, avg_ms, errors, calls_today, calls_week = row
-    tools = (await db.execute(_TOOL_USAGE, {"limit": None})).all()
+    tools = (await db.execute(_TOOL_USAGE, {"limit": None, "since": None})).all()
     return AIStats(
         total_calls=total,
         avg_response_ms=round(avg_ms or 0),
@@ -184,11 +185,17 @@ async def users(db: AsyncSession) -> UserStats:
     )
 
 
-async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnalytics:
+async def ai_analytics(
+    db: AsyncSession, now: datetime | None = None, days: int | None = None
+) -> AIAnalytics:
     """The AI Analytics screen. Percentiles skip calls with no recorded time,
-    as the old screen did."""
+    as the old screen did. `days` limits the totals and breakdowns to the
+    last so many days (every call when None); the hourly and 12-hour figures
+    always cover the last 24 hours."""
     now = now or datetime.now(UTC)
     log = AIObservabilityLog
+    since = now - timedelta(days=days) if days else None
+    in_range = [log.created_at > since] if since else []
     timed = log.response_time_ms > 0
     day_ago, half_ago, hour_ago = (now - timedelta(hours=h) for h in (24, 12, 1))
     row = (
@@ -200,15 +207,22 @@ async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnaly
                     func.percentile_disc(p).within_group(log.response_time_ms).filter(timed)
                     for p in (0.5, 0.95, 0.99)
                 ),
+                func.coalesce(func.sum(log.input_tokens), 0),
+                func.coalesce(func.sum(log.output_tokens), 0),
+            ).where(*in_range)
+        )
+    ).one()
+    total, avg_ms, p50, p95, p99, tokens_in, tokens_out = row
+    # The recent figures over every row, whatever the range.
+    last_hour, last_12h, prev_12h = (
+        await db.execute(
+            select(
                 func.count().filter(log.created_at > hour_ago, log.created_at <= now),
                 func.count().filter(log.created_at > half_ago, log.created_at <= now),
                 func.count().filter(log.created_at > day_ago, log.created_at <= half_ago),
-                func.coalesce(func.sum(log.input_tokens), 0),
-                func.coalesce(func.sum(log.output_tokens), 0),
             )
         )
     ).one()
-    total, avg_ms, p50, p95, p99, last_hour, last_12h, prev_12h, tokens_in, tokens_out = row
 
     # Whole hours before `now`: 0 is the last hour
     ago = func.floor(func.extract("epoch", now - log.created_at) / 3600).cast(Integer)
@@ -230,12 +244,13 @@ async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnaly
     functions = (
         await db.execute(
             select(function, func.count())
+            .where(*in_range)
             .group_by(function)
             .order_by(func.count().desc(), function)
             .limit(5)
         )
     ).all()
-    tools = (await db.execute(_TOOL_USAGE, {"limit": 8})).all()
+    tools = (await db.execute(_TOOL_USAGE, {"limit": 8, "since": since})).all()
 
     model = func.coalesce(log.model_used, "unknown")
     models = (
@@ -247,6 +262,7 @@ async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnaly
                 func.coalesce(func.sum(log.input_tokens), 0)
                 + func.coalesce(func.sum(log.output_tokens), 0),
             )
+            .where(*in_range)
             .group_by(model)
             .order_by(func.count().desc(), model)
         )
@@ -274,12 +290,14 @@ async def ai_analytics(db: AsyncSession, now: datetime | None = None) -> AIAnaly
 
 
 async def interventions_report(
-    db: AsyncSession, zone: tzinfo, now: datetime | None = None
+    db: AsyncSession, zone: tzinfo, now: datetime | None = None, days: int | None = None
 ) -> InterventionsReport:
-    """The Interventions screen, over every intervention. Risk counts only
-    scores above 0, as the old screen's filter(Boolean) did."""
+    """The Interventions screen, over every intervention or, with `days`,
+    the last so many days; per_day then has one entry a day (14 without).
+    Risk counts only scores above 0, as the old screen's filter(Boolean) did."""
     now = now or datetime.now(UTC)
     iv = AIIntervention
+    in_range = [iv.created_at > now - timedelta(days=days)] if days else []
     scored = iv.risk_score > 0
 
     def band(above: float | None, up_to: float | None):
@@ -303,13 +321,14 @@ async def interventions_report(
                 func.avg(minutes).filter(acked, iv.acknowledged_at.is_not(None)),
                 func.avg(iv.risk_score).filter(scored),
                 *(band(above, up_to) for _, above, up_to in RISK_BUCKETS),
-            )
+            ).where(*in_range)
         )
     ).one()
     total, acknowledged, helpful, not_helpful, no_feedback, avg_minutes, avg_risk, *bands = row
 
     today = now.astimezone(zone).date()
-    first = today - timedelta(days=13)
+    span = days or 14
+    first = today - timedelta(days=span - 1)
     local_day = func.date(func.timezone(str(zone), iv.created_at))
     daily = dict(
         (
@@ -324,6 +343,7 @@ async def interventions_report(
     by_type = (
         await db.execute(
             select(iv.trigger_type, func.count())
+            .where(*in_range)
             .group_by(iv.trigger_type)
             .order_by(func.count().desc(), iv.trigger_type)
         )
@@ -332,6 +352,7 @@ async def interventions_report(
     by_action = (
         await db.execute(
             select(action, func.count())
+            .where(*in_range)
             .group_by(action)
             .order_by(func.count().desc(), action)
             .limit(6)
@@ -348,6 +369,7 @@ async def interventions_report(
                 iv.action_taken,
                 iv.created_at,
             )
+            .where(*in_range)
             .order_by(iv.created_at.desc())
             .limit(20)
         )
@@ -367,7 +389,7 @@ async def interventions_report(
         ],
         per_day=[
             DayCount(day=first + timedelta(days=d), count=daily.get(first + timedelta(days=d), 0))
-            for d in range(14)
+            for d in range(span)
         ],
         by_type=[NamedCount(name=n, count=c) for n, c in by_type],
         by_action=[NamedCount(name=n, count=c) for n, c in by_action],

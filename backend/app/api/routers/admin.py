@@ -167,16 +167,24 @@ async def user_stats(_admin: AdminUser, db: DbSession) -> UserStats:
     return await admin_stats.users(db)
 
 
+# The screens' date filter: the last 7, 30 or 90 days, or every row when left out.
+Days = Annotated[int | None, Query(ge=1, le=366)]
+
+
 @router.get("/ai/analytics", response_model=AIAnalytics)
-async def ai_analytics(_admin: AdminUser, db: DbSession) -> AIAnalytics:
-    """The AI Analytics screen: latency, volume and breakdowns over every call."""
-    return await admin_stats.ai_analytics(db)
+async def ai_analytics(_admin: AdminUser, db: DbSession, days: Days = None) -> AIAnalytics:
+    """The AI Analytics screen: latency, volume and breakdowns over every call,
+    or over the last `days` days."""
+    return await admin_stats.ai_analytics(db, days=days)
 
 
 @router.get("/interventions", response_model=InterventionsReport)
 async def interventions_report(
-    _admin: AdminUser, db: DbSession, zone: Annotated[tzinfo, Depends(_zone)]
+    _admin: AdminUser,
+    db: DbSession,
+    zone: Annotated[tzinfo, Depends(_zone)],
+    days: Days = None,
 ) -> InterventionsReport:
     """The Interventions screen: totals, feedback, risk, days and the latest
-    20, without any message or user."""
-    return await admin_stats.interventions_report(db, zone)
+    20, without any message or user; over the last `days` days when given."""
+    return await admin_stats.interventions_report(db, zone, days=days)
