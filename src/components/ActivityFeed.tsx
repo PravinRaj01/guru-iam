@@ -1,4 +1,6 @@
-import { Card } from "@/components/ui/card";
+import { Section } from "@/components/blocks/Section";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users, type LucideIcon } from "lucide-react";
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +13,7 @@ import { getMyProfile } from "@/services/profileService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
 
-const ActivityFeed = () => {
+const ActivityFeed = ({ className }: { className?: string }) => {
   const { t } = useLanguage();
 
   const { data: activities, isLoading } = useQuery({
@@ -143,42 +145,40 @@ const ActivityFeed = () => {
   });
 
   return (
-    <Card className="p-4 bg-card/60 backdrop-blur-xl border-border/40">
-      <h3 className="text-sm font-semibold mb-4 text-muted-foreground uppercase tracking-wide">
-        {t("activity.title")}
-      </h3>
+    <Section
+      title={t("activity.title")}
+      description={t("dashboard.activity.hint")}
+      className={className}
+    >
       {isLoading ? (
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-pulse text-muted-foreground text-sm">{t("activity.loading")}</div>
-        </div>
+        <ListSkeleton rows={3} />
       ) : !activities || activities.length === 0 ? (
-        <div className="text-center py-8 text-muted-foreground text-sm">
-          <p>{t("activity.noActivity")}</p>
-          <p className="text-xs mt-1">{t("activity.startCheckin")}</p>
-        </div>
+        <EmptyState
+          icon={Heart}
+          title={t("activity.noActivity")}
+          description={t("activity.startCheckin")}
+          action={{ label: t("dashboard.action.checkIn"), to: "/check-in" }}
+          className="py-4"
+        />
       ) : (
-        <div className="space-y-4">
+        <ul className="space-y-4">
           {activities.map((activity, index) => {
             const Icon = activity.icon;
             return (
-              <div key={index} className="flex items-start gap-3 animate-fade-in">
-                <div className={`p-2 rounded-lg bg-muted/30 backdrop-blur-xs ${activity.color}`}>
-                  <Icon className="h-4 w-4" />
+              <li key={index} className="flex items-start gap-3">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-muted ${activity.color}`}>
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-foreground">{activity.message}</p>
+                  <p className="mt-0.5 text-caption text-muted-foreground">{activity.time}</p>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-foreground">
-                    {activity.message}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {activity.time}
-                  </p>
-                </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </Card>
+    </Section>
   );
 };
 
