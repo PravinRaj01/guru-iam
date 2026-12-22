@@ -91,7 +91,7 @@ describe("Progress", () => {
     // Yesterday: Good and Great average to 4.5, which reads as Great; urges 2 and 6 average to 4.
     expect(within(rows[1]).getByText("😊 Great")).toBeInTheDocument();
     expect(within(rows[1]).getByText("4/10")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show as charts" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Show as charts" })).not.toHaveAttribute("aria-pressed");
   });
 
   it("points to Wearables when there are no health readings", async () => {

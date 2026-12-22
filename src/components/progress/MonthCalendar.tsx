@@ -137,7 +137,8 @@ export function MonthCalendar({ userId, relapses }: MonthCalendarProps) {
       </ul>
 
       <Dialog open={!!openDay} onOpenChange={(o) => !o && setOpenDay(null)}>
-        <DialogContent className="max-w-lg">
+        {/* An empty day has a one-line description; a day with activity has its list instead. */}
+        <DialogContent className="max-w-lg" {...(open ? { "aria-describedby": undefined } : {})}>
           <DialogHeader>
             <DialogTitle>{openDay && fullFormat.format(openDay)}</DialogTitle>
             {!open && <DialogDescription>{t("progress.noActivity")}</DialogDescription>}

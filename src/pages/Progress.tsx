@@ -119,7 +119,7 @@ const Progress = () => {
       .reverse();
 
   const tableToggle = (on: boolean, set: (v: boolean) => void) => (
-    <Button variant="ghost" size="sm" className="min-h-10 text-muted-foreground" aria-pressed={on} onClick={() => set(!on)}>
+    <Button variant="ghost" size="sm" className="min-h-10 text-muted-foreground" onClick={() => set(!on)}>
       {on ? <LineChartIcon className="mr-2 h-4 w-4" aria-hidden /> : <Table2 className="mr-2 h-4 w-4" aria-hidden />}
       {on ? t("progress.showCharts") : t("progress.showTable")}
     </Button>
