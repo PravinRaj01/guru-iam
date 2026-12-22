@@ -1,4 +1,4 @@
-"""iam-sober API: the FastAPI backend that replaces Supabase.
+"""Guru API: the FastAPI backend that replaces Supabase.
 
 Run locally with `uvicorn main:app --reload` (docs at /docs). Routers are
 mounted under /api/v1 as each part of the migration adds them
@@ -28,7 +28,7 @@ _IS_PRODUCTION = settings.environment == "production"
 
 # The interactive docs list every route and schema, so production hides them.
 app = FastAPI(
-    title="iam-sober API",
+    title="Guru API",
     docs_url=None if _IS_PRODUCTION else "/docs",
     redoc_url=None if _IS_PRODUCTION else "/redoc",
     openapi_url=None if _IS_PRODUCTION else "/openapi.json",

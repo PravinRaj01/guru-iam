@@ -229,7 +229,7 @@ async def test_a_private_address_makes_no_calls(
             "label": "The address can be reached",
             "required": True,
             "ok": False,
-            "detail": "The address is private or local. iam-sober can only call endpoints "
+            "detail": "The address is private or local. Guru can only call endpoints "
             "on the public internet.",
         }
     ]
