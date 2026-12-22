@@ -156,7 +156,7 @@ const CopingTools = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-calm">
+    <div className="min-h-screen">
       <PageHeader title={t("coping.title")} />
 
       <main className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
