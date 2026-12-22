@@ -18,6 +18,7 @@ from app.api.routers.community import router as community_router
 from app.api.routers.cron import router as cron_router
 from app.api.routers.goals import router as goals_router
 from app.api.routers.journal import router as journal_router
+from app.api.routers.notifications import router as notifications_router
 from app.api.routers.profiles import router as profiles_router
 from app.api.routers.push import router as push_router
 from app.api.routers.recovery import router as recovery_router
@@ -57,6 +58,7 @@ app.include_router(admin_router, prefix="/api/v1")
 app.include_router(ai_router, prefix="/api/v1")
 app.include_router(coach_router, prefix="/api/v1")
 app.include_router(ai_models_router, prefix="/api/v1")
+app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(push_router, prefix="/api/v1")
 app.include_router(cron_router, prefix="/api/v1")
 
