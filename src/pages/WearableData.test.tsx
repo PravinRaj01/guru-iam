@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
+import * as ai from "@/services/aiService";
 import * as wearables from "@/services/wearablesService";
 import WearableData from "./WearableData";
 
@@ -33,18 +34,17 @@ vi.mock("@/services/wearablesService", () => ({
   listBiometricLogs: vi.fn(),
   createBiometricLog: vi.fn(),
 }));
-vi.mock("@/services/aiService", () => ({
-  analyzeBiometrics: async () => ({
-    analysis: {
-      insights: [{ title: "Short sleep", description: "Less than your usual", severity: "medium" }],
-      recommendations: ["Wind down earlier tonight"],
-      correlations: [],
-      risk_level: "medium",
-    },
-    historical_count: 3,
-    from_ai: true,
-  }),
-}));
+const analysed = {
+  analysis: {
+    insights: [{ title: "Short sleep", description: "Less than your usual", severity: "medium" as const }],
+    recommendations: ["Wind down earlier tonight"],
+    correlations: [],
+    risk_level: "medium" as const,
+  },
+  historical_count: 3,
+  from_ai: true,
+};
+vi.mock("@/services/aiService", () => ({ analyzeBiometrics: vi.fn() }));
 
 beforeAll(() => {
   // The stress slider measures itself.
@@ -57,6 +57,7 @@ beforeAll(() => {
 
 const show = (data = logs) => {
   vi.mocked(wearables.listBiometricLogs).mockResolvedValue(data);
+  vi.mocked(ai.analyzeBiometrics).mockResolvedValue(analysed);
   return renderWithApp(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <WearableData />
@@ -85,6 +86,18 @@ describe("WearableData", () => {
     show([]);
     expect(await screen.findByText("No readings yet")).toBeInTheDocument();
     expect(screen.getAllByText("No reading yet. Connect a device or add one below.")).toHaveLength(4);
+  });
+
+  it("keeps the reading but skips the analysis when no model answered", async () => {
+    vi.mocked(wearables.createBiometricLog).mockResolvedValue(log("new", 21, { steps: 4000 }));
+    vi.mocked(ai.analyzeBiometrics).mockResolvedValueOnce({ ...analysed, from_ai: false });
+    show();
+    fireEvent.change(await screen.findByLabelText("Steps"), { target: { value: "4000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and see what it means" }));
+
+    await waitFor(() => expect(wearables.createBiometricLog).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByLabelText("Steps")).toHaveValue(null));
+    expect(screen.queryByText("What this reading says")).not.toBeInTheDocument();
   });
 
   it("saves a reading, then shows what it says", async () => {

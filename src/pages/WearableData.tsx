@@ -77,7 +77,10 @@ export default function WearableData() {
       }
       setStage("analysing");
       try {
-        return { analysis: (await analyzeBiometrics(log.id)).analysis, analysed: true };
+        // from_ai false means every model failed and a fixed answer stood in:
+        // keep the reading, skip an analysis that would contradict itself.
+        const result = await analyzeBiometrics(log.id);
+        return result.from_ai ? { analysis: result.analysis, analysed: true } : { analysis: null, analysed: false };
       } catch {
         return { analysis: null, analysed: false };
       }
