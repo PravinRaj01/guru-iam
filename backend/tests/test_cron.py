@@ -38,10 +38,12 @@ def cron(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 async def only_this_tests_users(engine: AsyncEngine) -> None:
-    """A run looks at every subscribed user: start each test with none."""
+    """A run looks at everyone with a reminder on: start each test with none."""
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM push_subscriptions"))
         await conn.execute(text("DELETE FROM notification_deliveries"))
+        await conn.execute(text("DELETE FROM notifications"))
+        await conn.execute(text("UPDATE profiles SET notification_preferences = NULL"))
 
 
 async def member(
@@ -77,6 +79,19 @@ async def member(
 async def add_row(engine: AsyncEngine, sql: str, **values) -> None:
     async with engine.begin() as conn:
         await conn.execute(text(sql), values)
+
+
+async def bell(engine: AsyncEngine, me: dict) -> list[dict]:
+    """The member's in-app notifications (#143), oldest first."""
+    async with engine.connect() as conn:
+        rows = await conn.execute(
+            text(
+                "SELECT type, data, url, dedupe_key, read_at FROM notifications"
+                " WHERE user_id = :u ORDER BY created_at"
+            ),
+            {"u": me["user"]["id"]},
+        )
+        return [dict(row._mapping) for row in rows]
 
 
 async def deliveries(engine: AsyncEngine, me: dict) -> list[str]:
@@ -155,8 +170,19 @@ async def test_a_daily_reminder_goes_out_once_at_the_chosen_local_time(
     assert message["title"] == "🌅 Daily Check-in Reminder"
     assert message["body"] == "You're on day 4! Keep building momentum with a check-in."
     assert message["url"] == "/check-in"
-    assert message["data"] == {"type": "daily_reminder"}
+    assert message["data"] == {"type": "daily_reminder", "streak": 3}
     assert await deliveries(engine, me) == ["daily_reminder:2026-12-18:11:00"]
+    # One bell row too, with the numbers the app words in the member's language.
+    assert (first["in_app"], again["in_app"]) == (1, 0)
+    assert await bell(engine, me) == [
+        {
+            "type": "daily_reminder",
+            "data": {"streak": 3},
+            "url": "/check-in",
+            "dedupe_key": "daily_reminder:2026-12-18:11:00",
+            "read_at": None,
+        }
+    ]
 
 
 async def test_a_check_in_that_local_day_skips_the_reminder(
@@ -264,6 +290,14 @@ async def test_the_weekly_report_sums_up_the_last_seven_days(
     )
     assert message["url"] == "/progress"
     assert await deliveries(engine, me) == ["weekly_report:2026-W51:friday:10:00"]
+    [row] = await bell(engine, me)
+    assert row["data"] == {
+        "streak": 12,
+        "check_ins": 2,
+        "journal_entries": 1,
+        "achievements": 0,
+        "mood": "great",
+    }
     assert push_ready.received(other_browser) == []
     assert await deliveries(engine, other_day) == []
 
@@ -324,14 +358,21 @@ def test_days_are_counted_like_the_dashboard() -> None:
 # --- who is looked at, and what happens when a push fails ------------------------
 
 
-async def test_only_subscribed_users_get_delivery_rows(client, engine, push_ready, run_at) -> None:
+async def test_without_push_a_reminder_still_reaches_the_bell(
+    client, engine, push_ready: FakePushService, run_at
+) -> None:
     prefs = {"daily_reminder": True, "daily_reminder_time": "11:00"}
     me, _ = await member(client, engine, prefs, subscribed=False)
+    off, _ = await member(client, engine, {}, subscribed=False)  # nothing turned on
 
     report = await run_at("2026-12-18T03:10:00+00:00")
 
-    assert report["due"] == {}
-    assert await deliveries(engine, me) == []
+    assert report["due"] == {"daily_reminder": 1}
+    assert (report["sent"], report["in_app"]) == (0, 1)
+    assert push_ready.requests == []
+    assert [n["type"] for n in await bell(engine, me)] == ["daily_reminder"]
+    assert await bell(engine, off) == []
+    assert await deliveries(engine, off) == []
 
 
 async def test_a_gone_subscription_is_deleted(
@@ -368,6 +409,7 @@ async def test_a_failed_push_is_tried_again_by_the_next_run(
     assert second["sent"] == 1
     assert len(push_ready.requests) == 2
     assert len(push_ready.received(browser)) == 2  # both attempts carried the reminder
+    assert len(await bell(engine, me)) == 1  # the retry found its bell row there
 
 
 async def test_one_broken_subscription_doesnt_stop_the_others(
@@ -400,6 +442,7 @@ async def test_a_dry_run_only_counts(client, engine, push_ready: FakePushService
     assert report == {
         "due": {"daily_reminder": 1},
         "sent": 0,
+        "in_app": 0,
         "already_sent": 0,
         "gone": 0,
         "failed": 0,
@@ -407,6 +450,7 @@ async def test_a_dry_run_only_counts(client, engine, push_ready: FakePushService
     }
     assert push_ready.requests == []
     assert await deliveries(engine, me) == []
+    assert await bell(engine, me) == []
 
 
 async def test_unreadable_preferences_fall_back_to_the_defaults(
@@ -477,6 +521,14 @@ async def test_cleanup_deletes_only_what_nothing_reads(
                 ),
                 {"u": uid, "at": now - timedelta(days=days), "k": key},
             )
+        for days, key in ((61, "old"), (59, "recent")):
+            await conn.execute(
+                text(
+                    "INSERT INTO notifications (user_id, type, url, dedupe_key, created_at)"
+                    " VALUES (:u, 'daily_reminder', '/check-in', :k, :at)"
+                ),
+                {"u": uid, "at": now - timedelta(days=days), "k": key},
+            )
         await conn.execute(
             text("INSERT INTO online_members (user_id, last_seen) VALUES (:u, :at)"),
             {"u": uid, "at": now - timedelta(days=2)},
@@ -495,11 +547,13 @@ async def test_cleanup_deletes_only_what_nothing_reads(
     assert response.status_code == 200
     assert response.json() == {
         "notification_deliveries": 1,
+        "notifications": 1,
         "online_members": 1,
         "login_attempts": 1,
         "refresh_tokens": 0,  # every chain here is younger than the 30-day window
     }
     assert await deliveries(engine, me) == ["recent"]
+    assert [n["dedupe_key"] for n in await bell(engine, me)] == ["recent"]
 
 
 # --- discreet notifications (#76) --------------------------------------------------

@@ -6,7 +6,7 @@ from app.models.chat import ChatMessage, Conversation
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
 from app.models.journal import JournalEntry
-from app.models.notifications import NotificationDelivery, PushSubscription
+from app.models.notifications import Notification, NotificationDelivery, PushSubscription
 from app.models.profile import OnlineMember, Profile
 from app.models.recovery import (
     CheckIn,
@@ -40,6 +40,7 @@ __all__ = [
     "JournalEntry",
     "LoginAttempt",
     "Motivation",
+    "Notification",
     "NotificationDelivery",
     "OnlineMember",
     "Profile",

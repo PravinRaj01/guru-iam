@@ -175,6 +175,15 @@ async def test_a_check_in_opens_a_conversation_and_the_push_links_to_it(
         "is_critical": False,
     }
 
+    # The bell (#143) links to the same conversation, without the coach's words
+    # or the score.
+    bell = (await client.get(f"{API}/notifications", headers=bearer(me))).json()
+    assert bell["unread"] == 1
+    [item] = bell["items"]
+    assert item["type"] == "coach_check_in"
+    assert item["url"] == push["url"]
+    assert item["data"] == {"conversation_id": str(message["id"]), "critical": False}
+
     # The conversation opens on the coach's message in the app.
     opened = await client.get(f"{API}/conversations/{message['id']}/messages", headers=bearer(me))
     assert [m["content"] for m in opened.json()] == [REPLY]

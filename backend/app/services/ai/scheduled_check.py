@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.ai import UserAIModel
 from app.models.chat import ChatMessage, Conversation
-from app.models.notifications import PushSubscription
+from app.models.notifications import Notification, PushSubscription
 from app.models.profile import Profile
 from app.services import llm_gateway, push, tracing
 from app.services.ai import observability, own_model, proactive
@@ -220,6 +220,17 @@ async def _save(db: AsyncSession, c: Candidate, now: datetime) -> Saved | None:
         intervention_type=c.assessment.kind,
     )
     await db.flush()
+    # The bell (#143) links to the conversation. No score and none of the
+    # message: the list may be read over someone's shoulder.
+    db.add(
+        Notification(
+            user_id=user_id,
+            type="coach_check_in",
+            data={"conversation_id": str(conversation.id), "critical": c.assessment.critical},
+            url=f"/ai-agent?conversation={conversation.id}",
+            dedupe_key=f"coach_check_in:{intervention.id}",
+        )
+    )
     message = push.notification(
         _title(c.assessment),
         preview(c.text),

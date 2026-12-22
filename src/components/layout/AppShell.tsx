@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { AppBackground } from "@/components/AppBackground";
 import { AccountMenu } from "@/components/layout/AccountMenu";
+import { NotificationBell } from "@/components/layout/NotificationBell";
 import { Wordmark } from "@/components/layout/Wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -54,7 +55,8 @@ function TopBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boo
             })}
           </ul>
         </nav>
-        <div className="ml-auto md:ml-0">
+        <div className="ml-auto flex items-center gap-1 md:ml-0">
+          <NotificationBell />
           <AccountMenu />
         </div>
       </div>

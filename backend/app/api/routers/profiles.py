@@ -16,7 +16,7 @@ from app.models.chat import ChatMessage, Conversation
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.goals import Goal, GoalCompletion, UserAchievement
 from app.models.journal import JournalEntry
-from app.models.notifications import PushSubscription
+from app.models.notifications import Notification, PushSubscription
 from app.models.profile import OnlineMember, Profile
 from app.models.recovery import (
     CheckIn,
@@ -61,6 +61,7 @@ RESET_MODELS = (
     AIObservabilityLog,
     Supporter,
     PushSubscription,
+    Notification,
     OnlineMember,
     UserAIModel,  # the stored key goes too
 )
