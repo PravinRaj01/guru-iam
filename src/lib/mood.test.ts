@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moodScore } from "./mood";
+import { MOODS, moodFor, moodScore } from "./mood";
 
 describe("moodScore", () => {
   it("scores the check-in moods from 5 to 1, ignoring case and spaces", () => {
@@ -20,5 +20,19 @@ describe("moodScore", () => {
     expect(moodScore("")).toBeNull();
     expect(moodScore(null)).toBeNull();
     expect(moodScore(undefined)).toBeNull();
+  });
+});
+
+describe("moodFor", () => {
+  it("lists the five moods best first, one colour token each", () => {
+    expect(MOODS.map((m) => m.score)).toEqual([5, 4, 3, 2, 1]);
+    expect(new Set(MOODS.map((m) => m.dotClass)).size).toBe(5);
+  });
+
+  it("finds a mood the way moodScore scores it", () => {
+    expect(moodFor("struggling")?.value).toBe("Struggling");
+    expect(moodFor("crisis")?.value).toBe("Difficult");
+    expect(moodFor("ecstatic")).toBeUndefined();
+    expect(moodFor(null)).toBeUndefined();
   });
 });
