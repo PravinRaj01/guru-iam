@@ -5,13 +5,14 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { differenceInDays, format } from "date-fns";
 import type { DateRange } from "react-day-picker";
-import { Check, ChevronDown, Loader2, Pencil, Plus, RotateCcw, Sparkles, Target, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, Pencil, Plus, RotateCcw, Share2, Sparkles, Target, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/blocks/EmptyState";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { ProgressRing } from "@/components/blocks/ProgressRing";
 import { Section } from "@/components/blocks/Section";
 import { DateRangePicker } from "@/components/DateRangePicker";
+import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
 import AISuggestDialog from "@/components/goals/AISuggestDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
 import {
@@ -29,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ToastAction } from "@/components/ui/toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
@@ -36,6 +38,7 @@ import { dateLocales, fill } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
 import { refreshEarnings } from "@/lib/refreshAfterSave";
 import { cn } from "@/lib/utils";
+import { getMyProfile, type PrivacySettings } from "@/services/profileService";
 import {
   completeGoalDay,
   createGoal,
@@ -71,6 +74,10 @@ const Goals = () => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
+  // The finished goal the member chose to share (#185); never posted without that tap.
+  const [sharing, setSharing] = useState<string | null>(null);
+  const { data: profile } = useQuery({ queryKey: ["profile", user?.id], queryFn: getMyProfile, enabled: !!user });
+  const shareAnonymously = !(profile?.privacy_settings as PrivacySettings | null | undefined)?.share_milestones;
   const [description, setDescription] = useState("");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
   const [saving, setSaving] = useState(false);
@@ -178,9 +185,25 @@ const Goals = () => {
       if (editingId === goal.id) resetForm();
     }, t("goals.toastDeleted"));
 
-  // Completing a goal can earn an achievement (awarded on the server).
-  const setDone = (goal: Goal, done: boolean) =>
-    act(() => updateGoal(goal.id, { completed: done }), done ? t("goals.toastDone") : t("goals.toastReopened"));
+  // Completing a goal can earn an achievement (awarded on the server). The
+  // toast offers to share it; nothing is posted unless the member taps that.
+  const setDone = async (goal: Goal, done: boolean) => {
+    if (!done) return act(() => updateGoal(goal.id, { completed: false }), t("goals.toastReopened"));
+    try {
+      await updateGoal(goal.id, { completed: true });
+      toast({
+        title: t("goals.toastDone"),
+        action: (
+          <ToastAction altText={t("goals.shareToCommunity")} onClick={() => setSharing(goal.title)}>
+            {t("goals.shareToCommunity")}
+          </ToastAction>
+        ),
+      });
+      refresh();
+    } catch (error) {
+      toast({ title: t("goals.actionFailed"), description: errorMessage(error), variant: "destructive" });
+    }
+  };
 
   const toggleDay = async (goal: Goal, n: number) => {
     if (!goal.start_date) return;
@@ -424,10 +447,17 @@ const Goals = () => {
                           </span>
                           <div className="min-w-0 flex-1">
                             <h3 className="break-words text-sm font-medium">{goal.title}</h3>
-                            <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => setDone(goal, false)}>
-                              <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
-                              {t("goals.reopen")}
-                            </Button>
+                            {/* The done toast closes after a few seconds; sharing stays here (#185). */}
+                            <div className="flex flex-wrap gap-x-4">
+                              <Button variant="link" size="sm" className="h-auto px-0 py-1.5 text-xs" onClick={() => setDone(goal, false)}>
+                                <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
+                                {t("goals.reopen")}
+                              </Button>
+                              <Button variant="link" size="sm" className="h-auto px-0 py-1.5 text-xs" onClick={() => setSharing(goal.title)}>
+                                <Share2 className="mr-1 h-3 w-3" aria-hidden />
+                                {t("goals.shareToCommunity")}
+                              </Button>
+                            </div>
                           </div>
                           {goalActions(goal)}
                         </li>
@@ -450,6 +480,12 @@ const Goals = () => {
           )}
         </div>
       </div>
+      <ShareMilestoneDialog
+        open={sharing !== null}
+        onClose={() => setSharing(null)}
+        goal={sharing ?? undefined}
+        defaultAnonymous={shareAnonymously}
+      />
     </div>
   );
 };

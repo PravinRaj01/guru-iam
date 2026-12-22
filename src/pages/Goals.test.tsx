@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { addDays, format, subDays } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Toaster } from "@/components/ui/toaster";
 import { renderWithApp } from "@/test/renderWithApp";
 import Goals from "./Goals";
 
@@ -27,10 +28,24 @@ const api = vi.hoisted(() => ({
   completions: [] as unknown[],
   fail: false,
   calls: [] as unknown[][],
+  shareMilestones: false,
+  posts: [] as unknown[],
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@/components/goals/AISuggestDialog", () => ({ default: () => null }));
+vi.mock("@/services/profileService", () => ({
+  getMyProfile: async () => ({ id: "user-a", privacy_settings: { share_milestones: api.shareMilestones } }),
+}));
+vi.mock("@/services/communityService", () => ({
+  createPost: async (body: unknown) => {
+    api.posts.push(body);
+    return body;
+  },
+}));
+vi.mock("@/services/authService", () => ({
+  auth: { getUser: async () => ({ data: { user: null }, error: null }) },
+}));
 vi.mock("@/services/goalsService", () => ({
   listGoals: async () => {
     if (api.fail) throw new Error("down");
@@ -61,6 +76,7 @@ const show = () =>
   renderWithApp(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Goals />
+      <Toaster />
     </QueryClientProvider>,
   );
 
@@ -70,6 +86,8 @@ describe("Goals", () => {
     api.completions = [];
     api.fail = false;
     api.calls = [];
+    api.shareMilestones = false;
+    api.posts = [];
   });
 
   it("shows an empty state that opens the form", async () => {
@@ -133,5 +151,48 @@ describe("Goals", () => {
     const item = screen.getByText("Finished one").closest("li")!;
     fireEvent.click(within(item).getByRole("button", { name: "Reopen" }));
     await waitFor(() => expect(api.calls).toEqual([["update", "g2", { completed: false }]]));
+  });
+
+  it("offers to share a finished goal but posts nothing until asked (#185)", async () => {
+    api.goals = [goal()];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as done" }));
+
+    const share = await screen.findByRole("button", { name: "Share to community" });
+    expect(api.calls).toEqual([["update", "g1", { completed: true }]]);
+    expect(api.posts).toEqual([]);
+
+    fireEvent.click(share);
+    const dialog = await screen.findByRole("dialog", { name: "Share your finished goal" });
+    expect(api.posts).toEqual([]);
+    // Sharing milestones is off in Settings: the post starts anonymous.
+    expect(within(dialog).getByRole("switch", { name: "Post anonymously" })).toBeChecked();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Share goal" }));
+    await waitFor(() =>
+      expect(api.posts).toEqual([
+        { type: "goal_completed", message: "I finished my goal: Walk every day 🎯", anonymous: true },
+      ]),
+    );
+  });
+
+  it("can share a completed goal later, from the Completed list", async () => {
+    api.goals = [goal({ id: "g2", title: "Finished one", completed: true })];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Show completed (1)" }));
+    const item = screen.getByText("Finished one").closest("li")!;
+    fireEvent.click(within(item).getByRole("button", { name: "Share to community" }));
+    expect(await screen.findByRole("dialog", { name: "Share your finished goal" })).toHaveTextContent("Finished one");
+    expect(api.posts).toEqual([]);
+  });
+
+  it("shares with the member's name when they share milestones", async () => {
+    api.goals = [goal()];
+    api.shareMilestones = true;
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mark as done" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Share to community" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share your finished goal" });
+    await waitFor(() => expect(within(dialog).getByRole("switch", { name: "Post anonymously" })).not.toBeChecked());
   });
 });
