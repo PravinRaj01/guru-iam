@@ -15,8 +15,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.models.community import COMMENT_MAX_LENGTH
 
 # What the app writes: a milestone from the share dialog, the automatic
-# "N days" share from the sobriety counter, and a support note.
-PostType = Literal["milestone", "milestone_share", "support_given"]
+# "N days" share from the sobriety counter, a support note, and a finished
+# goal the member chose to share (#185).
+PostType = Literal["milestone", "milestone_share", "support_given", "goal_completed"]
+# What the feed and the stats count as something to celebrate.
+CELEBRATIONS: tuple[str, ...] = ("milestone", "goal_completed")
 POST_MAX_LENGTH = 500
 
 

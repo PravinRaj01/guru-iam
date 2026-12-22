@@ -19,6 +19,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.profile import OnlineMember, Profile
 from app.schemas.community import (
+    CELEBRATIONS,
     Author,
     CommentAuthor,
     CommentCreate,
@@ -130,18 +131,19 @@ async def _own_post(db: DbSession, user: CurrentUser, post_id: uuid.UUID) -> Com
 async def list_posts(
     current_user: CurrentUser,
     db: DbSession,
-    type: PostType | None = None,
+    type: Annotated[list[PostType] | None, Query()] = None,
     mine: bool = False,
     since: datetime | None = None,
     sort: Literal["recent", "loves", "comments"] = "recent",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[PostRead]:
     """Newest first, or most loved / most commented first (newest breaks
-    ties). `mine` keeps only the reader's own posts; `since` is inclusive."""
+    ties). `type` may repeat (?type=milestone&type=goal_completed); `mine`
+    keeps only the reader's own posts; `since` is inclusive."""
     post = CommunityInteraction
     query, love_count, comment_count = _feed_query(current_user.id)
-    if type is not None:
-        query = query.where(post.type == type)
+    if type:
+        query = query.where(post.type.in_(type))
     if mine:
         query = query.where(post.user_id == current_user.id)
     if since is not None:
@@ -307,7 +309,7 @@ async def community_stats(current_user: CurrentUser, db: DbSession) -> Community
         online_members=await count(OnlineMember, OnlineMember.last_seen > now - ONLINE_WINDOW),
         milestones_this_week=await count(
             CommunityInteraction,
-            CommunityInteraction.type == "milestone",
+            CommunityInteraction.type.in_(CELEBRATIONS),
             CommunityInteraction.created_at >= week_ago,
         ),
         loves_this_week=await count(CommunityReaction, CommunityReaction.created_at >= week_ago),

@@ -157,6 +157,7 @@ async def test_feed_filters_and_sorts(client: httpx.AsyncClient, engine: AsyncEn
     loved = await _post(client, bob, "Loved milestone")
     talked = await _post(client, bob, "Talked-about milestone")
     share = await _post(client, alice, "Alice reached 10 days", type="milestone_share")
+    goal = await _post(client, bob, "Finished: walk every morning", type="goal_completed")
     async with engine.begin() as conn:
         await conn.execute(
             text("UPDATE community_interactions SET created_at = :t WHERE id = :id"),
@@ -169,7 +170,7 @@ async def test_feed_filters_and_sorts(client: httpx.AsyncClient, engine: AsyncEn
     )
 
     def ids(rows: list[dict]) -> list[str]:
-        mine = {old["id"], loved["id"], talked["id"], share["id"]}
+        mine = {old["id"], loved["id"], talked["id"], share["id"], goal["id"]}
         return [r["id"] for r in rows if r["id"] in mine]
 
     milestones = await _feed(client, alice, type="milestone")
@@ -177,6 +178,10 @@ async def test_feed_filters_and_sorts(client: httpx.AsyncClient, engine: AsyncEn
     assert ids(await _feed(client, alice, type="milestone", sort="loves"))[0] == loved["id"]
     assert ids(await _feed(client, alice, type="milestone", sort="comments"))[0] == talked["id"]
     assert ids(await _feed(client, alice, mine=True)) == [share["id"], old["id"]]
+    # The feed asks for both kinds of celebration at once (#185).
+    both = await _feed(client, alice, type=["milestone", "goal_completed"])
+    assert ids(both) == [goal["id"], talked["id"], loved["id"], old["id"]]
+    assert both[0]["type"] == "goal_completed"
     week_ago = (datetime.now(UTC) - timedelta(days=7)).isoformat()
     assert old["id"] not in ids(await _feed(client, alice, since=week_ago))
     assert len(await _feed(client, alice, limit=1)) == 1
@@ -244,6 +249,8 @@ async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:
     before = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
 
     post = await _post(client, alice, "Two weeks")
+    await _post(client, bob, "Finished my reading goal", type="goal_completed")
+    await _post(client, bob, "Bob reached 3 days", type="milestone_share")
     await client.put(f"{API}/posts/{post['id']}/love", headers=bearer(bob))
     await client.post(
         f"{API}/posts/{post['id']}/comments", headers=bearer(bob), json={"content": "Great"}
@@ -254,6 +261,7 @@ async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:
     after = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
     assert after["total_members"] >= 2
     assert after["online_members"] - before["online_members"] == 2
-    assert after["milestones_this_week"] - before["milestones_this_week"] == 1
+    # A shared goal counts; the automatic day share doesn't, as before.
+    assert after["milestones_this_week"] - before["milestones_this_week"] == 2
     assert after["loves_this_week"] - before["loves_this_week"] == 1
     assert after["comments_this_week"] - before["comments_this_week"] == 1
