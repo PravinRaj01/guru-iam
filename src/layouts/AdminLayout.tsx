@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { getValidSession } from "@/services/apiClient";
 import { signOut } from "@/services/authService";

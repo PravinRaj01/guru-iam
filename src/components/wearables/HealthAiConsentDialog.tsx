@@ -2,7 +2,7 @@
 // their free tiers may keep or use what they receive, so the user agrees first
 // or uses their own model, where the readings go nowhere else.
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { Cpu, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

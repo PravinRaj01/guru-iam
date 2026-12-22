@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { auth } from "@/services/authService";
 import { updateMyProfile } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
