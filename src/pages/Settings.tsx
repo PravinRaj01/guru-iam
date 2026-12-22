@@ -173,7 +173,8 @@ const Settings = () => {
             {t("settings.allSections")}
           </Link>
           {SECTIONS.map(({ id }) => (
-            <div key={id} id={id} hidden={shown !== id} className="scroll-mt-4">
+            // No id: the browser would jump to it and scroll the page title away.
+            <div key={id} data-section={id} hidden={shown !== id}>
               {panes[id]}
             </div>
           ))}

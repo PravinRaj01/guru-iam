@@ -113,7 +113,7 @@ export function AccountSection() {
       <Section
         title={t("settings.danger")}
         description={t("settings.dangerDesc")}
-        className="border-destructive/40"
+        className="border-destructive/60"
       >
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
