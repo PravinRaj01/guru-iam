@@ -1,10 +1,12 @@
-# i am sober. - AI-Powered Recovery Companion
+# guru. - AI-Powered Recovery Companion
 
 > 🏆 **Commit To Change Hackathon Entry** | Health, Fitness & Wellness Track + Best Use of Opik
 
 An AI-powered sobriety tracking and mental wellness application that helps users build sustainable recovery habits through intelligent coaching, mood tracking, and community support.
 
-🔗 **Live App**: [https://i-am-sober.vercel.app/](https://i-am-sober.vercel.app/)
+🔗 **Live App**: [https://guru-iam.vercel.app/](https://guru-iam.vercel.app/)
+
+Guru was called "I Am Sober" until December 2026.
 
 ---
 
@@ -19,7 +21,7 @@ Addiction recovery is a challenging journey that requires consistent support, se
 
 ## 💡 Solution
 
-'i am sober.' is a fully agentic AI recovery companion that:
+'guru.' is a fully agentic AI recovery companion that:
 
 1. **Tracks sobriety** with gamification (XP, levels, streaks, achievements)
 2. **Provides 24/7 AI coaching** using a ReAct (Reasoning + Acting) agent architecture
@@ -251,8 +253,8 @@ supabase/
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/i-am-sober.git
-cd i-am-sober
+git clone https://github.com/PravinRaj01/guru-iam.git
+cd guru-iam
 
 # Install dependencies
 npm install
