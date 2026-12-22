@@ -55,7 +55,7 @@ const show = () =>
     </QueryClientProvider>,
   );
 
-const card = (label: string) => screen.getByRole("heading", { name: label }).closest("div.rounded-lg") as HTMLElement;
+const card = (label: string) => screen.getByRole("heading", { name: label }).closest("div.rounded-xl") as HTMLElement;
 
 describe("Dashboard", () => {
   beforeEach(() => {

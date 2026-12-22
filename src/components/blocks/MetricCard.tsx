@@ -10,8 +10,24 @@ import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BlockActionButton, type BlockAction } from "./EmptyState";
 
+/**
+ * The card's accent, from the theme tokens, so a grid of cards isn't all one
+ * colour (#151). It tints the icon, the corner wash and the trend.
+ */
+export type MetricTone = "teal" | "amber" | "green" | "rose" | "violet" | "blue" | "coral";
+
+const TONES: Record<MetricTone, { chip: string; wash: string; ink: string; dot: string }> = {
+  teal: { chip: "bg-accent text-brand", wash: "from-brand/10", ink: "var(--color-brand)", dot: "bg-brand" },
+  amber: { chip: "bg-warning/20 text-warning-strong", wash: "from-warning/15", ink: "var(--color-warning-strong)", dot: "bg-warning-strong" },
+  green: { chip: "bg-success/15 text-success", wash: "from-success/10", ink: "var(--color-success)", dot: "bg-success" },
+  rose: { chip: "bg-chart-4/20 text-chart-4", wash: "from-chart-4/15", ink: "var(--color-chart-4)", dot: "bg-chart-4" },
+  violet: { chip: "bg-chart-5/15 text-chart-5", wash: "from-chart-5/10", ink: "var(--color-chart-5)", dot: "bg-chart-5" },
+  blue: { chip: "bg-chart-3/15 text-chart-3", wash: "from-chart-3/10", ink: "var(--color-chart-3)", dot: "bg-chart-3" },
+  coral: { chip: "bg-chart-2/15 text-chart-2", wash: "from-chart-2/10", ink: "var(--color-chart-2)", dot: "bg-chart-2" },
+};
+
 export type MetricTrend =
-  /** Values over time, oldest first; drawn as a line in the brand colour. */
+  /** Values over time, oldest first; drawn as a line in the card's accent. */
   | {
       kind: "sparkline";
       points: number[];
@@ -36,10 +52,12 @@ interface MetricCardProps {
   empty?: { message: ReactNode; action?: BlockAction };
   /** While the data loads: a skeleton instead of the empty state. */
   loading?: boolean;
+  /** The accent colour; teal unless set. */
+  tone?: MetricTone;
   className?: string;
 }
 
-function Sparkline({ points, format = String }: { points: number[]; format?: (value: number) => string }) {
+function Sparkline({ points, format = String, ink }: { points: number[]; format?: (value: number) => string; ink: string }) {
   const { t } = useLanguage();
   if (points.length < 2) return null;
   const min = Math.min(...points);
@@ -53,7 +71,7 @@ function Sparkline({ points, format = String }: { points: number[]; format?: (va
       <polyline
         points={coords}
         fill="none"
-        stroke="var(--color-brand)"
+        stroke={ink}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -63,7 +81,7 @@ function Sparkline({ points, format = String }: { points: number[]; format?: (va
   );
 }
 
-function Dots({ days }: { days: boolean[] }) {
+function Dots({ days, dot }: { days: boolean[]; dot: string }) {
   const { t } = useLanguage();
   const count = days.filter(Boolean).length;
   return (
@@ -71,24 +89,31 @@ function Dots({ days }: { days: boolean[] }) {
       {days.map((on, i) => (
         <span
           key={i}
-          className={cn("h-2.5 w-2.5 rounded-full", on ? "bg-brand" : "border border-muted-foreground")}
+          className={cn("h-2.5 w-2.5 rounded-full", on ? dot : "border border-muted-foreground")}
         />
       ))}
     </div>
   );
 }
 
-export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to, empty, loading = false, className }: MetricCardProps) {
+export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to, empty, loading = false, tone = "teal", className }: MetricCardProps) {
   const { t } = useLanguage();
+  const accent = TONES[tone];
   const hasValue = value !== null && value !== undefined;
   // Numbers get the big size; words ("Steady", "நிலையானது") a smaller one that can wrap.
   const numeric = typeof value === "number" || (typeof value === "string" && /^[\d\s.,/:%-]+$/.test(value));
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-soft", className)}>
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-3 rounded-xl border bg-card bg-linear-to-br via-card to-card p-4 text-card-foreground shadow-soft",
+        accent.wash,
+        className,
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-brand">
-          <Icon className="h-4 w-4" aria-hidden />
+        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", accent.chip)}>
+          <Icon className="h-5 w-5" aria-hidden />
         </span>
         {to && (
           <Link
@@ -125,8 +150,8 @@ export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to,
             </p>
             {caption && <p className="mt-1 text-caption text-muted-foreground">{caption}</p>}
           </div>
-          {trend?.kind === "sparkline" && <Sparkline points={trend.points} format={trend.format} />}
-          {trend?.kind === "dots" && <Dots days={trend.days} />}
+          {trend?.kind === "sparkline" && <Sparkline points={trend.points} format={trend.format} ink={accent.ink} />}
+          {trend?.kind === "dots" && <Dots days={trend.days} dot={accent.dot} />}
         </>
       ) : (
         <div className="flex flex-1 flex-col items-start justify-between gap-3">

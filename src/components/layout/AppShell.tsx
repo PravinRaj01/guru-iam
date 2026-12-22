@@ -76,39 +76,39 @@ function TopBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boo
 function BottomBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boolean }) {
   const { t } = useLanguage();
   return (
-    <nav
-      aria-label={t("shell.mainNav")}
-      className="glass relative z-30 shrink-0 border-t pb-[env(safe-area-inset-bottom)] md:hidden"
-    >
-      <ul className="grid h-14 grid-cols-5">
-        {SECTIONS.map((section) => {
-          const active = section.id === activeId;
-          return (
-            <li key={section.id} className="min-w-0">
-              <Link
-                to={firstPath(section, devUnlocked)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex h-full min-h-11 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium leading-tight",
-                  "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  active ? "text-primary" : "text-muted-foreground",
-                )}
-              >
-                <span
+    // A rounded dock that floats a little above the screen edge (#151).
+    <div className="relative z-30 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-1 md:hidden">
+      <nav aria-label={t("shell.mainNav")} className="glass rounded-2xl border shadow-raised">
+        <ul className="grid h-16 grid-cols-5 px-1">
+          {SECTIONS.map((section) => {
+            const active = section.id === activeId;
+            return (
+              <li key={section.id} className="min-w-0">
+                <Link
+                  to={firstPath(section, devUnlocked)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                    active && "bg-accent",
+                    "flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-xs leading-tight",
+                    "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    active ? "font-semibold text-primary" : "font-medium text-muted-foreground",
                   )}
                 >
-                  <section.icon className="h-5 w-5" aria-hidden />
-                </span>
-                <span className="w-full truncate text-center">{t(section.labelKey)}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  <span
+                    className={cn(
+                      "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
+                      active && "bg-primary text-primary-foreground shadow-soft",
+                    )}
+                  >
+                    <section.icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="w-full truncate text-center">{t(section.labelKey)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
   );
 }
 
