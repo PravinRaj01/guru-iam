@@ -57,6 +57,16 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * t() for the shared ui primitives (dialog, sheet), which also render outside
+ * the provider in some tests: there it falls back to English instead of
+ * throwing (#179).
+ */
+export function useOptionalT(): (key: TranslationKey) => string {
+  const context = useContext(LanguageContext);
+  return context?.t ?? ((key) => translations.en[key] || key);
+}
+
 export function useLanguage() {
   const context = useContext(LanguageContext);
   if (!context) {
