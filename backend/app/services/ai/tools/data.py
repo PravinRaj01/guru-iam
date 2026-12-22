@@ -11,9 +11,9 @@ from pydantic import Field
 from sqlalchemy import func, or_, select
 
 from app.models.ai import AIObservabilityLog
-from app.models.goals import Goal, GoalCompletion
+from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
 from app.models.journal import JournalEntry
-from app.models.recovery import CheckIn, CopingActivity, Relapse, Trigger
+from app.models.recovery import CheckIn, CopingActivity, CopingUse, Relapse, Trigger
 from app.models.wearables import BiometricLog
 from app.services import health_sharing
 from app.services.ai.features import days_sober
@@ -82,9 +82,10 @@ def _active() -> Any:
 
 @tool(
     "get_user_progress",
-    "Get the user's recovery progress: days sober, current and longest streak, level, XP and "
-    "the next milestone. ALWAYS call this before answering about their progress, days sober "
-    "or recovery status.",
+    "Get the user's recovery progress: days sober, current and longest streak, level, XP, "
+    "the next milestone, achievements earned, their last relapse and coping exercises done "
+    "this week. ALWAYS call this before answering about their progress, days sober or "
+    "recovery status.",
     kind="read",
     routes=DATA,
 )
@@ -92,6 +93,27 @@ async def get_user_progress(ctx: ToolContext, _: Args) -> dict[str, Any]:
     profile = ctx.profile
     days = days_sober(profile)
     upcoming = next((m for m in MILESTONES if m > days), None)
+    uid = ctx.user_id
+    earned = (
+        (
+            await ctx.db.execute(
+                select(Achievement.title)
+                .join(UserAchievement, UserAchievement.achievement_id == Achievement.id)
+                .where(UserAchievement.user_id == uid)
+                .order_by(UserAchievement.earned_at.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    last_relapse = await ctx.db.scalar(
+        select(func.max(Relapse.relapse_date)).where(Relapse.user_id == uid)
+    )
+    coping = await ctx.db.scalar(
+        select(func.count())
+        .select_from(CopingUse)
+        .where(CopingUse.user_id == uid, CopingUse.created_at >= _since(7))
+    )
     return {
         "days_sober": days,
         "current_streak": (profile.current_streak if profile else 0) or 0,
@@ -101,6 +123,10 @@ async def get_user_progress(ctx: ToolContext, _: Args) -> dict[str, Any]:
         "recovering_from": (profile.addiction_type if profile else None) or "not set",
         "next_milestone_days": upcoming,
         "days_to_next_milestone": upcoming - days if upcoming else None,
+        "achievements_earned": len(earned),
+        "latest_achievements": list(earned[:3]),
+        "last_relapse": day(last_relapse) if last_relapse else None,
+        "coping_exercises_this_week": coping or 0,
     }
 
 
