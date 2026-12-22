@@ -60,14 +60,14 @@ export function AdminSidebar({ onLogout, isMobileOpen = false, onMobileClose }: 
       {/* Mobile overlay - only on mobile, not tablet */}
       {isMobileOpen && (
         <div 
-          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden"
+          className="fixed inset-0 bg-background/80 backdrop-blur-xs z-40 md:hidden"
           onClick={onMobileClose}
         />
       )}
       
       <aside 
         className={cn(
-          "border-r border-border bg-card/50 backdrop-blur-sm flex flex-col h-screen transition-all duration-300 shrink-0",
+          "border-r border-border bg-card/50 backdrop-blur-xs flex flex-col h-screen transition-all duration-300 shrink-0",
           // Mobile: fixed positioning with slide animation, tablet+desktop: relative
           "fixed md:relative z-50",
           "top-0 left-0",

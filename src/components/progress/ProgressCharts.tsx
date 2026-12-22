@@ -298,7 +298,7 @@ export function ProgressCharts() {
           </div>
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
             <Select value={filterType} onValueChange={(value) => setFilterType(value as FilterType)}>
-              <SelectTrigger className="w-[160px] bg-card backdrop-blur-sm border-border/50">
+              <SelectTrigger className="w-[160px] bg-card backdrop-blur-xs border-border/50">
                 <Filter className="h-4 w-4 mr-2" />
                 <SelectValue />
               </SelectTrigger>

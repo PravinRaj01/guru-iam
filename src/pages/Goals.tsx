@@ -355,7 +355,7 @@ const Goals = () => {
 
         <div className="mb-6 flex items-center justify-end">
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-40 bg-card/50 backdrop-blur-sm">
+            <SelectTrigger className="w-40 bg-card/50 backdrop-blur-xs">
               <Filter className="h-4 w-4 mr-2" />
               <SelectValue />
             </SelectTrigger>

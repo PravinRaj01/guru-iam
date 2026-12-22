@@ -261,7 +261,7 @@ const Journal = () => {
                 placeholder={t("journal.search")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-card/50 backdrop-blur-sm"
+                className="pl-9 bg-card/50 backdrop-blur-xs"
               />
             </div>
           </div>
@@ -286,7 +286,7 @@ const Journal = () => {
               {/* Sample Entry Preview */}
               <div className="bg-muted/30 rounded-lg p-4 mb-6 text-left border border-border/30">
                 <div className="flex items-start gap-2 mb-2">
-                  <BookOpen className="h-4 w-4 text-primary mt-1 flex-shrink-0" />
+                  <BookOpen className="h-4 w-4 text-primary mt-1 shrink-0" />
                   <div className="flex-1">
                     <p className="font-semibold text-sm mb-1">Sample Entry: Day 7</p>
                     <p className="text-sm text-muted-foreground italic">

@@ -68,7 +68,7 @@ export default function Install() {
       <main className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-emerald-600 flex items-center justify-center">
+            <div className="mx-auto mb-4 h-20 w-20 rounded-2xl bg-linear-to-br from-primary to-emerald-600 flex items-center justify-center">
               <Smartphone className="h-10 w-10 text-white" />
             </div>
             <CardTitle className="text-2xl">Install Guru</CardTitle>
@@ -96,15 +96,15 @@ export default function Install() {
                 </p>
                 <ol className="space-y-3 text-sm">
                   <li className="flex items-start gap-3">
-                    <span className="flex-shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">1</span>
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">1</span>
                     <span>Tap the <strong>Share</strong> button in Safari (the square with an arrow)</span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="flex-shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">2</span>
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">2</span>
                     <span>Scroll down and tap <strong>"Add to Home Screen"</strong></span>
                   </li>
                   <li className="flex items-start gap-3">
-                    <span className="flex-shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">3</span>
+                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">3</span>
                     <span>Tap <strong>"Add"</strong> to confirm</span>
                   </li>
                 </ol>

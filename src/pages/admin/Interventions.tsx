@@ -216,7 +216,7 @@ export default function Interventions() {
                       <span className="text-xs w-16">{bucket.label}</span>
                       <div className="flex-1 h-4 bg-muted rounded overflow-hidden">
                         <div 
-                          className="h-full bg-gradient-to-r from-green-500 via-yellow-500 to-red-500"
+                          className="h-full bg-linear-to-r from-green-500 via-yellow-500 to-red-500"
                           style={{ width: `${bucket.percentage}%` }}
                         />
                       </div>

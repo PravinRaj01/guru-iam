@@ -39,7 +39,7 @@ const CommunityStatsDialog = ({ open, onClose }: CommunityStatsDialogProps) => {
         </DialogHeader>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Card className="p-4 bg-gradient-to-br from-primary/10 to-primary/5">
+          <Card className="p-4 bg-linear-to-br from-primary/10 to-primary/5">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Community Members</p>
@@ -55,7 +55,7 @@ const CommunityStatsDialog = ({ open, onClose }: CommunityStatsDialogProps) => {
             </div>
           </Card>
 
-          <Card className="p-4 bg-gradient-to-br from-blue-500/10 to-blue-500/5">
+          <Card className="p-4 bg-linear-to-br from-blue-500/10 to-blue-500/5">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">This Week</p>
@@ -66,7 +66,7 @@ const CommunityStatsDialog = ({ open, onClose }: CommunityStatsDialogProps) => {
             </div>
           </Card>
 
-          <Card className="p-4 bg-gradient-to-br from-red-500/10 to-red-500/5">
+          <Card className="p-4 bg-linear-to-br from-red-500/10 to-red-500/5">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Loves Given</p>
@@ -77,7 +77,7 @@ const CommunityStatsDialog = ({ open, onClose }: CommunityStatsDialogProps) => {
             </div>
           </Card>
 
-          <Card className="p-4 bg-gradient-to-br from-green-500/10 to-green-500/5">
+          <Card className="p-4 bg-linear-to-br from-green-500/10 to-green-500/5">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Comments</p>

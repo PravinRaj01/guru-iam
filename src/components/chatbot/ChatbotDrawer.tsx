@@ -164,8 +164,8 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
     <div 
       className={cn(
         "fixed transition-all duration-300",
-        isMobile ? "inset-0 z-[100]" : (
-          effectiveState === 'full' ? `inset-y-0 right-0 ${sidebarWidth} z-[100]` :
+        isMobile ? "inset-0 z-100" : (
+          effectiveState === 'full' ? `inset-y-0 right-0 ${sidebarWidth} z-100` :
           effectiveState === 'sidebar' ? "top-4 right-4 bottom-4 z-50" :
           "bottom-4 right-4 z-50"
         )

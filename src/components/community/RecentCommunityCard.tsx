@@ -54,7 +54,7 @@ const RecentCommunityCard = () => {
               <p className="text-sm font-medium truncate">
                 {milestone.anonymous ? t("communityCard.anonymous") : (milestone.public_profiles?.pseudonym || t("communityCard.member"))}
               </p>
-              <p className="text-xs text-muted-foreground line-clamp-2 break-words">
+              <p className="text-xs text-muted-foreground line-clamp-2 wrap-break-word">
                 {milestone.message}
               </p>
               <p className="text-xs text-muted-foreground mt-1 truncate">

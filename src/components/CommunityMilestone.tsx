@@ -41,7 +41,7 @@ export function CommunityMilestone({ days, isAnonymous = false }: CommunityMiles
   };
 
   return (
-    <Card className="bg-card/50 backdrop-blur-sm border-success/20 hover:border-success/40 transition-all">
+    <Card className="bg-card/50 backdrop-blur-xs border-success/20 hover:border-success/40 transition-all">
       <CardContent className="p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
