@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { AppBackground } from "@/components/AppBackground";
 import { AccountMenu } from "@/components/layout/AccountMenu";
+import { Wordmark } from "@/components/layout/Wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDevUnlocked } from "@/hooks/useDevUnlocked";
@@ -13,18 +14,6 @@ import { cn } from "@/lib/utils";
 
 /** Where a section's pill goes: its first page. */
 const firstPath = (section: NavSection, devUnlocked: boolean) => visiblePages(section, devUnlocked)[0].path;
-
-function Wordmark() {
-  return (
-    <Link
-      to="/"
-      className="flex shrink-0 items-center gap-1.5 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <img src="/logos/logo.webp" alt="" className="h-8 w-auto" decoding="async" />
-      <span className="font-alfa-slab text-xl text-brand">guru.</span>
-    </Link>
-  );
-}
 
 function TopBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boolean }) {
   const { t } = useLanguage();
