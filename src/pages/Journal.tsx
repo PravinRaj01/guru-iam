@@ -1,25 +1,17 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
-import { analyzeJournalSentiment } from "@/services/aiService";
-import { auth } from "@/services/authService";
-import { getMyProfile } from "@/services/profileService";
-import {
-  createJournalEntry,
-  deleteJournalEntry,
-  listJournalEntries,
-  updateJournalEntry,
-  type JournalEntry,
-} from "@/services/journalService";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { useToast } from "@/hooks/use-toast";
-import { BookOpen, Loader2, Plus, Pencil, Trash2, Search, Sparkles, Edit2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+// The journal in three regions (#127): Write (the editor, inline), Entries
+// (search, sentiment, edit and delete) and Insights (tone of analysed
+// entries, collapsed until asked).
+import { useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { BookOpen, ChevronDown, Loader2, Pencil, Search, Sparkles, Trash2 } from "lucide-react";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { ErrorState } from "@/components/blocks/ErrorState";
+import { ListSkeleton } from "@/components/blocks/PageLoading";
+import { ProgressBar } from "@/components/blocks/ProgressBar";
+import { Section } from "@/components/blocks/Section";
+import SentimentBadge from "@/components/journal/SentimentBadge";
+import TriggerDetector from "@/components/journal/TriggerDetector";
+import { PageHeader } from "@/components/layout/PageHeader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,99 +23,165 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import SentimentBadge from "@/components/journal/SentimentBadge";
-import TriggerDetector from "@/components/journal/TriggerDetector";
-import StorageImage from "@/components/StorageImage";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
+import { dateLocales, fill } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
+import { TONE_KEYS, TONES, toneOf, type Tone } from "@/lib/sentiment";
+import { cn } from "@/lib/utils";
+import { analyzeJournalSentiment } from "@/services/aiService";
+import { getMyProfile } from "@/services/profileService";
+import {
+  createJournalEntry,
+  deleteJournalEntry,
+  listJournalEntries,
+  updateJournalEntry,
+  type JournalEntry,
+} from "@/services/journalService";
+
+/** Entries shown at a time; "Show older entries" adds this many more. */
+const PAGE = 6;
+/** Longer entries are cut to a few lines until "Read all". */
+const LONG = 280;
+
+const TONE_FILL: Record<Tone, string> = {
+  positive: "bg-success",
+  neutral: "bg-muted-foreground",
+  negative: "bg-destructive",
+};
+
+function Insights({ entries }: { entries: JournalEntry[] }) {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const analysed = entries.filter((e) => e.sentiment?.label);
+  const counts = TONES.map((tone) => ({
+    tone,
+    count: analysed.filter((e) => toneOf(String(e.sentiment?.label)) === tone).length,
+  }));
+  const summary = fill(t("journal.analysedCount"), { count: analysed.length, total: entries.length });
+
+  return (
+    <Section title={t("journal.insightsTitle")} description={t("journal.insightsHint")}>
+      <div id="journal-insights" className="space-y-3">
+        <p className="text-sm text-muted-foreground">{summary}</p>
+        {open &&
+          (analysed.length === 0 ? (
+            <p className="text-sm">{t("journal.insightsEmpty")}</p>
+          ) : (
+            <ul className="space-y-3">
+              {counts.map(({ tone, count }) => (
+                <li key={tone} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span>{t(TONE_KEYS[tone])}</span>
+                    <span className="tabular-nums text-muted-foreground">{count}</span>
+                  </div>
+                  <ProgressBar
+                    value={count}
+                    max={analysed.length}
+                    label={`${t(TONE_KEYS[tone])}: ${count}`}
+                    fillClassName={TONE_FILL[tone]}
+                  />
+                </li>
+              ))}
+            </ul>
+          ))}
+        {/* In the body, not beside the title: long labels (Tamil) would squeeze the heading. */}
+        <Button variant="outline" className="min-h-11 w-full" aria-expanded={open} aria-controls="journal-insights" onClick={() => setOpen(!open)}>
+          {open ? t("journal.hideInsights") : t("journal.showInsights")}
+          <ChevronDown className={cn("ml-1 h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+        </Button>
+      </div>
+    </Section>
+  );
+}
 
 const Journal = () => {
-  const { t } = useLanguage();
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [analyzingEntryId, setAnalyzingEntryId] = useState<string | null>(null);
-  const navigate = useNavigate();
+  const { t, language } = useLanguage();
+  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [shown, setShown] = useState(PAGE);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [analysingId, setAnalysingId] = useState<string | null>(null);
+  const writeRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
 
-  const { data: profile } = useQuery({
-    queryKey: ["profile-addiction-journal"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return null;
-
-      const data = await getMyProfile().catch(() => null);
-      return data;
-    },
+  const profile = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: getMyProfile,
+    enabled: !!user,
   });
-
-  const { data: entries, refetch } = useQuery({
-    queryKey: ["journal-entries"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      return listJournalEntries();
-    },
-    // Entries can also be written by the AI agent: poll while the page is
-    // visible (React Query pauses this in background tabs).
+  const entriesQuery = useQuery({
+    queryKey: ["journal-entries", user?.id],
+    queryFn: () => listJournalEntries(),
+    enabled: !!user,
+    // The AI coach can write entries too: poll while the page is visible
+    // (React Query pauses this in background tabs).
     refetchInterval: 15_000,
   });
+  const entries = entriesQuery.data ?? [];
+  const query = searchQuery.trim().toLowerCase();
+  const filtered = query
+    ? entries.filter((e) => e.title?.toLowerCase().includes(query) || e.content.toLowerCase().includes(query))
+    : entries;
+  const visible = filtered.slice(0, shown);
 
-  const filteredEntries = entries?.filter(
-    (entry) =>
-      entry.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      entry.content.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const dateFormat = new Intl.DateTimeFormat(dateLocales[language], {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const titleOf = (entry: JournalEntry) => entry.title || t("journal.untitled");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["journal-entries"] }),
+      // Today's plan ticks "Write in your journal" off from this.
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+    ]);
+
+  const resetEditor = () => {
+    setTitle("");
+    setContent("");
+    setEditingId(null);
+  };
+
+  const focusEditor = () => {
+    writeRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    contentRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
+    if (!content.trim() || saving) return;
+    setSaving(true);
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
+      const changes = { title: title.trim() || null, content: content.trim() };
       if (editingId) {
-        await updateJournalEntry(editingId, {
-          title: title.trim() || null,
-          content: content.trim(),
-        });
-
-        toast({
-          title: "Entry updated!",
-          description: "Your journal entry has been updated.",
-        });
+        await updateJournalEntry(editingId, changes);
+        toast({ title: t("journal.toastUpdated") });
       } else {
-        await createJournalEntry({
-          title: title.trim() || null,
-          content: content.trim(),
-        });
-
-        toast({
-          title: "Entry saved!",
-          description: "Your journal entry has been saved.",
-        });
+        await createJournalEntry(changes);
+        toast({ title: t("journal.toastSaved") });
       }
-
-      setTitle("");
-      setContent("");
-      setEditingId(null);
-      setDialogOpen(false);
-      refetch();
+      resetEditor();
+      await refresh();
     } catch (error) {
-      toast({
-        title: "Error",
-        description: errorMessage(error),
-        variant: "destructive",
-      });
+      toast({ title: t("journal.saveFailed"), description: errorMessage(error), variant: "destructive" });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -131,235 +189,127 @@ const Journal = () => {
     setEditingId(entry.id);
     setTitle(entry.title || "");
     setContent(entry.content);
-    setDialogOpen(true);
+    focusEditor();
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (entry: JournalEntry) => {
     try {
-      await deleteJournalEntry(id);
-
-      toast({
-        title: "Entry deleted",
-        description: "Your journal entry has been removed.",
-      });
-
-      refetch();
+      await deleteJournalEntry(entry.id);
+      if (editingId === entry.id) resetEditor();
+      toast({ title: t("journal.toastDeleted") });
+      await refresh();
     } catch (error) {
-      toast({
-        title: "Error",
-        description: errorMessage(error),
-        variant: "destructive",
-      });
+      toast({ title: t("journal.deleteFailed"), description: errorMessage(error), variant: "destructive" });
     }
   };
 
-  const handleAnalyzeSentiment = async (entryId: string) => {
-    setAnalyzingEntryId(entryId);
-    
+  const handleAnalyse = async (entry: JournalEntry) => {
+    setAnalysingId(entry.id);
     try {
-      const entry = entries?.find(e => e.id === entryId);
-      if (!entry) return;
-
       // The server reads the entry itself; on failure its message says why.
       const data = await analyzeJournalSentiment(entry.id);
-
       toast({
-        title: "Sentiment analyzed",
-        description: `This entry has a ${data.sentiment.label} tone`,
+        title: fill(t("journal.toastTone"), { tone: t(TONE_KEYS[toneOf(String(data.sentiment.label ?? ""))]) }),
       });
-
-      refetch();
+      await queryClient.invalidateQueries({ queryKey: ["journal-entries"] });
     } catch (error) {
-      toast({
-        title: "Analysis failed",
-        description: errorMessage(error, "Unable to analyze sentiment. Please try again."),
-        variant: "destructive",
-      });
+      toast({ title: t("journal.analyseFailed"), description: errorMessage(error), variant: "destructive" });
     } finally {
-      setAnalyzingEntryId(null);
+      setAnalysingId(null);
     }
   };
 
-  return (
-    <div className="flex-1 min-h-full">
-      <PageHeader 
-        title={t("journal.title")}
-        subtitle={t("hint.journal")}
-        actions={
-          <Dialog
-            open={dialogOpen}
-            onOpenChange={(open) => {
-              setDialogOpen(open);
-              if (!open) {
-                setEditingId(null);
-                setTitle("");
-                setContent("");
-              }
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button className="bg-gradient-primary" size="sm">
-                <Plus className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t("journal.newEntry")}</span>
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto bg-popover/95 backdrop-blur-xl border-border/50">
-              <DialogHeader>
-                <DialogTitle>{editingId ? t("journal.editEntry") : t("journal.newEntryTitle")}</DialogTitle>
-              </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">{t("journal.titleLabel")}</Label>
-                  <Input
-                    id="title"
-                    placeholder={t("journal.titlePlaceholder")}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="content">{t("journal.contentLabel")}</Label>
-                  <Textarea
-                    id="content"
-                    placeholder={t("journal.contentPlaceholder")}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    rows={8}
-                    required
-                    disabled={loading}
-                  />
-                  {content.length > 50 && (
-                    <TriggerDetector content={content} addictionType={profile?.addiction_type || null} />
-                  )}
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full bg-gradient-primary"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {editingId ? t("journal.updating") : t("journal.saving")}
-                    </>
-                  ) : (
-                    editingId ? t("journal.update") : t("journal.save")
-                  )}
-                </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        }
+  const toggleExpanded = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  let list;
+  if (entriesQuery.isPending) {
+    list = <ListSkeleton rows={3} />;
+  } else if (entriesQuery.isError) {
+    list = <ErrorState onRetry={() => entriesQuery.refetch()} retrying={entriesQuery.isFetching} />;
+  } else if (entries.length === 0) {
+    list = (
+      <EmptyState
+        icon={BookOpen}
+        title={t("journal.noEntries")}
+        description={t("journal.emptyHint")}
+        action={{ label: t("journal.writeFirst"), onClick: focusEditor }}
       />
+    );
+  } else {
+    list = (
+      <div className="space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label={t("journal.search")}
+            placeholder={t("journal.search")}
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShown(PAGE);
+            }}
+            className="pl-9"
+          />
+        </div>
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
-        {entries && entries.length > 0 && (
-          <div className="mb-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={t("journal.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-card/50 backdrop-blur-xs"
-              />
-            </div>
-          </div>
-        )}
-
-        {!entries || entries.length === 0 ? (
-          <Card className="text-center py-16 bg-card/50 backdrop-blur-lg overflow-hidden border-border/40 shadow-xl transition-all duration-300 hover:shadow-2xl hover:bg-card/60 animate-fade-up">
-            <div className="mb-6">
-              <StorageImage
-                bucket="illustrations"
-                path="8.webp"
-                alt="Start your recovery journal"
-                className="mx-auto h-48 w-auto rounded-lg opacity-90 drop-shadow-lg transition-all duration-300 hover:opacity-100 hover:scale-105"
-              />
-            </div>
-            <div className="max-w-md mx-auto">
-              <h3 className="text-xl font-semibold mb-3 bg-gradient-primary bg-clip-text text-transparent">{t("journal.emptyTitle")}</h3>
-              <p className="text-muted-foreground mb-6 leading-relaxed">
-                {t("journal.emptyDescription")}
-              </p>
-              
-              {/* Sample Entry Preview */}
-              <div className="bg-muted/30 rounded-lg p-4 mb-6 text-left border border-border/30">
-                <div className="flex items-start gap-2 mb-2">
-                  <BookOpen className="h-4 w-4 text-primary mt-1 shrink-0" />
-                  <div className="flex-1">
-                    <p className="font-semibold text-sm mb-1">Sample Entry: Day 7</p>
-                    <p className="text-sm text-muted-foreground italic">
-                      "Today was challenging but I stayed strong. I almost gave in to the urge but called my support group instead. 
-                      I'm learning that it's okay to ask for help. Every day is a victory, no matter how small it feels."
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <Button 
-                onClick={() => setDialogOpen(true)} 
-                className="bg-gradient-primary"
-                size="lg"
-              >
-                <Edit2 className="h-5 w-5 mr-2" />
-                {t("journal.writeFirst")}
-              </Button>
-            </div>
-          </Card>
+        {filtered.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">{fill(t("journal.noMatches"), { query: searchQuery.trim() })}</p>
         ) : (
-          <div className="space-y-4">
-            {filteredEntries?.map((entry) => (
-              <Card key={entry.id} className="hover:shadow-soft transition-shadow bg-card/50 backdrop-blur-lg">
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1 space-y-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <CardTitle className="text-xl">
-                          {entry.title || "Untitled Entry"}
-                        </CardTitle>
-                        <SentimentBadge 
-                          sentiment={entry.sentiment?.label}
-                          isAnalyzing={analyzingEntryId === entry.id}
-                        />
+          <ul className="divide-y">
+            {visible.map((entry) => {
+              const long = entry.content.length > LONG;
+              const open = expanded.has(entry.id);
+              const name = titleOf(entry);
+              return (
+                <li key={entry.id} className="space-y-2 py-4 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="min-w-0 break-words font-medium">{name}</h3>
+                        <SentimentBadge sentiment={entry.sentiment?.label} isAnalyzing={analysingId === entry.id} />
                       </div>
-                      <CardDescription>
-                        {formatDistanceToNow(new Date(entry.created_at), { addSuffix: true })}
-                      </CardDescription>
+                      <p className="text-xs text-muted-foreground">
+                        <time dateTime={entry.created_at}>{dateFormat.format(new Date(entry.created_at))}</time>
+                      </p>
                     </div>
-                    <div className="flex gap-2">
-                      {!entry.sentiment && analyzingEntryId !== entry.id && (
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => handleAnalyzeSentiment(entry.id)}
-                          title="Analyze sentiment"
-                        >
-                          <Sparkles className="h-4 w-4 text-primary" />
-                        </Button>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={() => handleEdit(entry)}>
-                        <Pencil className="h-4 w-4" />
+                    <div className="-my-1 flex shrink-0 gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-9 w-9"
+                        aria-label={fill(t("journal.editAria"), { title: name })}
+                        onClick={() => handleEdit(entry)}
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden />
                       </Button>
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            <Trash2 className="h-4 w-4 text-destructive" />
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-9 w-9"
+                            aria-label={fill(t("journal.deleteAria"), { title: name })}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
                           </Button>
                         </AlertDialogTrigger>
-                        <AlertDialogContent className="bg-popover/95 backdrop-blur-xl border-border/50">
+                        <AlertDialogContent>
                           <AlertDialogHeader>
                             <AlertDialogTitle>{t("journal.deleteTitle")}</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {t("journal.deleteDescription")}
-                            </AlertDialogDescription>
+                            <AlertDialogDescription>{t("journal.deleteDescription")}</AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>
                             <AlertDialogCancel>{t("journal.cancel")}</AlertDialogCancel>
                             <AlertDialogAction
-                              onClick={() => handleDelete(entry.id)}
-                              className="bg-destructive hover:bg-destructive/90"
+                              onClick={() => handleDelete(entry)}
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
                               {t("journal.delete")}
                             </AlertDialogAction>
@@ -368,12 +318,114 @@ const Journal = () => {
                       </AlertDialog>
                     </div>
                   </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-foreground whitespace-pre-wrap">{entry.content}</p>
-                </CardContent>
-              </Card>
-            ))}
+
+                  <p className={cn("whitespace-pre-wrap break-words text-sm", long && !open && "line-clamp-4")}>{entry.content}</p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {long && (
+                      <Button variant="link" size="sm" className="h-auto px-0" aria-expanded={open} onClick={() => toggleExpanded(entry.id)}>
+                        {open ? t("journal.showLess") : t("journal.readAll")}
+                      </Button>
+                    )}
+                    {!entry.sentiment?.label && analysingId !== entry.id && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9"
+                        title={t("journal.analyseHint")}
+                        onClick={() => handleAnalyse(entry)}
+                        disabled={analysingId !== null}
+                      >
+                        <Sparkles className="mr-1.5 h-4 w-4 text-brand" aria-hidden />
+                        {t("journal.analyse")}
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {filtered.length > shown && (
+          <Button variant="outline" className="min-h-11 w-full" onClick={() => setShown(shown + PAGE)}>
+            {t("journal.showOlder")}
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-full flex-1 flex-col">
+      <PageHeader title={t("journal.title")} subtitle={t("hint.journal")} />
+
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-4 px-4 pb-6 pt-4 sm:gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div ref={writeRef} className="scroll-mt-4 lg:col-start-1 lg:row-start-1">
+          <Section
+            title={editingId ? t("journal.editTitle") : t("journal.writeTitle")}
+            description={editingId ? t("journal.editHint") : t("journal.writeHint")}
+          >
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="journal-title">{t("journal.titleLabel")}</Label>
+                <Input
+                  id="journal-title"
+                  placeholder={t("journal.titlePlaceholder")}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  disabled={saving}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="journal-content">{t("journal.contentLabel")}</Label>
+                <Textarea
+                  id="journal-content"
+                  ref={contentRef}
+                  placeholder={t("journal.contentPlaceholder")}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  rows={8}
+                  required
+                  disabled={saving}
+                />
+                <p className="text-xs text-muted-foreground">{t("journal.triggerNote")}</p>
+              </div>
+              {content.length > 50 && <TriggerDetector content={content} addictionType={profile.data?.addiction_type ?? null} />}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                {editingId && (
+                  <Button type="button" variant="outline" className="min-h-11" onClick={resetEditor} disabled={saving}>
+                    {t("journal.cancelEdit")}
+                  </Button>
+                )}
+                <Button type="submit" className="min-h-11" disabled={saving || !content.trim()}>
+                  {saving ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                      {editingId ? t("journal.updating") : t("journal.saving")}
+                    </>
+                  ) : editingId ? (
+                    t("journal.saveChanges")
+                  ) : (
+                    t("journal.save")
+                  )}
+                </Button>
+              </div>
+            </form>
+          </Section>
+        </div>
+
+        <Section
+          title={t("journal.entriesTitle")}
+          description={t("journal.entriesHint")}
+          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          {list}
+        </Section>
+
+        {entries.length > 0 && (
+          <div className="lg:col-start-1 lg:row-start-2">
+            <Insights entries={entries} />
           </div>
         )}
       </div>
