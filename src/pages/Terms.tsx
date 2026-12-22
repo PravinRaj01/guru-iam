@@ -4,11 +4,11 @@ import { LegalPage, type LegalSection } from "@/components/legal/LegalPage";
 const sections: LegalSection[] = [
   {
     id: "using",
-    title: "Using I Am Sober",
+    title: "Using Guru",
     icon: Sprout,
     body: (
       <p>
-        I Am Sober is a free app for tracking and supporting your recovery: check-ins, a journal,
+        Guru is a free app for tracking and supporting your recovery: check-ins, a journal,
         goals, coping tools, a community and an AI coach. By creating an account you agree to these
         terms and to the <a href="/privacy">privacy policy</a>. If you don't agree, please don't use
         the app.
@@ -108,8 +108,8 @@ export default function Terms() {
   return (
     <LegalPage
       title="Terms of use"
-      updated="20 December 2026"
-      intro="The ground rules for using I Am Sober. Read the summary, or jump to a section below."
+      updated="22 December 2026"
+      intro="The ground rules for using Guru. Read the summary, or jump to a section below."
       summary={[
         "The app supports your recovery; it isn't medical care.",
         "In a crisis, call 999 or Befrienders KL (03-7627 2929), not the app.",

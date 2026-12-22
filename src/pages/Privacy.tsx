@@ -83,7 +83,7 @@ const sections: LegalSection[] = [
           <li>Disconnect at any time on the Wearables page: we revoke our access with Google and delete the tokens. Readings already saved stay in your history until you delete your account.</li>
         </ul>
         <p>
-          I Am Sober's use and transfer of information received from Google APIs adheres to the{" "}
+          Guru's use and transfer of information received from Google APIs adheres to the{" "}
           <a href={USER_DATA_POLICY} target="_blank" rel="noreferrer">Google API Services User Data Policy</a>,
           including the Limited Use requirements.
         </p>
@@ -137,8 +137,8 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="20 December 2026"
-      intro="What I Am Sober stores, why, who can see it and how to delete it. Read the summary, or jump to a section below."
+      updated="22 December 2026"
+      intro="What Guru stores, why, who can see it and how to delete it. Read the summary, or jump to a section below."
       summary={[
         "We store only what you enter or connect, to run the app for you.",
         "No ads, no selling data, no tracking cookies.",

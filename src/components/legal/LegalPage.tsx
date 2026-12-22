@@ -21,7 +21,7 @@ interface LegalPageProps {
   other: { to: string; label: string };
 }
 
-export const CONTACT_URL = "https://github.com/PravinRaj01/iam-sober/issues";
+export const CONTACT_URL = "https://github.com/PravinRaj01/guru-iam/issues";
 
 /** Shared layout for /privacy and /terms: readable without signing in. */
 export function LegalPage({ title, updated, intro, summary, sections, other }: LegalPageProps) {
@@ -30,7 +30,7 @@ export function LegalPage({ title, updated, intro, summary, sections, other }: L
       <header className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4">
         <Link to="/auth" className="flex items-center gap-2">
           <StorageImage bucket="logos" path="logo.webp" alt="" className="h-9 w-9" />
-          <span className="font-alfa-slab text-lg text-teal-600">i am sober.</span>
+          <span className="font-alfa-slab text-lg text-teal-600">guru.</span>
         </Link>
         <Link to={other.to} className="text-sm font-medium text-primary hover:underline">
           {other.label}
