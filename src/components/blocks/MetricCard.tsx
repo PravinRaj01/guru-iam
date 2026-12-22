@@ -7,6 +7,7 @@ import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { fill } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BlockActionButton, type BlockAction } from "./EmptyState";
 
 export type MetricTrend =
@@ -33,6 +34,8 @@ interface MetricCardProps {
   to?: string;
   /** What to show without a value: what's missing, and the action that fills it. */
   empty?: { message: ReactNode; action?: BlockAction };
+  /** While the data loads: a skeleton instead of the empty state. */
+  loading?: boolean;
   className?: string;
 }
 
@@ -75,17 +78,18 @@ function Dots({ days }: { days: boolean[] }) {
   );
 }
 
-export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to, empty, className }: MetricCardProps) {
+export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to, empty, loading = false, className }: MetricCardProps) {
   const { t } = useLanguage();
   const hasValue = value !== null && value !== undefined;
+  // Numbers get the big size; words ("Steady", "நிலையானது") a smaller one that can wrap.
+  const numeric = typeof value === "number" || (typeof value === "string" && /^[\d\s.,/:%-]+$/.test(value));
 
   return (
     <div className={cn("flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground shadow-soft", className)}>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-brand">
           <Icon className="h-4 w-4" aria-hidden />
         </span>
-        <h3 className="min-w-0 flex-1 text-sm font-medium leading-tight break-words text-muted-foreground">{label}</h3>
         {to && (
           <Link
             to={to}
@@ -96,12 +100,27 @@ export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to,
           </Link>
         )}
       </div>
+      {/* The label has the card's full width, so long words (Tamil) wrap between words. */}
+      <h3 className="-mt-1 text-sm font-medium leading-snug text-muted-foreground wrap-break-word">{label}</h3>
 
-      {hasValue ? (
+      {loading ? (
+        <div role="status" className="space-y-2">
+          <span className="sr-only">{t("common.loading")}</span>
+          <Skeleton className="h-9 w-24" aria-hidden />
+          <Skeleton className="h-3 w-32" aria-hidden />
+        </div>
+      ) : hasValue ? (
         <>
           <div>
-            <p className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-semibold tabular-nums tracking-tight">{value}</span>
+            <p className="flex flex-wrap items-baseline gap-x-1.5">
+              <span
+                className={cn(
+                  "min-w-0 font-semibold tracking-tight wrap-break-word",
+                  numeric ? "text-3xl tabular-nums" : "text-lg sm:text-xl",
+                )}
+              >
+                {value}
+              </span>
               {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
             </p>
             {caption && <p className="mt-1 text-caption text-muted-foreground">{caption}</p>}

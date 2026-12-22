@@ -1,7 +1,7 @@
 // Seven days, Monday first, each with its check-in mood (DESIGN_PLAN.md §6).
 // The arrows move a week at a time, never past this week; tapping a day hands
 // its date to the page.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, addWeeks, isAfter, isSameDay, startOfDay, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,10 +28,12 @@ interface WeekStripProps {
   onWeekChange?: (weekStart: Date) => void;
   /** Today, for tests. */
   today?: Date;
+  /** Shown under the days, such as the chosen day's check-in. */
+  children?: ReactNode;
   className?: string;
 }
 
-export function WeekStrip({ checkIns, onSelectDay, selected, onWeekChange, today: todayProp, className }: WeekStripProps) {
+export function WeekStrip({ checkIns, onSelectDay, selected, onWeekChange, today: todayProp, children, className }: WeekStripProps) {
   const { t, language } = useLanguage();
   const locale = dateLocales[language];
   const today = startOfDay(todayProp ?? new Date());
@@ -135,6 +137,7 @@ export function WeekStrip({ checkIns, onSelectDay, selected, onWeekChange, today
           );
         })}
       </ul>
+      {children && <div className="mt-3 border-t pt-3">{children}</div>}
     </div>
   );
 }

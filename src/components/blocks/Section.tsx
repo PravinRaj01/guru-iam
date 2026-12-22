@@ -23,14 +23,15 @@ export function Section({ title, description, actions, children, id, className }
       aria-labelledby={headingId}
       className={cn("scroll-mt-4 rounded-lg border bg-card text-card-foreground shadow-soft", className)}
     >
-      <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-heading font-semibold">
+      <div className="px-4 pt-4 sm:px-5 sm:pt-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={headingId} className="min-w-0 text-heading font-semibold">
             {title}
           </h2>
-          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+          {actions && <div className="-my-1.5 flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
+        {/* Under the title row, full width, so actions never squeeze it into a column. */}
+        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       <div className="p-4 sm:p-5">{children}</div>
     </section>

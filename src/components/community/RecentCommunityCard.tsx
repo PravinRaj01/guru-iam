@@ -1,70 +1,71 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Users, ArrowRight, Award } from "lucide-react";
+// The three latest milestones members shared, on the Dashboard (#126).
+import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listPosts } from "@/services/communityService";
 import { formatDistanceToNow } from "date-fns";
-import { useNavigate } from "react-router";
+import { ArrowRight, Award, Users } from "lucide-react";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { ErrorState } from "@/components/blocks/ErrorState";
+import { ListSkeleton } from "@/components/blocks/PageLoading";
+import { Section } from "@/components/blocks/Section";
+import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { listPosts } from "@/services/communityService";
 
-const RecentCommunityCard = () => {
-  const navigate = useNavigate();
+const RecentCommunityCard = ({ className }: { className?: string }) => {
   const { t } = useLanguage();
-
-  const { data: recentMilestones } = useQuery({
+  const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["recent-community"],
-    queryFn: async () => {
-      return listPosts({ type: "milestone", limit: 3 });
-    },
+    queryFn: () => listPosts({ type: "milestone", limit: 3 }),
   });
 
-  if (!recentMilestones || recentMilestones.length === 0) {
-    return null;
-  }
-
   return (
-    <Card className="bg-card/50 backdrop-blur-lg overflow-hidden">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 min-w-0 flex-1">
-            <Users className="h-5 w-5 text-primary shrink-0" />
-            <span className="truncate">{t("communityCard.title")}</span>
-          </CardTitle>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/community")}
-            className="text-primary shrink-0 gap-1"
-          >
-            <span className="hidden sm:inline">{t("communityCard.viewAll")}</span>
-            <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {recentMilestones.map((milestone) => (
-          <div
-            key={milestone.id}
-            className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg overflow-hidden"
-          >
-            <div className="p-2 bg-primary/10 rounded-full shrink-0">
-              <Award className="h-4 w-4 text-primary" />
-            </div>
-            <div className="flex-1 min-w-0 overflow-hidden">
-              <p className="text-sm font-medium truncate">
-                {milestone.anonymous ? t("communityCard.anonymous") : (milestone.public_profiles?.pseudonym || t("communityCard.member"))}
-              </p>
-              <p className="text-xs text-muted-foreground line-clamp-2 wrap-break-word">
-                {milestone.message}
-              </p>
-              <p className="text-xs text-muted-foreground mt-1 truncate">
-                {formatDistanceToNow(new Date(milestone.created_at), { addSuffix: true })}
-              </p>
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <Section
+      title={t("communityCard.title")}
+      description={t("dashboard.community.hint")}
+      className={className}
+      actions={
+        <Button asChild variant="ghost" size="sm" className="min-h-11 gap-1 text-brand">
+          <Link to="/community">
+            {t("communityCard.viewAll")}
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </Button>
+      }
+    >
+      {isLoading ? (
+        <ListSkeleton rows={3} />
+      ) : isError ? (
+        <ErrorState onRetry={() => refetch()} retrying={isFetching} className="py-4" />
+      ) : !data || data.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title={t("dashboard.community.empty")}
+          action={{ label: t("dashboard.community.open"), to: "/community" }}
+          className="py-4"
+        />
+      ) : (
+        <ul className="space-y-3">
+          {data.map((post) => (
+            <li key={post.id} className="flex items-start gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-brand">
+                <Award className="h-4 w-4" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">
+                  {post.anonymous ? t("communityCard.anonymous") : post.public_profiles?.pseudonym || t("communityCard.member")}
+                </p>
+                <p className="line-clamp-2 text-sm text-muted-foreground wrap-break-word">{post.message}</p>
+                {post.created_at && (
+                  <p className="mt-0.5 text-caption text-muted-foreground">
+                    {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
   );
 };
 
