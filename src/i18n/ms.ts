@@ -256,6 +256,10 @@ export const ms: Record<TranslationKey, string> = {
   "auth.passwordMedium": "Sederhana",
   "auth.passwordStrong": "Kuat",
   "auth.passwordStrengthLabel": "Kekuatan Kata Laluan:",
+  "auth.agreePrefix": "Dengan meneruskan, anda bersetuju dengan",
+  "auth.terms": "Terma penggunaan",
+  "auth.and": "dan",
+  "auth.privacy": "Dasar privasi",
 
   // Onboarding
   "onboarding.welcome": "Selamat Datang ke I Am Sober",

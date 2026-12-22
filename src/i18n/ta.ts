@@ -256,6 +256,10 @@ export const ta: Record<TranslationKey, string> = {
   "auth.passwordMedium": "நடுத்தரம்",
   "auth.passwordStrong": "வலிமை",
   "auth.passwordStrengthLabel": "கடவுச்சொல் வலிமை:",
+  "auth.agreePrefix": "தொடர்வதன் மூலம், நீங்கள் ஒப்புக்கொள்கிறீர்கள்:",
+  "auth.terms": "பயன்பாட்டு விதிமுறைகள்",
+  "auth.and": "மற்றும்",
+  "auth.privacy": "தனியுரிமைக் கொள்கை",
 
   // Onboarding
   "onboarding.welcome": "I Am Sober-க்கு வரவேற்கிறோம்",
