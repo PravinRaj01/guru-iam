@@ -171,7 +171,7 @@ const Progress = () => {
           <Card className="bg-card/50 backdrop-blur-lg border-border/50">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-accent" />
+                <BookOpen className="h-4 w-4 text-brand" />
                 {t("progress.journalEntries")}
               </CardTitle>
             </CardHeader>
@@ -368,11 +368,11 @@ const Progress = () => {
                 {dayJournal && dayJournal.length > 0 && (
                   <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-accent" />
+                      <BookOpen className="h-4 w-4 text-brand" />
                       {t("journal.title")} ({dayJournal.length})
                     </h3>
                     {dayJournal.map((entry) => (
-                      <Card key={entry.id} className="bg-accent/5 border-accent/20">
+                      <Card key={entry.id} className="bg-brand/5 border-brand/20">
                         <CardContent className="pt-4">
                           <p className="font-medium mb-1">{entry.title || "Untitled"}</p>
                           <p className="text-sm text-muted-foreground">{entry.content}</p>

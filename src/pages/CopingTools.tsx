@@ -24,7 +24,7 @@ const CopingTools = () => {
   const tools = [
     { title: t("coping.breathing"), description: t("coping.breathingDesc"), icon: Wind, color: "bg-primary" },
     { title: t("coping.walk"), description: t("coping.walkDesc"), icon: Footprints, color: "bg-success" },
-    { title: t("coping.call"), description: t("coping.callDesc"), icon: Phone, color: "bg-accent" },
+    { title: t("coping.call"), description: t("coping.callDesc"), icon: Phone, color: "bg-brand" },
     { title: t("coping.music"), description: t("coping.musicDesc"), icon: Music, color: "bg-warning" },
     { title: t("coping.read"), description: t("coping.readDesc"), icon: Book, color: "bg-purple-500" },
   ];
@@ -214,7 +214,7 @@ const CopingTools = () => {
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="relative aspect-square max-w-md mx-auto bg-linear-to-br from-primary/10 to-accent/10 rounded-3xl p-12 backdrop-blur-xs">
+                <div className="relative aspect-square max-w-md mx-auto bg-linear-to-br from-primary/10 to-brand/10 rounded-3xl p-12 backdrop-blur-xs">
                   <div className="absolute inset-12 border-4 rounded-2xl transition-colors duration-300"
                        style={{ borderColor: getPhaseColor(breathingPhase) }}>
                     <div 

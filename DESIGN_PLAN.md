@@ -70,7 +70,7 @@ The reference is a calm wellness dashboard. Guru takes its ideas, not its design
 ### Modes
 
 - **Settings → Appearance** gets **System / Light / Dark**, using `next-themes`, which is already installed. Default: System.
-- The choice is stored on the device, then on the profile once a column exists (a small backend change in Part A).
+- The choice is stored on the device (#119). It stays per device on purpose: a member may want dark on the phone and light on the desktop. The background choice is the one that follows the profile (#120).
 
 ### Surfaces
 
@@ -86,17 +86,21 @@ Glass only where something sits over a photo or over the page.
 
 ### Text and brand
 
-Contrast was computed against the target surfaces (WCAG formula):
+Contrast was computed against the target surfaces (WCAG formula). Part A (#123) set the values below; `src/test/contrast.test.ts` recomputes every pair from `src/index.css`, so a later change can't quietly break one.
 
 | Token | Light | Dark | Contrast |
 |---|---|---|---|
 | `--foreground` | 200 15% 15% | 200 15% 92% | > 12:1 |
-| `--muted-foreground` | **200 12% 38%** (was 45%) | 200 10% 62% | 6.1:1 / 5.8:1 |
-| `--primary` (buttons, links) | **180 70% 30%** with white text | 180 60% 50% with **dark** text (200 25% 8%) | 4.6:1 / 9.3:1 |
-| `--brand` (icons, large numbers, rings, charts) | 180 60% 45%, unchanged | 180 60% 50% | for non-text use, 3:1 |
-| `--warning`, `--success` buttons and badges | dark text instead of white | dark text | 9.5:1 |
+| `--muted-foreground` | **200 12% 38%** (was 45%) | 200 10% 62% | light 5.7:1 on the page, 6.1:1 on cards, 5.3:1 on muted; dark 7.1:1, 6.4:1, 5.4:1 |
+| `--primary` (buttons, links) | **180 70% 28%** with white text | 180 60% 50% with **dark** text (200 25% 8%) | 5.2:1 / 9.3:1; as link text 4.9:1 on the page |
+| `--brand` (icons, large numbers, rings) | **180 65% 36%** | 180 60% 50% | 3.1:1 or more on every surface / 8.6:1 |
+| `--accent` | a soft teal tint behind hovered and focused items, with dark teal text | grey-teal tint | 8.7:1 / 11.2:1 |
+| `--success` | **150 65% 30%** with white text, also readable as text | 150 60% 55% with dark text | 5.1:1 / 9.4:1 |
+| `--warning` | amber fill with dark text | the same | 9.1:1 / 10.2:1 |
+| `--warning-strong` | **26 90% 37%**, amber as text | 40 90% 60% | 5.0:1 / 9.5:1 |
+| `--destructive` | 0 72% 45% with white text | **0 75% 65% with dark text** | 5.8:1 / 5.6:1 |
 
-The bright teal stays as the brand colour. Only text on it changes.
+The bright teal stays as the brand colour; only text on it changes. The plan first kept `--brand` at 180 60% 45%, but that is 2.4:1 on white, under the 3:1 icons need, so light mode uses a deeper step. Amber can't be both a fill with readable text and readable text itself, hence `--warning-strong`. The chart tokens keep their own validated values.
 
 ### Type, space and shape
 
@@ -114,6 +118,15 @@ The bright teal stays as the brand colour. Only text on it changes.
 ### Mood and chart colours
 
 - Five **mood tokens** replace the hard-coded `green-500`…`red-500` in Check-in, Journal and Progress: `--mood-great` … `--mood-difficult`. Each comes in a light and a dark step and is checked with the dataviz validator. Moods always carry their emoji and label too, never colour alone.
+- Set in Part A as a diverging scale: a teal arm (Good, Great) and a red arm (Struggling, Difficult) around a grey Okay. Each arm passes the validator's ordinal checks in both modes, and the two arms stay apart for colour-blind readers (ΔE 8.4 to 13.2). The pages switch to them in Parts E and J.
+
+  | Mood | Light | Dark |
+  |---|---|---|
+  | Great | `#0e7f74` | `#63d6c7` |
+  | Good | `#5cbcb0` | `#2a8f84` |
+  | Okay | `#8a969c` | `#7f8a90` |
+  | Struggling | `#ec9a73` | `#a8553a` |
+  | Difficult | `#c2402c` | `#f27c62` |
 - The `--chart-1..5` tokens from #85 stay. Sparklines use `--brand`.
 
 ## 5. Navigation and app shell

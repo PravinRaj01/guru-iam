@@ -178,7 +178,7 @@ const Dashboard = () => {
                 value={`${goalsData?.completed || 0}`}
                 subtitle={`${t("dashboard.goalsMet.subtitle")} ${goalsData?.total || 0}`}
                 icon={Target}
-                gradient="bg-accent"
+                gradient="bg-brand"
               />
               <StatCard
                 title={t("dashboard.streak")}

@@ -524,7 +524,7 @@ const AIObservability = () => {
                     <ArrowRight className="h-4 w-4 text-muted-foreground rotate-90" />
 
                     {/* Step 3: Language Detection */}
-                    <div className="w-full max-w-md p-4 rounded-xl border-2 border-accent/30 bg-accent/5 text-center">
+                    <div className="w-full max-w-md p-4 rounded-xl border-2 border-brand/30 bg-brand/5 text-center">
                       <div className="flex items-center justify-center gap-2 mb-1">
                         <Languages className="h-5 w-5 text-accent-foreground" />
                         <p className="font-semibold">Language Detector</p>
@@ -682,10 +682,10 @@ const AIObservability = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-linear-to-br from-accent/10 to-accent/5 border-accent/20">
+            <Card className="bg-linear-to-br from-brand/10 to-brand/5 border-brand/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Clock className="h-4 w-4 text-accent" />
+                  <Clock className="h-4 w-4 text-brand" />
                   <span className="text-xs text-muted-foreground">Avg Speed</span>
                 </div>
                 <p className="text-2xl font-bold">{avgResponseTime}ms</p>
@@ -762,7 +762,7 @@ const AIObservability = () => {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <BarChart3 className="h-4 w-4 text-accent" />
+                  <BarChart3 className="h-4 w-4 text-brand" />
                   AI Features Used
                 </CardTitle>
                 <CardDescription className="text-xs">Your most used AI features</CardDescription>

@@ -62,7 +62,7 @@ const Auth = () => {
   const getPasswordStrength = (password: string) => {
     if (password.length === 0) return { strength: "", color: "" };
     if (password.length < 6) return { strength: t("auth.passwordWeak"), color: "text-destructive" };
-    if (password.length < 10) return { strength: t("auth.passwordMedium"), color: "text-warning" };
+    if (password.length < 10) return { strength: t("auth.passwordMedium"), color: "text-warning-strong" };
     return { strength: t("auth.passwordStrong"), color: "text-success" };
   };
 

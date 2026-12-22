@@ -40,7 +40,7 @@ const ChatToolIndicator = ({ isThinking, toolsUsed, compact = false }: ChatToolI
           <Badge 
             variant="outline" 
             className={cn(
-              "bg-accent/10 border-accent/20 text-accent-foreground",
+              "bg-brand/10 border-brand/20 text-accent-foreground",
               compact ? "px-1.5 py-0.5 text-xs" : "px-2 py-1"
             )}
           >
