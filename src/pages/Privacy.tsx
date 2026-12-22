@@ -78,7 +78,8 @@ const sections: LegalSection[] = [
         </p>
         <ul>
           <li>Those readings are used only for features you see: your Wearables history, the biometrics analysis you ask for, the coach's answers and the supportive check above.</li>
-          <li>For those features, readings may be sent to the AI services in section 3. They're never sold, never used for ads and never shared for any other purpose.</li>
+          <li>Readings reach an AI service only if you agree to it when you connect, or if you use your own AI model. On their free tiers, the shared services in section 3 may keep what they receive, and Google may use what Gemini receives to improve its products. Without your agreement and without your own model, the AI features leave these readings out.</li>
+          <li>You can stop or allow AI use at any time on the Wearables page. Readings are never sold, never used for ads and never shared for any other purpose.</li>
           <li>Google's access tokens are stored encrypted.</li>
           <li>Disconnect at any time on the Wearables page: we revoke our access with Google and delete the tokens. Readings already saved stay in your history until you delete your account.</li>
         </ul>
@@ -143,7 +144,7 @@ export default function Privacy() {
         "We store only what you enter or connect, to run the app for you.",
         "No ads, no selling data, no tracking cookies.",
         "AI features send the text they need to Groq, Google Gemini or SEA-LION.",
-        "Google Health is optional; its data is used only for features you see.",
+        "Google Health is optional; its readings reach the AI only if you agree or use your own model.",
         "Delete your account in Settings and everything goes with it.",
       ]}
       sections={sections}
