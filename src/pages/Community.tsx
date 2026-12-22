@@ -3,6 +3,8 @@ import { useNavigate } from "react-router";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { segmentedItem, segmentedList } from "@/lib/segmented";
+import { cn } from "@/lib/utils";
 import { Plus, RefreshCw, TrendingUp, Clock, User, Info } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { COMMUNITY_POLL_MS, listPosts, sendHeartbeat } from "@/services/communityService";
@@ -115,22 +117,22 @@ const Community = () => {
 
       <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 bg-card/50 h-auto">
-            <TabsTrigger value="latest" className="gap-1 py-2 px-2 text-xs sm:text-sm">
-              <Clock className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden xs:inline">{t("community.latest")}</span>
+          <TabsList className={cn(segmentedList, "h-auto grid-cols-4")}>
+            <TabsTrigger value="latest" className={segmentedItem}>
+              <Clock className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{t("community.latest")}</span>
             </TabsTrigger>
-            <TabsTrigger value="most-supported" className="gap-1 py-2 px-2 text-xs sm:text-sm">
-              <TrendingUp className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden xs:inline">{t("community.popular")}</span>
+            <TabsTrigger value="most-supported" className={segmentedItem}>
+              <TrendingUp className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{t("community.popular")}</span>
             </TabsTrigger>
-            <TabsTrigger value="week" className="gap-1 py-2 px-2 text-xs sm:text-sm">
-              <RefreshCw className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden xs:inline">{t("community.week")}</span>
+            <TabsTrigger value="week" className={segmentedItem}>
+              <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{t("community.week")}</span>
             </TabsTrigger>
-            <TabsTrigger value="my-posts" className="gap-1 py-2 px-2 text-xs sm:text-sm">
-              <User className="h-3 w-3 sm:h-4 sm:w-4" />
-              <span className="hidden xs:inline">{t("community.mine")}</span>
+            <TabsTrigger value="my-posts" className={segmentedItem}>
+              <User className="h-4 w-4 shrink-0" aria-hidden />
+              <span className="min-w-0 break-words">{t("community.mine")}</span>
             </TabsTrigger>
           </TabsList>
 
