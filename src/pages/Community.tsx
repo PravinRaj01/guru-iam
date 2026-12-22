@@ -1,63 +1,64 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
-import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { segmentedItem, segmentedList } from "@/lib/segmented";
-import { cn } from "@/lib/utils";
-import { Plus, RefreshCw, TrendingUp, Clock, User, Info } from "lucide-react";
+// Community (#129): share a milestone from the header, this week's numbers as
+// a slim row, then the feed in four tabs, each with an empty state that says
+// what fills it.
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { COMMUNITY_POLL_MS, listPosts, sendHeartbeat } from "@/services/communityService";
-import { auth } from "@/services/authService";
-import { getMyProfile } from "@/services/profileService";
 import { differenceInDays } from "date-fns";
+import { Award, Clock, Heart, MessageCircle, Plus, RefreshCw, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
+import { EmptyState, type BlockAction } from "@/components/blocks/EmptyState";
+import { ErrorState } from "@/components/blocks/ErrorState";
+import { CardSkeleton } from "@/components/blocks/PageLoading";
+import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import MilestoneCard from "@/components/community/MilestoneCard";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
-import CommunityStatsDialog from "@/components/community/CommunityStatsDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill, type TranslationKey } from "@/i18n";
+import { segmentedItem, segmentedList } from "@/lib/segmented";
+import { cn } from "@/lib/utils";
+import { COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@/services/communityService";
+import { getMyProfile } from "@/services/profileService";
+
+type Tab = "latest" | "most-supported" | "week" | "my-posts";
+
+const TABS: { id: Tab; icon: LucideIcon; label: TranslationKey }[] = [
+  { id: "latest", icon: Clock, label: "community.latest" },
+  { id: "most-supported", icon: TrendingUp, label: "community.popular" },
+  { id: "week", icon: RefreshCw, label: "community.week" },
+  { id: "my-posts", icon: User, label: "community.mine" },
+];
+
+/** Each tab's empty state: what's missing and what fills it. */
+const EMPTY: Record<Tab, { icon: LucideIcon; title: TranslationKey; description: TranslationKey }> = {
+  latest: { icon: Users, title: "community.noMilestones", description: "community.beFirst" },
+  "most-supported": { icon: TrendingUp, title: "community.noPopular", description: "community.startSupporting" },
+  week: { icon: RefreshCw, title: "community.noMilestonesWeek", description: "community.beFirstWeek" },
+  "my-posts": { icon: User, title: "community.noShared", description: "community.shareProgress" },
+};
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 const Community = () => {
-  const { t } = useLanguage();
-  const navigate = useNavigate();
-  const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [statsDialogOpen, setStatsDialogOpen] = useState(false);
-  const [daysSober, setDaysSober] = useState(0);
-  const [activeTab, setActiveTab] = useState("latest");
-  const [popularFilter, setPopularFilter] = useState<"likes" | "comments">("likes");
+  const { t, language } = useLanguage();
+  const { user } = useAuth();
+  const [shareOpen, setShareOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>("latest");
+  const [popularBy, setPopularBy] = useState<"likes" | "comments">("likes");
+  const numberFormat = new Intl.NumberFormat(dateLocales[language]);
 
-  const { data: profile } = useQuery({
-    queryKey: ["profile-community"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return null;
+  const { data: profile } = useQuery({ queryKey: ["profile", user?.id], queryFn: getMyProfile, enabled: !!user?.id });
+  const daysSober = profile?.sobriety_start_date ? differenceInDays(new Date(), new Date(profile.sobriety_start_date)) : 0;
 
-      const data = await getMyProfile().catch(() => null);
-      return data;
-    },
-  });
-
-  useEffect(() => {
-    if (profile?.sobriety_start_date) {
-      const days = differenceInDays(new Date(), new Date(profile.sobriety_start_date));
-      setDaysSober(days);
-    }
-  }, [profile]);
-
-  const { data: interactions, refetch } = useQuery({
-    queryKey: ["community-interactions", activeTab, popularFilter],
-    queryFn: async () => {
+  const feed = useQuery({
+    queryKey: ["community-interactions", activeTab, popularBy],
+    queryFn: () => {
       const options: Parameters<typeof listPosts>[0] = { type: "milestone", limit: 20 };
-      if (activeTab === "my-posts") {
-        options.mine = true;
-      } else if (activeTab === "week") {
-        const weekAgo = new Date();
-        weekAgo.setDate(weekAgo.getDate() - 7);
-        options.since = weekAgo.toISOString();
-      } else if (activeTab === "most-supported") {
-        options.sort = popularFilter === "likes" ? "loves" : "comments";
-      }
+      if (activeTab === "my-posts") options.mine = true;
+      if (activeTab === "week") options.since = new Date(Date.now() - WEEK_MS).toISOString();
+      if (activeTab === "most-supported") options.sort = popularBy === "likes" ? "loves" : "comments";
       return listPosts(options);
     },
     // Replaces the old realtime feed: new posts, loves and comments from others
@@ -66,7 +67,13 @@ const Community = () => {
     refetchInterval: COMMUNITY_POLL_MS,
   });
 
-  // "Online now" in the stats counts members seen in the last five minutes.
+  const { data: stats } = useQuery({
+    queryKey: ["community-stats"],
+    queryFn: getCommunityStats,
+    refetchInterval: COMMUNITY_POLL_MS * 2,
+  });
+
+  // "Online now" counts members seen in the last five minutes.
   useEffect(() => {
     const beat = () => {
       if (document.visibilityState === "visible") sendHeartbeat().catch(() => undefined);
@@ -80,222 +87,126 @@ const Community = () => {
     };
   }, []);
 
+  const openShare = () => setShareOpen(true);
+  const emptyAction: Record<Tab, BlockAction> = {
+    latest: { label: t("community.shareCta"), onClick: openShare },
+    week: { label: t("community.shareCta"), onClick: openShare },
+    "my-posts": { label: t("community.shareFirst"), onClick: openShare },
+    "most-supported": { label: t("community.seeLatest"), onClick: () => setActiveTab("latest") },
+  };
+
+  const figures: { icon: LucideIcon; ink: string; value?: number; label: TranslationKey }[] = [
+    { icon: Users, ink: "text-brand", value: stats?.total_members, label: "community.stat.members" },
+    { icon: Award, ink: "text-warning-strong", value: stats?.milestones_this_week, label: "community.stat.milestones" },
+    { icon: Heart, ink: "text-chart-2", value: stats?.loves_this_week, label: "community.stat.loves" },
+    { icon: MessageCircle, ink: "text-chart-3", value: stats?.comments_this_week, label: "community.stat.comments" },
+  ];
+
+  const posts = feed.data ?? [];
+  const empty = EMPTY[activeTab];
+
   return (
-    <div className="flex-1 min-h-full">
-      <PageHeader 
+    <div className="flex min-h-full flex-1 flex-col">
+      <PageHeader
         title={t("community.title")}
         subtitle={t("hint.community")}
         actions={
-          <div className="flex gap-2 flex-wrap shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setStatsDialogOpen(true)}
-            >
-              <Info className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">{t("community.stats")}</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-            >
-              <RefreshCw className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">{t("community.refresh")}</span>
-            </Button>
-            <Button
-              onClick={() => setShareDialogOpen(true)}
-              className="bg-gradient-primary"
-              size="sm"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">{t("community.share")}</span>
-              <span className="sm:hidden">{t("community.new")}</span>
-            </Button>
-          </div>
+          <Button onClick={openShare} size="sm" className="bg-gradient-primary" aria-label={t("community.shareCta")}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {/* Short on phones so a long translation doesn't squeeze the title. */}
+            <span className="sm:hidden">{t("community.shareShort")}</span>
+            <span className="hidden sm:inline">{t("community.shareCta")}</span>
+          </Button>
         }
       />
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+      <div className="mx-auto w-full max-w-4xl space-y-4 px-4 pb-6 pt-4">
+        <section aria-label={t("community.statsLabel")} className="rounded-lg border bg-card px-4 py-3 shadow-soft">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+            {figures.map(({ icon: Icon, ink, value, label }) => (
+              <div key={label} className="flex min-w-0 items-center gap-2.5">
+                <Icon className={cn("h-4 w-4 shrink-0", ink)} aria-hidden />
+                <div className="flex min-w-0 flex-col-reverse">
+                  <dt className="text-xs text-muted-foreground">{t(label)}</dt>
+                  <dd className="text-lg font-semibold leading-tight tabular-nums">
+                    {value === undefined ? "–" : numberFormat.format(value)}
+                  </dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+          {!!stats?.online_members && (
+            <p className="mt-3 flex items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
+              <span className="h-2 w-2 rounded-full bg-success motion-safe:animate-pulse" aria-hidden />
+              {fill(t("community.stat.online"), { count: numberFormat.format(stats.online_members) })}
+            </p>
+          )}
+        </section>
+
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)} className="space-y-4">
           <TabsList className={cn(segmentedList, "h-auto grid-cols-4")}>
             <SegmentedIndicator active={activeTab} />
-            <TabsTrigger value="latest" className={segmentedItem}>
-              <Clock className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{t("community.latest")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="most-supported" className={segmentedItem}>
-              <TrendingUp className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{t("community.popular")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="week" className={segmentedItem}>
-              <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{t("community.week")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="my-posts" className={segmentedItem}>
-              <User className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">{t("community.mine")}</span>
-            </TabsTrigger>
+            {TABS.map(({ id, icon: Icon, label }) => (
+              <TabsTrigger key={id} value={id} className={segmentedItem}>
+                <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 break-words">{t(label)}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
 
-          <TabsContent value="latest" className="space-y-4">
-            {!interactions || interactions.length === 0 ? (
-              <Card className="text-center py-16 bg-card/50 backdrop-blur-lg">
-                <div className="max-w-md mx-auto">
-                  <User className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-xl font-semibold mb-2">{t("community.noMilestones")}</h3>
-                  <p className="text-muted-foreground mb-6">
-                    {t("community.beFirst")}
-                  </p>
+          {/* One panel: the tabs share the feed, only its query changes. */}
+          <TabsContent value={activeTab} className="mt-0 space-y-4">
+            {activeTab === "most-supported" && (
+              <div role="group" aria-label={t("community.sortBy")} className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground" aria-hidden>
+                  {t("community.sortBy")}
+                </span>
+                {(["likes", "comments"] as const).map((by) => (
                   <Button
-                    onClick={() => setShareDialogOpen(true)}
-                    className="bg-gradient-primary"
+                    key={by}
+                    size="sm"
+                    variant={popularBy === by ? "default" : "outline"}
+                    aria-pressed={popularBy === by}
+                    onClick={() => setPopularBy(by)}
                   >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("community.shareMilestone")}
+                    {t(by === "likes" ? "community.mostLiked" : "community.mostCommented")}
                   </Button>
-                </div>
-              </Card>
-            ) : (
-              interactions.map((interaction) => (
-                <MilestoneCard
-                  key={interaction.id}
-                  interactionId={interaction.id}
-                  pseudonym={interaction.public_profiles?.pseudonym}
-                  milestone={interaction.message}
-                  createdAt={interaction.created_at}
-                  isAnonymous={interaction.anonymous}
-                  userLevel={interaction.public_profiles?.level}
-                  userXp={interaction.public_profiles?.xp}
-                  loveCount={interaction.love_count}
-                  commentCount={interaction.comment_count}
-                  lovedByMe={interaction.loved_by_me}
-                  isMine={interaction.is_mine}
-                />
-              ))
-            )}
-          </TabsContent>
-
-          <TabsContent value="most-supported" className="space-y-4">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant={popularFilter === "likes" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setPopularFilter("likes")}
-                >
-                  {t("community.mostLiked")}
-                </Button>
-                <Button
-                  variant={popularFilter === "comments" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setPopularFilter("comments")}
-                >
-                  {t("community.mostCommented")}
-                </Button>
+                ))}
               </div>
-            </div>
-            {!interactions || interactions.length === 0 ? (
-              <Card className="text-center py-16 bg-card/50 backdrop-blur-lg">
-                <div className="max-w-md mx-auto">
-                  <TrendingUp className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-xl font-semibold mb-2">{t("community.noPopular")}</h3>
-                  <p className="text-muted-foreground mb-6">
-                    {t("community.startSupporting")}
-                  </p>
-                </div>
-              </Card>
-            ) : (
-              interactions.map((interaction) => (
-                <MilestoneCard
-                  key={interaction.id}
-                  interactionId={interaction.id}
-                  pseudonym={interaction.public_profiles?.pseudonym}
-                  milestone={interaction.message}
-                  createdAt={interaction.created_at}
-                  isAnonymous={interaction.anonymous}
-                  userLevel={interaction.public_profiles?.level}
-                  userXp={interaction.public_profiles?.xp}
-                  loveCount={interaction.love_count}
-                  commentCount={interaction.comment_count}
-                  lovedByMe={interaction.loved_by_me}
-                  isMine={interaction.is_mine}
-                />
-              ))
             )}
-          </TabsContent>
 
-          <TabsContent value="week" className="space-y-4">
-            {!interactions || interactions.length === 0 ? (
-              <Card className="text-center py-16 bg-card/50 backdrop-blur-lg">
-                <div className="max-w-md mx-auto">
-                  <RefreshCw className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-xl font-semibold mb-2">{t("community.noMilestonesWeek")}</h3>
-                  <p className="text-muted-foreground mb-6">
-                    {t("community.beFirstWeek")}
-                  </p>
-                  <Button
-                    onClick={() => setShareDialogOpen(true)}
-                    className="bg-gradient-primary"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("community.shareMilestone")}
-                  </Button>
-                </div>
-              </Card>
-            ) : (
-              interactions.map((interaction) => (
-                <MilestoneCard
-                  key={interaction.id}
-                  interactionId={interaction.id}
-                  pseudonym={interaction.public_profiles?.pseudonym}
-                  milestone={interaction.message}
-                  createdAt={interaction.created_at}
-                  isAnonymous={interaction.anonymous}
-                  userLevel={interaction.public_profiles?.level}
-                  userXp={interaction.public_profiles?.xp}
-                  loveCount={interaction.love_count}
-                  commentCount={interaction.comment_count}
-                  lovedByMe={interaction.loved_by_me}
-                  isMine={interaction.is_mine}
+            {feed.isLoading ? (
+              <>
+                <CardSkeleton lines={3} />
+                <CardSkeleton lines={3} />
+              </>
+            ) : feed.isError ? (
+              <ErrorState onRetry={() => feed.refetch()} retrying={feed.isFetching} />
+            ) : posts.length === 0 ? (
+              <div className="rounded-lg border bg-card shadow-soft">
+                <EmptyState
+                  icon={empty.icon}
+                  title={t(empty.title)}
+                  description={t(empty.description)}
+                  action={emptyAction[activeTab]}
+                  className="py-12"
                 />
-              ))
-            )}
-          </TabsContent>
-
-          <TabsContent value="my-posts" className="space-y-4">
-            {!interactions || interactions.length === 0 ? (
-              <Card className="text-center py-16 bg-card/50 backdrop-blur-lg">
-                <div className="max-w-md mx-auto">
-                  <User className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                  <h3 className="text-xl font-semibold mb-2">{t("community.noShared")}</h3>
-                  <p className="text-muted-foreground mb-6">
-                    {t("community.shareProgress")}
-                  </p>
-                  <Button
-                    onClick={() => setShareDialogOpen(true)}
-                    className="bg-gradient-primary"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t("community.shareFirst")}
-                  </Button>
-                </div>
-              </Card>
+              </div>
             ) : (
-              interactions.map((interaction) => (
+              posts.map((post) => (
                 <MilestoneCard
-                  key={interaction.id}
-                  interactionId={interaction.id}
-                  pseudonym={interaction.public_profiles?.pseudonym}
-                  milestone={interaction.message}
-                  createdAt={interaction.created_at}
-                  isAnonymous={interaction.anonymous}
-                  userLevel={interaction.public_profiles?.level}
-                  userXp={interaction.public_profiles?.xp}
-                  loveCount={interaction.love_count}
-                  commentCount={interaction.comment_count}
-                  lovedByMe={interaction.loved_by_me}
-                  isMine={interaction.is_mine}
+                  key={post.id}
+                  interactionId={post.id}
+                  pseudonym={post.public_profiles?.pseudonym}
+                  milestone={post.message}
+                  createdAt={post.created_at}
+                  isAnonymous={post.anonymous}
+                  userLevel={post.public_profiles?.level}
+                  userXp={post.public_profiles?.xp}
+                  loveCount={post.love_count}
+                  commentCount={post.comment_count}
+                  lovedByMe={post.loved_by_me}
+                  isMine={post.is_mine}
                 />
               ))
             )}
@@ -303,17 +214,7 @@ const Community = () => {
         </Tabs>
       </div>
 
-      <ShareMilestoneDialog
-        open={shareDialogOpen}
-        onClose={() => setShareDialogOpen(false)}
-        daysSober={daysSober}
-        onShared={refetch}
-      />
-
-      <CommunityStatsDialog
-        open={statsDialogOpen}
-        onClose={() => setStatsDialogOpen(false)}
-      />
+      <ShareMilestoneDialog open={shareOpen} onClose={() => setShareOpen(false)} daysSober={daysSober} onShared={() => feed.refetch()} />
     </div>
   );
 };
