@@ -19,6 +19,8 @@ const IOS_STEPS: TranslationKey[] = ["install.ios1", "install.ios2", "install.io
 
 export default function Install() {
   const navigate = useNavigate();
+  // Opened from a link or a new tab there is no page to go back to, so go to Today.
+  const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate("/"));
   const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(() => window.matchMedia?.("(display-mode: standalone)").matches ?? false);
@@ -55,7 +57,7 @@ export default function Install() {
         <PublicHeader home="/" />
 
         <main className="flex flex-1 flex-col justify-center gap-4 py-8">
-          <Button variant="ghost" className="-ml-3 self-start" onClick={() => navigate(-1)}>
+          <Button variant="ghost" className="-ml-3 self-start" onClick={goBack}>
             <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
             {t("common.back")}
           </Button>
