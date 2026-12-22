@@ -96,14 +96,14 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
       <div className="relative text-center space-y-4 sm:space-y-6">
         <div className="flex items-center justify-between mb-2 sm:mb-4">
           <Button variant="ghost" size="icon" onClick={() => navigate("/progress")} className="h-8 w-8">
-            <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-warning" />
+            <Calendar className="h-4 w-4 sm:h-5 sm:w-5 text-warning-strong" />
           </Button>
           <h2 className="text-base sm:text-lg font-semibold text-foreground">{t("sobriety.title")}</h2>
           <div className="w-8" />
         </div>
         
         <div className="space-y-2">
-          <div className="text-5xl sm:text-6xl md:text-7xl font-bold text-warning animate-counter">{time.days}</div>
+          <div className="text-5xl sm:text-6xl md:text-7xl font-bold text-warning-strong animate-counter">{time.days}</div>
           <div className="text-xs sm:text-sm text-muted-foreground">{t("sobriety.keepGoing")}</div>
         </div>
 

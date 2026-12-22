@@ -76,7 +76,7 @@ const MotivationCard = () => {
   }
 
   return (
-    <Card className="p-6 bg-linear-to-br from-primary/10 to-accent/10 border-primary/20 backdrop-blur-xl">
+    <Card className="p-6 bg-linear-to-br from-primary/10 to-brand/10 border-primary/20 backdrop-blur-xl">
       <div className="flex items-start space-x-4">
         <Lightbulb className="h-6 w-6 text-primary mt-1 shrink-0" />
         <div className="space-y-2 flex-1">

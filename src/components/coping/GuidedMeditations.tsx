@@ -251,7 +251,7 @@ export function GuidedMeditations() {
       <Card className="bg-card/50 backdrop-blur-lg border-border/50">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Heart className="h-5 w-5 text-accent" />
+            <Heart className="h-5 w-5 text-brand" />
             Guided Meditations
           </CardTitle>
           <CardDescription>
@@ -267,7 +267,7 @@ export function GuidedMeditations() {
                   className={cn(
                     "relative overflow-hidden transition-all duration-300 cursor-pointer",
                     currentMeditation?.id === meditation.id
-                      ? "bg-accent/10 border-accent"
+                      ? "bg-brand/10 border-brand"
                       : "hover:bg-muted/50"
                   )}
                   onClick={() => handleSelectMeditation(meditation)}
@@ -280,7 +280,7 @@ export function GuidedMeditations() {
                           {meditation.description}
                         </p>
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="bg-accent/10 text-accent px-2 py-1 rounded">
+                          <span className="bg-brand/10 text-brand px-2 py-1 rounded">
                             {meditation.category}
                           </span>
                           <span className="text-muted-foreground">
@@ -290,14 +290,14 @@ export function GuidedMeditations() {
                       </div>
                       <div className="flex items-center justify-center h-10 w-10">
                         {isLoading && currentMeditation?.id === meditation.id ? (
-                          <Loader2 className="h-6 w-6 animate-spin text-accent" />
+                          <Loader2 className="h-6 w-6 animate-spin text-brand" />
                         ) : currentMeditation?.id === meditation.id && isPlaying ? (
                           isSpeaking ? (
-                            <PauseCircle className="h-6 w-6 text-accent" />
+                            <PauseCircle className="h-6 w-6 text-brand" />
                           ) : isPaused ? (
-                            <PlayCircle className="h-6 w-6 text-accent" />
+                            <PlayCircle className="h-6 w-6 text-brand" />
                           ) : (
-                            <PlayCircle className="h-6 w-6 text-accent" />
+                            <PlayCircle className="h-6 w-6 text-brand" />
                           )
                         ) : (
                           <PlayCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary/70" />

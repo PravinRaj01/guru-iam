@@ -17,7 +17,7 @@ const MilestonesBadges = ({ startDate }: MilestonesBadgesProps) => {
     { days: 30, labelKey: "milestones.1month" as const, icon: Award, color: "text-purple-500" },
     { days: 90, labelKey: "milestones.90days" as const, icon: Trophy, color: "text-success" },
     { days: 180, labelKey: "milestones.6months" as const, icon: Trophy, color: "text-primary" },
-    { days: 365, labelKey: "milestones.1year" as const, icon: Trophy, color: "text-accent" },
+    { days: 365, labelKey: "milestones.1year" as const, icon: Trophy, color: "text-brand" },
   ];
 
   return (

@@ -53,7 +53,7 @@ export function HealthAiConsentDialog({ open, onOpenChange, mode, busy, onAgree 
           className="space-y-2 rounded-lg border border-warning/40 bg-warning/10 p-4"
         >
           <h3 id="shared-ai-heading" className="flex items-center gap-2 text-sm font-semibold">
-            <ShieldAlert className="h-4 w-4 text-warning" aria-hidden />
+            <ShieldAlert className="h-4 w-4 text-warning-strong" aria-hidden />
             On the free shared AI
           </h3>
           <ul className="list-disc space-y-1.5 pl-5 text-sm">

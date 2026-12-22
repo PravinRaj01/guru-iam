@@ -208,7 +208,7 @@ export function GoogleHealthCard() {
   const setUp = doneCount === steps.length && !needsReconnect;
 
   const statusBadge = needsReconnect ? (
-    <Badge variant="outline" className="border-warning text-warning">Connect again</Badge>
+    <Badge variant="outline" className="border-warning text-warning-strong">Connect again</Badge>
   ) : connected ? (
     <Badge variant="secondary" className="bg-success/15 text-success">Connected</Badge>
   ) : (
@@ -268,7 +268,7 @@ export function GoogleHealthCard() {
 
             {needsReconnect && (
               <div className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
                 <p>
                   Google stopped this connection, for example after a password change or when access was
                   removed in your Google account. Connect again to keep syncing.

@@ -115,13 +115,13 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
       {/* Keyword-based detection */}
       {detectedTriggers.length > 0 && (
         <Alert variant="destructive" className="bg-warning/10 border-warning/20">
-          <AlertTriangle className="h-4 w-4 text-warning" />
+          <AlertTriangle className="h-4 w-4 text-warning-strong" />
           <AlertDescription>
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-semibold">Potential triggers detected:</span>
                 {detectedTriggers.slice(0, 3).map((trigger) => (
-                  <Badge key={trigger} variant="outline" className="text-warning border-warning/30">
+                  <Badge key={trigger} variant="outline" className="text-warning-strong border-warning/30">
                     {trigger}
                   </Badge>
                 ))}

@@ -75,7 +75,7 @@ const ActivityFeed = () => {
           icon: BookOpen,
           message: t("activity.journal"),
           time: formatDistanceToNow(new Date(journalEntries[0].created_at), { addSuffix: true }),
-          color: "text-accent",
+          color: "text-brand",
           timestamp: new Date(journalEntries[0].created_at),
         });
       }
@@ -119,7 +119,7 @@ const ActivityFeed = () => {
           icon: Target,
           message: goals[0].completed ? t("activity.goalComplete") : t("activity.goalProgress"),
           time: formatDistanceToNow(new Date(goals[0].created_at), { addSuffix: true }),
-          color: "text-warning",
+          color: "text-warning-strong",
           timestamp: new Date(goals[0].created_at),
         });
       }

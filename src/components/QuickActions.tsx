@@ -11,7 +11,7 @@ const QuickActions = () => {
   const actions = [
     { label: t("nav.checkIn"), icon: Heart, path: "/check-in", gradient: "bg-gradient-primary" },
     { label: t("nav.journal"), icon: BookOpen, path: "/journal", gradient: "bg-gradient-success" },
-    { label: t("nav.goals"), icon: Target, path: "/goals", gradient: "bg-accent" },
+    { label: t("nav.goals"), icon: Target, path: "/goals", gradient: "bg-brand" },
     { label: t("nav.copingTools"), icon: Activity, path: "/coping", gradient: "bg-warning" },
   ];
 
