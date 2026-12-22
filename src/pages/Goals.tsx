@@ -34,6 +34,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { dateLocales, fill } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
+import { refreshEarnings } from "@/lib/refreshAfterSave";
 import { cn } from "@/lib/utils";
 import {
   completeGoalDay,
@@ -101,6 +102,8 @@ const Goals = () => {
 
   const refresh = () => {
     for (const key of ["goals", "goal-completions", "dashboard"]) void queryClient.invalidateQueries({ queryKey: [key] });
+    // A finished goal can earn an achievement and XP on the server.
+    refreshEarnings(queryClient);
   };
 
   const resetForm = () => {

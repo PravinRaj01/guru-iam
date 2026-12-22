@@ -3,7 +3,7 @@
 // motivation, sharing, and recording a relapse.
 import { useEffect, useState } from "react";
 import { differenceInDays, differenceInSeconds } from "date-fns";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Lightbulb, RefreshCw, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
 import { ProgressBar } from "@/components/blocks/ProgressBar";
@@ -25,8 +25,8 @@ import { useToast } from "@/hooks/use-toast";
 import { dateLocales, fill } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
 import { isMilestone, nextMilestone } from "@/lib/milestones";
+import { refreshAfterRelapse } from "@/lib/refreshAfterSave";
 import { getMotivation } from "@/services/aiService";
-import { updateMyProfile } from "@/services/profileService";
 import { createRelapse } from "@/services/recoveryService";
 import { getAddictionContent } from "@/utils/addictionContent";
 import { shareMilestone } from "@/utils/shareMilestone";
@@ -117,6 +117,7 @@ function Motivation({ addictionType }: { addictionType: string | null }) {
 export function RecoveryHero({ userId, startDate, addictionType, shareAnonymously, onRelapseRecorded }: RecoveryHeroProps) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { days, hours, minutes, seconds } = useSoberTime(startDate);
   const [shareOpen, setShareOpen] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -132,8 +133,9 @@ export function RecoveryHero({ userId, startDate, addictionType, shareAnonymousl
   const recordRelapse = async () => {
     setRecording(true);
     try {
+      // The server restarts the sober count in the same save (#13).
       await createRelapse();
-      await updateMyProfile({ sobriety_start_date: new Date().toISOString() });
+      refreshAfterRelapse(queryClient);
       toast({ title: t("sobriety.recorded"), description: t("sobriety.recordedDesc") });
       onRelapseRecorded();
     } catch (error) {
