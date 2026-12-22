@@ -15,6 +15,9 @@ const UTILITY =
 // `text-red-500`, `hover:bg-amber-500/20`, `from-green-500`, `text-white`, `border-white/20`.
 const PALETTE_CLASS = new RegExp(`(?<![\\w-])(?:${UTILITY})-(?:(?:${PALETTE})-\\d{2,3}|white|black)(?:/\\d+)?(?![\\w-])`, "g");
 const HEX = /["'`]#[0-9a-fA-F]{3,8}["'`]/g;
+// Classes put together at run time (`text-${tone}-500`, `${color}/10`): Tailwind
+// never generates them, so they fail silently.
+const BUILT = new RegExp(`(?<![\\w-])(?:${UTILITY})-\\$\\{[^}]*\\}|\\$\\{[^}]*(?:color|Color|tint|tone)[^}]*\\}/\\d+`, "g");
 
 // The only exceptions, each with its reason.
 const ALLOWED: { file: string; match: RegExp; why: string }[] = [
@@ -42,7 +45,7 @@ function findings(): string[] {
     const file = relative(SRC, path).split("\\").join("/");
     const lines = readFileSync(path, "utf8").split(/\r?\n/);
     lines.forEach((line, i) => {
-      for (const [hit] of [...line.matchAll(PALETTE_CLASS), ...line.matchAll(HEX)]) {
+      for (const [hit] of [...line.matchAll(PALETTE_CLASS), ...line.matchAll(HEX), ...line.matchAll(BUILT)]) {
         if (ALLOWED.some((a) => a.file === file && a.match.test(hit))) continue;
         found.push(`${file}:${i + 1} ${hit}`);
       }
@@ -65,5 +68,8 @@ describe("colour tokens", () => {
       "border-white/20",
     ]);
     expect([...sample.matchAll(HEX)]).toHaveLength(1);
+
+    const built = 'className={`text-${severity}-500 ${config.color}/10 ${urge}/10`}';
+    expect([...built.matchAll(BUILT)].map(([m]) => m)).toEqual(["text-${severity}", "${config.color}/10"]);
   });
 });
