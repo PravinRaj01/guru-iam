@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Maximize2, X, Send, Loader2 } from "lucide-react";
+import { CrisisHelp } from "./CrisisHelp";
 import ChatMessage from "./ChatMessage";
 import type { ChatMessage as ChatRow } from "@/services/chatService";
 import QuickActions from "./QuickActions";
@@ -92,6 +93,7 @@ const ChatbotMiniView = ({
             </div>
           </div>
           <div className="flex items-center gap-1">
+            <CrisisHelp className="mr-1 h-7 px-2 text-xs" />
             <Button
               variant="ghost"
               size="icon"

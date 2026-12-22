@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CrisisHelp } from "./CrisisHelp";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CardHeader, CardContent } from "@/components/ui/card";
 import { Loader2, Send, Sparkles, Minimize2, X, Maximize2, Plus, Trash2, MessageSquare, ChevronDown, Mic, MicOff } from "lucide-react";
@@ -261,7 +262,8 @@ const ChatbotFullView = ({
               <p className="text-xs text-muted-foreground">{t("chatbot.subtitle")}</p>
             </div>
           </div>
-          <div className="flex gap-1">
+          <div className="flex items-center gap-1">
+            <CrisisHelp className="mr-1 h-8" />
             <Button
               variant="ghost"
               size="icon"

@@ -37,7 +37,7 @@ describe("FloatingChatHead", () => {
     render(<FloatingChatHead />);
     expect(button().className).toMatch(/bottom-\[calc/);
     expect(button().className).toContain("right-4");
-    expect(button().style.transform).toBe("");
+    expect(button().style.translate).toBe("");
   });
 
   it("a tap opens the chat", () => {
@@ -54,9 +54,9 @@ describe("FloatingChatHead", () => {
     // jsdom puts the button at 0,0, so the grab offset is the press point.
     fireEvent.pointerDown(button(), { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(button(), { clientX: 200, clientY: 300 });
-    expect(button().style.transform).toBe("translate3d(190px, 290px, 0px)");
+    expect(button().style.translate).toBe("190px 290px");
     fireEvent.pointerMove(button(), { clientX: 120, clientY: 500 });
-    expect(button().style.transform).toBe("translate3d(110px, 490px, 0px)");
+    expect(button().style.translate).toBe("110px 490px");
   });
 
   it("on release glides to the nearer side, keeps the height and doesn't open the chat", () => {
@@ -76,6 +76,6 @@ describe("FloatingChatHead", () => {
     chat.position = { x: 0, y: 2000, side: "right" };
     render(<FloatingChatHead />);
     // x: 412 - 56 - 16 = 340; y: 900 - (56 head + 76 dock + 16) = 752
-    expect(button().style.transform).toBe("translate3d(340px, 752px, 0px)");
+    expect(button().style.translate).toBe("340px 752px");
   });
 });

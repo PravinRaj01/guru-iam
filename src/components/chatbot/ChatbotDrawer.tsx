@@ -23,9 +23,11 @@ export type ChatbotState = 'closed' | 'mini' | 'sidebar' | 'full';
 interface ChatbotDrawerProps {
   state: ChatbotState;
   onStateChange: (state: ChatbotState) => void;
+  /** The side the chat head rests on; on desktop the chat opens there (#162). */
+  side?: "left" | "right";
 }
 
-const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
+const ChatbotDrawer = ({ state, onStateChange, side = "right" }: ChatbotDrawerProps) => {
   const navigate = useNavigate();
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -163,10 +165,14 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
         "fixed transition-all duration-300",
         isMobile ? "inset-0 z-100" : (
           effectiveState === 'full' ? "inset-0 z-100" :
-          effectiveState === 'sidebar' ? "top-4 right-4 bottom-4 z-50" :
-          "bottom-4 right-4 z-50"
+          cn(
+            "z-50 animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none",
+            side === "left" ? "left-4 origin-bottom-left" : "right-4 origin-bottom-right",
+            effectiveState === 'sidebar' ? "top-4 bottom-4" : "bottom-4",
+          )
         )
       )}
+      data-side={isMobile || effectiveState === 'full' ? undefined : side}
     >
       <Card 
         className={cn(

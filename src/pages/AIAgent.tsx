@@ -42,6 +42,7 @@ import {
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useVoiceDestination } from "@/hooks/useAiModel";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { fill } from "@/i18n";
 import ConversationList from "@/components/ai-agent/ConversationList";
 import ChatView from "@/components/ai-agent/ChatView";
 
@@ -192,14 +193,14 @@ const AIAgent = () => {
     } catch (error) {
       setInput(messageToSend); // nothing was saved: give the text back to retry
       toast({
-        title: "Message not sent",
-        description: `${(error as Error).message} Your message is still in the box.`,
+        title: t("chatbot.notSent"),
+        description: fill(t("chatbot.notSentHint"), { error: (error as Error).message }),
         variant: "destructive",
       });
     } finally {
       setStreaming(false);
     }
-  }, [input, streaming, currentConversationId, sendToCoach, toast]);
+  }, [input, streaming, currentConversationId, sendToCoach, toast, t]);
 
   const handleNewConversation = useCallback(async () => {
     const newConv = await createConversation().catch(() => null);
@@ -233,7 +234,7 @@ const AIAgent = () => {
       await renameConversation(conversationToRename, newConversationTitle.trim());
     } catch (error) {
       toast({
-        title: "Couldn't rename the conversation",
+        title: t("chatbot.renameFailed"),
         description: (error as Error).message,
         variant: "destructive",
       });
@@ -245,11 +246,8 @@ const AIAgent = () => {
     setConversationToRename(null);
     setNewConversationTitle("");
     
-    toast({
-      title: "Conversation renamed",
-      description: "The conversation title has been updated.",
-    });
-  }, [conversationToRename, newConversationTitle, queryClient, toast]);
+    toast({ title: t("chatbot.renamed") });
+  }, [conversationToRename, newConversationTitle, queryClient, toast, t]);
 
   const handleClearChat = useCallback(async () => {
     if (!currentConversationId) return;
@@ -258,11 +256,8 @@ const AIAgent = () => {
     
     queryClient.invalidateQueries({ queryKey: ["chat-messages", currentConversationId] });
     
-    toast({
-      title: "Chat cleared",
-      description: "All messages have been removed from this conversation.",
-    });
-  }, [currentConversationId, queryClient, toast]);
+    toast({ title: t("chatbot.cleared"), description: t("chatbot.clearedHint") });
+  }, [currentConversationId, queryClient, toast, t]);
 
   const handleVoiceToggle = useCallback(() => {
     if (isRecording) {
@@ -288,13 +283,11 @@ const AIAgent = () => {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Conversation?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete this conversation and all its messages.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("chatbot.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("chatbot.deleteDesc")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (conversationToDelete) {
@@ -305,7 +298,7 @@ const AIAgent = () => {
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {t("chatbot.deleteConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -315,15 +308,14 @@ const AIAgent = () => {
       <Dialog open={showRenameDialog} onOpenChange={setShowRenameDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Rename Conversation</DialogTitle>
-            <DialogDescription>
-              Enter a new name for this conversation.
-            </DialogDescription>
+            <DialogTitle>{t("chatbot.renameTitle")}</DialogTitle>
+            <DialogDescription>{t("chatbot.renameHint")}</DialogDescription>
           </DialogHeader>
           <Input
             value={newConversationTitle}
             onChange={(e) => setNewConversationTitle(e.target.value)}
-            placeholder="Conversation name..."
+            placeholder={t("chatbot.renamePlaceholder")}
+            aria-label={t("chatbot.renamePlaceholder")}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 handleRenameConversation();
@@ -332,10 +324,10 @@ const AIAgent = () => {
           />
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRenameDialog(false)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={handleRenameConversation} disabled={!newConversationTitle.trim()}>
-              Save
+              {t("chatbot.renameSave")}
             </Button>
           </DialogFooter>
         </DialogContent>

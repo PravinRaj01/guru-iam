@@ -100,7 +100,9 @@ const FloatingChatHead = memo(() => {
   if (!isEnabled || isOpen) return null;
 
   // Never moved: the usual corner, set with CSS so it sits above the phone dock
-  // and the safe area. Otherwise a transform, so moving it is smooth.
+  // and the safe area. Otherwise the `translate` property, so moving it is
+  // smooth. Not `transform`: the hover `scale` is applied on top of a transform
+  // and would scale the offset too, throwing the head sideways (#162).
   const inCorner = !drag && position.y === null;
   const at = drag ?? (position.y === null ? null : { x: restX(position.side), y: clampY(position.y) });
 
@@ -114,17 +116,17 @@ const FloatingChatHead = memo(() => {
       onClick={onClick}
       className={cn(
         "fixed z-50 flex h-14 w-14 touch-none select-none items-center justify-center rounded-full",
-        "bg-gradient-primary shadow-raised will-change-transform",
+        "bg-gradient-primary shadow-raised will-change-[translate]",
         inCorner
           ? cn(position.side === "right" ? "right-4" : "left-4", "bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] md:bottom-6")
           : "left-0 top-0",
         drag
           ? "cursor-grabbing transition-[box-shadow,scale] duration-150"
           : // The glide back to a side: quick, with a soft settle; instant for reduced motion.
-            "cursor-grab transition-[translate,transform,scale] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:scale-110 motion-reduce:transition-none",
+            "cursor-grab transition-[translate,scale] duration-500 ease-[cubic-bezier(0.22,1.2,0.36,1)] hover:scale-110 motion-reduce:transition-none",
         drag && "scale-110 shadow-2xl",
       )}
-      style={at ? { transform: `translate3d(${at.x}px, ${at.y}px, 0)` } : undefined}
+      style={at ? { translate: `${at.x}px ${at.y}px` } : undefined}
       aria-label="Open AI Coach chat"
     >
       {unreadCount > 0 ? (
