@@ -1,16 +1,74 @@
+// Sign-in and sign-up (#131): the form on one side and, on a desktop, a calm
+// panel with the tagline and what the app does on the other. On a phone it's
+// one column: the header, the tagline, then the form.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { CalendarCheck, Eye, EyeOff, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { useToast } from "@/hooks/use-toast";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
-import StorageImage from "@/components/StorageImage";
-import { setSessionInfo } from "@/hooks/useSessionManager";
-import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
+import { setSessionInfo } from "@/hooks/useSessionManager";
+import type { TranslationKey } from "@/i18n";
+import { cn } from "@/lib/utils";
+
+const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
+  { icon: CalendarCheck, text: "auth.point.track" },
+  { icon: MessageCircleHeart, text: "auth.point.coach" },
+  { icon: Users, text: "auth.point.community" },
+];
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function PasswordInput({
+  id,
+  value,
+  onChange,
+  onBlur,
+  invalid,
+  describedBy,
+  autoComplete,
+}: {
+  id: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: () => void;
+  invalid?: boolean;
+  describedBy?: string;
+  autoComplete: string;
+}) {
+  const { t } = useLanguage();
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        type={shown ? "text" : "password"}
+        placeholder="••••••••"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
+        autoComplete={autoComplete}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        className={cn("pr-10", invalid && "border-destructive")}
+        required
+      />
+      <button
+        type="button"
+        onClick={() => setShown(!shown)}
+        aria-label={shown ? t("auth.hidePassword") : t("auth.showPassword")}
+        className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {shown ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+      </button>
+    </div>
+  );
+}
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -18,8 +76,6 @@ const Auth = () => {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pseudonym, setPseudonym] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
@@ -32,174 +88,242 @@ const Auth = () => {
   const { t } = useLanguage();
   const { signIn, signUp } = useAuth();
 
-  const validateEmail = (email: string) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email) {
-      setEmailError("Email is required");
-      return false;
-    }
-    if (!emailRegex.test(email)) {
-      setEmailError("Please enter a valid email");
-      return false;
-    }
+  const validateEmail = (value: string) => {
+    const error = !value ? t("auth.emailRequired") : !EMAIL.test(value) ? t("auth.emailInvalid") : "";
+    setEmailError(error);
+    return !error;
+  };
+
+  const validatePassword = (value: string) => {
+    const error = !value ? t("auth.passwordRequired") : value.length < 6 ? t("auth.passwordShort") : "";
+    setPasswordError(error);
+    return !error;
+  };
+
+  const strength =
+    password.length === 0
+      ? null
+      : password.length < 6
+        ? { label: t("auth.passwordWeak"), color: "text-destructive" }
+        : password.length < 10
+          ? { label: t("auth.passwordMedium"), color: "text-warning-strong" }
+          : { label: t("auth.passwordStrong"), color: "text-success" };
+
+  const switchMode = () => {
+    setIsLogin(!isLogin);
     setEmailError("");
-    return true;
-  };
-
-  const validatePassword = (password: string) => {
-    if (!password) {
-      setPasswordError("Password is required");
-      return false;
-    }
-    if (password.length < 6) {
-      setPasswordError("Password must be at least 6 characters");
-      return false;
-    }
     setPasswordError("");
-    return true;
-  };
-
-  const getPasswordStrength = (password: string) => {
-    if (password.length === 0) return { strength: "", color: "" };
-    if (password.length < 6) return { strength: t("auth.passwordWeak"), color: "text-destructive" };
-    if (password.length < 10) return { strength: t("auth.passwordMedium"), color: "text-warning-strong" };
-    return { strength: t("auth.passwordStrong"), color: "text-success" };
   };
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    const isEmailValid = validateEmail(email);
-    const isPasswordValid = validatePassword(password);
-
-    if (!isEmailValid || !isPasswordValid) return;
+    const emailOk = validateEmail(email);
+    const passwordOk = validatePassword(password);
+    if (!emailOk || !passwordOk) return;
 
     if (!isLogin && password !== confirmPassword) {
-      setPasswordError("Passwords do not match");
+      setPasswordError(t("auth.passwordMismatch"));
       return;
     }
 
     setLoading(true);
-
     try {
       if (isLogin) {
         await signIn(email, password);
         setSessionInfo(rememberMe);
-        toast({ title: "Welcome back!", description: "You have successfully signed in." });
+        toast({ title: t("auth.welcomeBack") });
         navigate(returnTo, { replace: true });
       } else {
         // The backend signs the new account in straight away (no confirmation email).
         await signUp(email, password, pseudonym);
         setSessionInfo(true);
-        toast({ title: "Account created!", description: "Please complete the onboarding to personalize your experience." });
+        toast({ title: t("auth.accountCreated"), description: t("auth.accountCreatedDesc") });
         setTimeout(() => navigate("/onboarding"), 500);
       }
     } catch (error: unknown) {
-      toast({ title: "Authentication Error", description: (error instanceof Error && error.message) || "An error occurred during authentication", variant: "destructive" });
+      toast({
+        title: isLogin ? t("auth.signInFailed") : t("auth.signUpFailed"),
+        description: (error instanceof Error && error.message) || t("auth.tryAgain"),
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-gradient-calm">
-      <Card className="w-full max-w-md p-8 bg-card/80 backdrop-blur-xl border-border/50">
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <StorageImage bucket="logos" path="logo.webp" alt="Guru" className="h-20 w-20" />
-          </div>
-          <h1 className="text-2xl font-alfa-slab text-teal-600">guru.</h1>
-          <p className="text-muted-foreground">{t("auth.tagline")}</p>
-        </div>
+    <div className="min-h-dvh w-full bg-gradient-calm">
+      <div className="mx-auto grid min-h-dvh max-w-6xl gap-8 px-4 py-5 sm:py-6 lg:grid-cols-2 lg:gap-10 lg:py-8">
+        <div className="flex flex-col">
+          <PublicHeader />
 
-        <form onSubmit={handleAuth} className="space-y-6">
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="email">{t("auth.email")}</Label>
-              <Input
-                id="email" type="email" placeholder={t("auth.emailPlaceholder")}
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); if (emailError) validateEmail(e.target.value); }}
-                onBlur={() => validateEmail(email)}
-                className={emailError ? "border-destructive" : ""} required
-              />
-              {emailError && <p className="text-sm text-destructive mt-1">{emailError}</p>}
-            </div>
+          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-8">
+            <p className="max-w-md text-center text-heading font-medium text-foreground/80 lg:hidden">{t("auth.tagline")}</p>
 
-            <div>
-              <Label htmlFor="password">{t("auth.password")}</Label>
-              <div className="relative">
-                <Input
-                  id="password" type={showPassword ? "text" : "password"} placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); if (passwordError) validatePassword(e.target.value); }}
-                  onBlur={() => validatePassword(password)}
-                  className={passwordError ? "border-destructive pr-10" : "pr-10"} required
-                />
-                <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            <section
+              aria-labelledby="auth-title"
+              className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-soft sm:p-8"
+            >
+              <h1 id="auth-title" className="text-title font-semibold tracking-tight">
+                {isLogin ? t("auth.signInTitle") : t("auth.signUpTitle")}
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                {isLogin ? t("auth.signInHint") : t("auth.signUpHint")}
+              </p>
+
+              <form onSubmit={handleAuth} noValidate className="mt-6 space-y-5">
+                <div className="space-y-2">
+                  <Label htmlFor="email">{t("auth.email")}</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder={t("auth.emailPlaceholder")}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (emailError) validateEmail(e.target.value);
+                    }}
+                    onBlur={() => email && validateEmail(email)}
+                    aria-invalid={!!emailError || undefined}
+                    aria-describedby={emailError ? "email-error" : undefined}
+                    className={emailError ? "border-destructive" : ""}
+                    required
+                  />
+                  {emailError && (
+                    <p id="email-error" className="text-sm text-destructive">
+                      {emailError}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="password">{t("auth.password")}</Label>
+                  <PasswordInput
+                    id="password"
+                    value={password}
+                    onChange={(v) => {
+                      setPassword(v);
+                      if (passwordError) validatePassword(v);
+                    }}
+                    onBlur={() => password && validatePassword(password)}
+                    invalid={!!passwordError}
+                    describedBy={passwordError ? "password-error" : undefined}
+                    autoComplete={isLogin ? "current-password" : "new-password"}
+                  />
+                  {passwordError && (
+                    <p id="password-error" className="text-sm text-destructive">
+                      {passwordError}
+                    </p>
+                  )}
+                  {!isLogin && strength && (
+                    <p className={cn("text-sm", strength.color)}>
+                      {t("auth.passwordStrengthLabel")} {strength.label}
+                    </p>
+                  )}
+                </div>
+
+                {!isLogin && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
+                      <PasswordInput
+                        id="confirmPassword"
+                        value={confirmPassword}
+                        onChange={setConfirmPassword}
+                        autoComplete="new-password"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="pseudonym">{t("auth.displayName")}</Label>
+                      <Input
+                        id="pseudonym"
+                        type="text"
+                        autoComplete="nickname"
+                        placeholder={t("auth.displayNamePlaceholder")}
+                        value={pseudonym}
+                        onChange={(e) => setPseudonym(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {isLogin && (
+                  <div className="flex items-center gap-3">
+                    <Checkbox
+                      id="rememberMe"
+                      checked={rememberMe}
+                      onCheckedChange={(checked) => setRememberMe(checked === true)}
+                      className="h-5 w-5 rounded-md"
+                    />
+                    <Label htmlFor="rememberMe" className="cursor-pointer text-sm font-medium">
+                      {t("auth.rememberMe")}
+                    </Label>
+                  </div>
+                )}
+
+                <Button type="submit" className="min-h-11 w-full" disabled={loading}>
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                  {loading
+                    ? isLogin
+                      ? t("auth.signingIn")
+                      : t("auth.creatingAccount")
+                    : isLogin
+                      ? t("auth.signIn")
+                      : t("auth.signUp")}
+                </Button>
+              </form>
+
+              <div className="mt-5 border-t pt-4 text-center text-sm text-muted-foreground">
+                {isLogin ? t("auth.noAccount") : t("auth.hasAccount")}{" "}
+                <button
+                  type="button"
+                  onClick={switchMode}
+                  className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {isLogin ? t("auth.toSignUp") : t("auth.toSignIn")}
                 </button>
               </div>
-              {passwordError && <p className="text-sm text-destructive mt-1">{passwordError}</p>}
-              {!isLogin && password && (
-                <p className={`text-sm mt-1 ${getPasswordStrength(password).color}`}>
-                  {getPasswordStrength(password).strength && `${t("auth.passwordStrengthLabel")} ${getPasswordStrength(password).strength}`}
-                </p>
-              )}
-            </div>
+            </section>
 
-            {!isLogin && (
-              <div>
-                <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
-                <div className="relative">
-                  <Input id="confirmPassword" type={showConfirmPassword ? "text" : "password"} placeholder="••••••••"
-                    value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="pr-10" required />
-                  <button type="button" onClick={() => setShowConfirmPassword(!showConfirmPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {!isLogin && (
-              <div>
-                <Label htmlFor="pseudonym">{t("auth.displayName")}</Label>
-                <Input id="pseudonym" type="text" placeholder={t("auth.displayNamePlaceholder")} value={pseudonym} onChange={(e) => setPseudonym(e.target.value)} />
-              </div>
-            )}
+            <p className="max-w-md text-center text-xs text-muted-foreground">
+              {t("auth.agreePrefix")}{" "}
+              <Link to="/terms" className="text-primary hover:underline">
+                {t("auth.terms")}
+              </Link>{" "}
+              {t("auth.and")}{" "}
+              <Link to="/privacy" className="text-primary hover:underline">
+                {t("auth.privacy")}
+              </Link>
+              .
+            </p>
           </div>
+        </div>
 
-          {isLogin && (
-            <div className="flex items-center space-x-3">
-              <Checkbox id="rememberMe" checked={rememberMe} onCheckedChange={(checked) => setRememberMe(checked as boolean)}
-                className="h-5 w-5 rounded-md border-2 border-primary data-[state=checked]:bg-primary data-[state=checked]:border-primary" />
-              <Label htmlFor="rememberMe" className="text-sm font-medium cursor-pointer text-foreground">{t("auth.rememberMe")}</Label>
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{isLogin ? t("auth.signingIn") : t("auth.creatingAccount")}</>
-              ) : (
-                isLogin ? t("auth.signIn") : t("auth.signUp")
-              )}
-            </Button>
-            <div className="text-center">
-              <Button type="button" variant="link" onClick={() => { setIsLogin(!isLogin); setEmailError(""); setPasswordError(""); }}>
-                {isLogin ? t("auth.needAccount") : t("auth.haveAccount")}
-              </Button>
-            </div>
+        {/* The calm panel: the same built-in background and wash as the app. */}
+        <aside className="relative hidden overflow-hidden rounded-2xl border shadow-soft lg:flex">
+          <div
+            aria-hidden
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: "url(/backgrounds/mist.svg)" }}
+          />
+          <div aria-hidden className="absolute inset-0 bg-background/30 dark:bg-background/80" />
+          <div className="relative mt-auto space-y-8 p-10">
+            <img src="/illustrations/8.webp" alt="" className="h-28 w-28 rounded-full shadow-soft" decoding="async" />
+            <p className="max-w-md font-alfa-slab text-display leading-tight text-foreground">{t("auth.tagline")}</p>
+            <ul className="space-y-3">
+              {POINTS.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3 text-body text-foreground/90">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card/80 text-brand shadow-soft">
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  {t(text)}
+                </li>
+              ))}
+            </ul>
           </div>
-        </form>
-
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          {t("auth.agreePrefix")}{" "}
-          <Link to="/terms" className="text-primary hover:underline">{t("auth.terms")}</Link>{" "}
-          {t("auth.and")}{" "}
-          <Link to="/privacy" className="text-primary hover:underline">{t("auth.privacy")}</Link>
-        </p>
-      </Card>
+        </aside>
+      </div>
     </div>
   );
 };
