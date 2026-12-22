@@ -1,494 +1,351 @@
+// Progress (#128): one range filter, then Summary, Mood and urges, Health
+// trends and Patterns. Every chart has one series and one axis; each chart
+// region can switch to a table.
+import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
-import { listGoals } from "@/services/goalsService";
-import { listCheckIns, listRelapses } from "@/services/recoveryService";
-import { listJournalEntries } from "@/services/journalService";
-import { auth } from "@/services/authService";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Calendar as CalendarIcon, Heart, BookOpen, Target, AlertCircle, CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, addMonths, subMonths } from "date-fns";
-import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { ProgressCharts } from "@/components/progress/ProgressCharts";
-import BiometricTrendsChart from "@/components/BiometricTrendsChart";
+import { CalendarCheck, Flame, LineChart as LineChartIcon, Smile, Table2, Target } from "lucide-react";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { ErrorState } from "@/components/blocks/ErrorState";
+import { MetricCard } from "@/components/blocks/MetricCard";
+import { Section } from "@/components/blocks/Section";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { MonthCalendar } from "@/components/progress/MonthCalendar";
+import { TrendChart, TrendTable } from "@/components/progress/TrendChart";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill, type TranslationKey } from "@/i18n";
+import { MOODS, moodScore } from "@/lib/mood";
+import { averageSeries, inRange, mean, RANGE_KEYS, rangeFor, type Point, type RangeKey } from "@/lib/progress";
+import { segmentedActive, segmentedColumns, segmentedItem, segmentedList } from "@/lib/segmented";
+import { cn } from "@/lib/utils";
+import { listGoalCompletions } from "@/services/goalsService";
+import { listCheckIns, listRelapses } from "@/services/recoveryService";
+import { listBiometricLogs, type BiometricLog } from "@/services/wearablesService";
 
-const RELAPSES_PER_PAGE = 5;
+const RELAPSES_SHOWN = 3;
+
+/** When a reading was taken: the device time if it has one. */
+const logTime = (l: BiometricLog) => l.logged_at ?? l.created_at;
+
+const ChartSkeleton = () => <Skeleton className="h-52 w-full rounded-lg" />;
 
 const Progress = () => {
-  const { t } = useLanguage();
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [relapseDialogOpen, setRelapseDialogOpen] = useState(false);
-  const [relapseCurrentPage, setRelapseCurrentPage] = useState(1);
+  const { t, language } = useLanguage();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const locale = dateLocales[language];
 
-  const { data: checkIns } = useQuery({
-    queryKey: ["progress-check-ins"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("range");
+  const rangeKey: RangeKey = RANGE_KEYS.includes(asked as RangeKey) ? (asked as RangeKey) : "30d";
+  const range = useMemo(() => rangeFor(rangeKey), [rangeKey]);
+  const since = range.start.toISOString();
+  const until = range.end.toISOString();
 
-      return listCheckIns();
-    },
+  const [moodTable, setMoodTable] = useState(false);
+  const [healthTable, setHealthTable] = useState(false);
+  const [allRelapses, setAllRelapses] = useState(false);
+
+  const checkInsQuery = useQuery({
+    queryKey: ["check-ins", userId, "progress", rangeKey],
+    queryFn: () => listCheckIns({ since, until, order: "asc" }),
+    enabled: !!userId,
+  });
+  const healthQuery = useQuery({
+    queryKey: ["biometric-logs", userId, "progress", rangeKey],
+    queryFn: () => listBiometricLogs({ since, until, order: "asc" }),
+    enabled: !!userId,
+  });
+  // The same raw list the Dashboard and Goals read, so it's fetched once.
+  const completionsQuery = useQuery({
+    queryKey: ["goal-completions", userId],
+    queryFn: listGoalCompletions,
+    enabled: !!userId,
+  });
+  const relapsesQuery = useQuery({
+    queryKey: ["relapses", userId],
+    queryFn: () => listRelapses(),
+    enabled: !!userId,
   });
 
-  const { data: journalEntries } = useQuery({
-    queryKey: ["progress-journal"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+  const checkIns = useMemo(() => checkInsQuery.data ?? [], [checkInsQuery.data]);
+  const logs = useMemo(() => healthQuery.data ?? [], [healthQuery.data]);
+  const relapses = relapsesQuery.data ?? [];
 
-      return listJournalEntries({ limit: 5 });
-    },
-  });
-
-  const { data: goals } = useQuery({
-    queryKey: ["progress-goals"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      return listGoals();
-    },
-  });
-
-  const { data: allRelapses } = useQuery({
-    queryKey: ["progress-all-relapses"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      return listRelapses();
-    },
-  });
-
-  const latestRelapse = allRelapses?.[0];
-  const totalRelapses = allRelapses?.length || 0;
-  const totalRelapsePages = Math.ceil(totalRelapses / RELAPSES_PER_PAGE);
-  const paginatedRelapses = allRelapses?.slice(
-    (relapseCurrentPage - 1) * RELAPSES_PER_PAGE,
-    relapseCurrentPage * RELAPSES_PER_PAGE
-  ) || [];
-
-  const monthDays = eachDayOfInterval({
-    start: startOfMonth(currentMonth),
-    end: endOfMonth(currentMonth),
-  });
-
-  const getDayInfo = (day: Date) => {
-    const hasCheckIn = checkIns?.some((checkIn) =>
-      isSameDay(new Date(checkIn.created_at), day)
-    );
-    const hasRelapse = allRelapses?.some((relapse) =>
-      isSameDay(new Date(relapse.relapse_date), day)
-    );
-    const dayGoals = goals?.filter(
-      (g) =>
-        g.start_date &&
-        g.end_date &&
-        new Date(g.start_date) <= day &&
-        new Date(g.end_date) >= day
-    );
-
-    return { hasCheckIn, hasRelapse, dayGoals };
+  // Formatting -------------------------------------------------------------
+  const dayLabel = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const longDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" });
+  const axisLabel = (p: Point) => dayLabel.format(p.date);
+  const tipLabel = (p: Point) => (range.weekly ? fill(t("progress.chart.week"), { date: dayLabel.format(p.date) }) : dayLabel.format(p.date));
+  const moodAt = (score: number) => MOODS.find((m) => m.score === Math.min(5, Math.max(1, Math.round(score))));
+  const moodName = (score: number) => {
+    const mood = moodAt(score);
+    return mood ? `${mood.emoji} ${t(mood.labelKey)}` : numberFormat.format(score);
   };
+  const urgeText = (v: number) => `${numberFormat.format(v)}/10`;
+  const sleepText = (v: number) => `${numberFormat.format(v)} h`;
+  const heartText = (v: number) => `${Math.round(v)} bpm`;
+  const stepsText = (v: number) => Math.round(v).toLocaleString(locale);
 
-  const getDayData = (day: Date) => {
-    const dayCheckIns = checkIns?.filter((c) =>
-      isSameDay(new Date(c.created_at), day)
-    );
-    const dayJournal = journalEntries?.filter((j) =>
-      isSameDay(new Date(j.created_at), day)
-    );
-    const dayRelapses = allRelapses?.filter((r) =>
-      isSameDay(new Date(r.relapse_date), day)
-    );
-    const dayGoals = goals?.filter(
-      (g) =>
-        g.start_date &&
-        g.end_date &&
-        new Date(g.start_date) <= day &&
-        new Date(g.end_date) >= day
-    );
+  // Series ------------------------------------------------------------------
+  const moodPoints = useMemo(() => averageSeries(checkIns, range, (c) => c.created_at, (c) => moodScore(c.mood)), [checkIns, range]);
+  const urgePoints = useMemo(() => averageSeries(checkIns, range, (c) => c.created_at, (c) => c.urge_intensity), [checkIns, range]);
+  const sleepPoints = useMemo(() => averageSeries(logs, range, logTime, (l) => l.sleep_hours), [logs, range]);
+  const heartPoints = useMemo(() => averageSeries(logs, range, logTime, (l) => l.heart_rate), [logs, range]);
+  const stepsPoints = useMemo(() => averageSeries(logs, range, logTime, (l) => l.steps), [logs, range]);
 
-    return { dayCheckIns, dayJournal, dayRelapses, dayGoals };
-  };
+  // Summary -----------------------------------------------------------------
+  const checkInDays = new Set(checkIns.map((c) => new Date(c.created_at).toDateString())).size;
+  const avgMood = mean(checkIns.map((c) => moodScore(c.mood)));
+  const urges = checkIns.map((c) => c.urge_intensity);
+  const avgUrge = mean(urges);
+  const maxUrge = urges.reduce<number | null>((m, u) => (u === null ? m : Math.max(m ?? 0, u)), null);
+  const goalDays = (completionsQuery.data ?? []).filter((c) => inRange(`${c.completion_date}T12:00:00`, range)).length;
+  const average = (value: number | null, format: (v: number) => string) =>
+    value === null ? undefined : fill(t("progress.chart.average"), { value: format(value) });
 
-  const completedGoals = goals?.filter((g) => g.completed).length || 0;
-  const totalGoals = goals?.length || 0;
-  const weeklyCheckIns =
-    checkIns?.filter((c) => {
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      return new Date(c.created_at) > weekAgo;
-    }).length || 0;
+  const tableRows = (series: Point[][], formats: ((v: number) => string)[]) =>
+    series[0]
+      .map((p, i) => ({
+        key: p.key,
+        cells: [tipLabel(p), ...series.map((s, j) => (s[i].value === null ? "–" : formats[j](s[i].value!)))],
+        any: series.some((s) => s[i].value !== null),
+      }))
+      .filter((r) => r.any)
+      .reverse();
+
+  const tableToggle = (on: boolean, set: (v: boolean) => void) => (
+    <Button variant="ghost" size="sm" className="min-h-10 text-muted-foreground" onClick={() => set(!on)}>
+      {on ? <LineChartIcon className="mr-2 h-4 w-4" aria-hidden /> : <Table2 className="mr-2 h-4 w-4" aria-hidden />}
+      {on ? t("progress.showCharts") : t("progress.showTable")}
+    </Button>
+  );
+
+  const hasHealth = logs.some((l) => l.sleep_hours !== null || l.heart_rate !== null || l.steps !== null);
+  const shownRelapses = allRelapses ? relapses : relapses.slice(0, RELAPSES_SHOWN);
 
   return (
-    <div className="flex-1 min-h-full">
+    <div className="flex min-h-full flex-1 flex-col">
       <PageHeader title={t("progress.title")} subtitle={t("hint.progress")} />
 
-      <div className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
-        <ProgressCharts />
-        <BiometricTrendsChart />
-
-        {/* Stats Overview */}
-        <div className="grid md:grid-cols-3 gap-4">
-          <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Heart className="h-4 w-4 text-success" />
-                {t("progress.checkInsWeek")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{weeklyCheckIns}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t("progress.keepTracking")}</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Target className="h-4 w-4 text-primary" />
-                {t("progress.goalsProgress")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">
-                {completedGoals}/{totalGoals}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1">{t("progress.goalsCompleted")}</p>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <BookOpen className="h-4 w-4 text-brand" />
-                {t("progress.journalEntries")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{journalEntries?.length || 0}</div>
-              <p className="text-xs text-muted-foreground mt-1">{t("progress.recentEntries")}</p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Interactive Calendar */}
-        <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-          <CardHeader className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="flex-1 min-w-0">
-                <CardTitle className="flex items-center gap-2">
-                  <CalendarIcon className="h-5 w-5" />
-                  {t("progress.calendar")}
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {t("progress.calendarDesc")}
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <div className="text-sm font-medium min-w-[120px] text-center">
-                  {format(currentMonth, "MMMM yyyy")}
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-7 gap-2">
-              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-                <div key={day} className="text-center text-xs text-muted-foreground font-medium">
-                  {day}
-                </div>
-              ))}
-              {monthDays.map((day, idx) => {
-                const { hasCheckIn, hasRelapse, dayGoals } = getDayInfo(day);
-                const hasGoals = dayGoals && dayGoals.length > 0;
-                
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => setSelectedDate(day)}
-                    className={`aspect-square rounded-lg flex items-center justify-center text-xs transition-all hover:scale-105 hover:shadow-lg ${
-                      hasRelapse
-                        ? "bg-destructive text-destructive-foreground font-bold"
-                        : hasCheckIn
-                        ? "bg-success text-success-foreground font-medium"
-                        : "bg-muted text-muted-foreground hover:bg-muted/70"
-                    } ${hasGoals ? "ring-2 ring-primary ring-offset-1" : ""}`}
-                  >
-                    {format(day, "d")}
-                  </button>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Latest Relapse */}
-        {latestRelapse && (
-          <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5 text-destructive" />
-                {t("progress.latestRelapse")}
-              </CardTitle>
-              <CardDescription>{t("progress.learningFromSetbacks")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="p-3 bg-destructive/5 border border-destructive/20 rounded-lg">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-medium">{format(new Date(latestRelapse.relapse_date), "PPP")}</p>
-                    {latestRelapse.notes && (
-                      <p className="text-sm text-muted-foreground mt-1">{latestRelapse.notes}</p>
-                    )}
-                    {latestRelapse.triggers && latestRelapse.triggers.length > 0 && (
-                      <div className="flex gap-1 flex-wrap mt-2">
-                        {latestRelapse.triggers.map((trigger: string, idx: number) => (
-                          <Badge key={idx} variant="destructive" className="text-xs">
-                            {trigger}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              
-              {totalRelapses > 1 && (
-                <Button 
-                  variant="outline" 
-                  className="w-full"
-                  onClick={() => {
-                    setRelapseCurrentPage(1);
-                    setRelapseDialogOpen(true);
-                  }}
-                >
-                  {t("progress.seeAllRelapses")} ({totalRelapses})
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Recent Journal Entries */}
-        {journalEntries && journalEntries.length > 0 && (
-          <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BookOpen className="h-5 w-5" />
-                {t("progress.recentJournal")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {journalEntries.map((entry) => (
-                  <div key={entry.id} className="p-3 bg-muted/30 rounded-lg">
-                    <p className="font-medium">{entry.title || "Untitled"}</p>
-                    <p className="text-sm text-muted-foreground line-clamp-2 mt-1">{entry.content}</p>
-                    <p className="text-xs text-muted-foreground mt-2">
-                      {format(new Date(entry.created_at), "PPp")}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      {/* Day Details Dialog */}
-      <Dialog open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>
-        <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/40 max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {selectedDate && format(selectedDate, "PPPP")}
-            </DialogTitle>
-          </DialogHeader>
-          
-          {selectedDate && (() => {
-            const { dayCheckIns, dayJournal, dayRelapses, dayGoals } = getDayData(selectedDate);
-            const hasActivity = 
-              (dayCheckIns && dayCheckIns.length > 0) ||
-              (dayJournal && dayJournal.length > 0) ||
-              (dayRelapses && dayRelapses.length > 0) ||
-              (dayGoals && dayGoals.length > 0);
-
-            return (
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-                {!hasActivity && (
-                  <p className="text-muted-foreground text-center py-8">{t("progress.noActivity")}</p>
-                )}
-
-                {dayCheckIns && dayCheckIns.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-success" />
-                      {t("checkIn.title")} ({dayCheckIns.length})
-                    </h3>
-                    {dayCheckIns.map((checkIn) => (
-                      <Card key={checkIn.id} className="bg-success/5 border-success/20">
-                        <CardContent className="pt-4">
-                          <div className="flex gap-2 flex-wrap mb-2">
-                            {checkIn.mood && <Badge variant="outline">Mood: {checkIn.mood}</Badge>}
-                            {checkIn.urge_intensity !== null && (
-                              <Badge variant="outline">Urge: {checkIn.urge_intensity}/10</Badge>
-                            )}
-                          </div>
-                          {checkIn.notes && <p className="text-sm">{checkIn.notes}</p>}
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-
-                {dayJournal && dayJournal.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-brand" />
-                      {t("journal.title")} ({dayJournal.length})
-                    </h3>
-                    {dayJournal.map((entry) => (
-                      <Card key={entry.id} className="bg-brand/5 border-brand/20">
-                        <CardContent className="pt-4">
-                          <p className="font-medium mb-1">{entry.title || "Untitled"}</p>
-                          <p className="text-sm text-muted-foreground">{entry.content}</p>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-
-                {dayRelapses && dayRelapses.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2">
-                      <AlertCircle className="h-4 w-4 text-destructive" />
-                      {t("progress.latestRelapse")} ({dayRelapses.length})
-                    </h3>
-                    {dayRelapses.map((relapse) => (
-                      <Card key={relapse.id} className="bg-destructive/5 border-destructive/20">
-                        <CardContent className="pt-4">
-                          {relapse.notes && <p className="text-sm">{relapse.notes}</p>}
-                          {relapse.triggers && relapse.triggers.length > 0 && (
-                            <div className="flex gap-1 flex-wrap mt-2">
-                              {relapse.triggers.map((trigger: string, idx: number) => (
-                                <Badge key={idx} variant="destructive">
-                                  {trigger}
-                                </Badge>
-                              ))}
-                            </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-
-                {dayGoals && dayGoals.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2">
-                      <Target className="h-4 w-4 text-primary" />
-                      {t("goals.title")} ({dayGoals.length})
-                    </h3>
-                    {dayGoals.map((goal) => (
-                      <Card key={goal.id} className="bg-primary/5 border-primary/20">
-                        <CardContent className="pt-4">
-                          <p className="font-medium">{goal.title}</p>
-                          {goal.description && (
-                            <p className="text-sm text-muted-foreground mt-1">{goal.description}</p>
-                          )}
-                          <Badge className="mt-2" variant={goal.completed ? "default" : "outline"}>
-                            {goal.completed ? t("goals.completed") : t("goals.active")}
-                          </Badge>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-        </DialogContent>
-      </Dialog>
-
-      {/* Relapse History Dialog */}
-      <Dialog open={relapseDialogOpen} onOpenChange={setRelapseDialogOpen}>
-        <DialogContent className="bg-card/90 backdrop-blur-2xl border-border/40 max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertCircle className="h-5 w-5 text-destructive" />
-              {t("progress.seeAllRelapses")}
-            </DialogTitle>
-          </DialogHeader>
-          
-          <div className="space-y-3 max-h-[60vh] overflow-y-auto">
-            {paginatedRelapses.map((relapse) => (
-              <div
-                key={relapse.id}
-                className="p-3 bg-destructive/5 border border-destructive/20 rounded-lg"
+      <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-6 pt-4 sm:space-y-6">
+        {/* One filter row above everything it changes. */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+          <p id="progress-range" className="text-sm font-medium text-muted-foreground">
+            {t("progress.rangeLabel")}
+          </p>
+          <div role="group" aria-labelledby="progress-range" className={cn(segmentedList, "sm:w-104")} style={segmentedColumns(RANGE_KEYS.length)}>
+            {RANGE_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={rangeKey === key}
+                onClick={() => setParams({ range: key }, { replace: true })}
+                className={cn(segmentedItem, rangeKey === key && segmentedActive)}
               >
-                <p className="font-medium">{format(new Date(relapse.relapse_date), "PPP")}</p>
-                {relapse.notes && (
-                  <p className="text-sm text-muted-foreground mt-1">{relapse.notes}</p>
-                )}
-                {relapse.triggers && relapse.triggers.length > 0 && (
-                  <div className="flex gap-1 flex-wrap mt-2">
-                    {relapse.triggers.map((trigger: string, idx: number) => (
-                      <Badge key={idx} variant="destructive" className="text-xs">
-                        {trigger}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </div>
+                {t(`progress.range.${key}` as TranslationKey)}
+              </button>
             ))}
           </div>
+        </div>
 
-          {totalRelapsePages > 1 && (
-            <div className="flex items-center justify-between pt-4 border-t">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setRelapseCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={relapseCurrentPage === 1}
-              >
-                <ChevronLeft className="h-4 w-4 mr-1" />
-                {t("common.back")}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {relapseCurrentPage} / {totalRelapsePages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setRelapseCurrentPage((p) => Math.min(totalRelapsePages, p + 1))}
-                disabled={relapseCurrentPage === totalRelapsePages}
-              >
-                Next
-                <ChevronRight className="h-4 w-4 ml-1" />
-              </Button>
+        {checkInsQuery.isError ? (
+          <ErrorState onRetry={() => checkInsQuery.refetch()} retrying={checkInsQuery.isFetching} />
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              <MetricCard
+                icon={CalendarCheck}
+                tone="teal"
+                label={t("progress.summary.checkIns")}
+                loading={checkInsQuery.isLoading}
+                value={checkInDays || null}
+                caption={fill(t("progress.summary.checkInsOf"), { total: range.days })}
+                empty={{ message: t("progress.summary.noCheckIns"), action: { label: t("dashboard.action.checkIn"), to: "/check-in" } }}
+              />
+              <MetricCard
+                icon={Smile}
+                tone="rose"
+                label={t("progress.summary.mood")}
+                loading={checkInsQuery.isLoading}
+                value={avgMood === null ? null : moodName(avgMood)}
+                caption={fill(t("progress.summary.moodFrom"), { count: checkIns.length })}
+                empty={{ message: t("progress.summary.noCheckIns") }}
+              />
+              <MetricCard
+                icon={Flame}
+                tone="coral"
+                label={t("progress.summary.urge")}
+                loading={checkInsQuery.isLoading}
+                value={avgUrge === null ? null : numberFormat.format(avgUrge)}
+                unit="/10"
+                caption={maxUrge === null ? undefined : fill(t("progress.summary.urgeMax"), { max: maxUrge })}
+                empty={{ message: t("progress.summary.noCheckIns") }}
+              />
+              <MetricCard
+                icon={Target}
+                tone="green"
+                label={t("progress.summary.goals")}
+                loading={completionsQuery.isLoading}
+                value={goalDays || null}
+                caption={t("progress.summary.goalsCaption")}
+                to="/goals"
+                empty={{ message: t("progress.summary.noGoals"), action: { label: t("progress.openGoals"), to: "/goals" } }}
+              />
+            </div>
+
+            <Section title={t("progress.moodTitle")} description={t("progress.moodHint")}>
+              {checkInsQuery.isLoading ? (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <ChartSkeleton />
+                  <ChartSkeleton />
+                </div>
+              ) : moodTable ? (
+                <TrendTable
+                  caption={t("progress.moodTitle")}
+                  headers={[t("progress.table.date"), t("progress.chart.mood"), t("progress.chart.urge")]}
+                  rows={tableRows([moodPoints, urgePoints], [moodName, urgeText])}
+                />
+              ) : (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  <TrendChart
+                    title={t("progress.chart.mood")}
+                    summary={average(avgMood, moodName)}
+                    points={moodPoints}
+                    kind="line"
+                    colorVar="--chart-4"
+                    format={moodName}
+                    labelOf={axisLabel}
+                    tipOf={tipLabel}
+                    domain={[1, 5]}
+                    ticks={[1, 2, 3, 4, 5]}
+                    tickFormat={(v) => moodAt(v)?.emoji ?? String(v)}
+                    emptyText={t("progress.chart.noData")}
+                  />
+                  <TrendChart
+                    title={t("progress.chart.urge")}
+                    summary={average(avgUrge, urgeText)}
+                    points={urgePoints}
+                    kind="bar"
+                    colorVar="--chart-2"
+                    format={urgeText}
+                    labelOf={axisLabel}
+                    tipOf={tipLabel}
+                    domain={[0, 10]}
+                    ticks={[0, 5, 10]}
+                    emptyText={t("progress.chart.noData")}
+                  />
+                </div>
+              )}
+              {checkIns.length > 0 && <div className="mt-3 flex justify-end">{tableToggle(moodTable, setMoodTable)}</div>}
+            </Section>
+          </>
+        )}
+
+        <Section title={t("progress.healthTitle")} description={t("progress.healthHint")}>
+          {healthQuery.isLoading ? (
+            <div className="grid gap-6 lg:grid-cols-3">
+              <ChartSkeleton />
+              <ChartSkeleton />
+              <ChartSkeleton />
+            </div>
+          ) : healthQuery.isError ? (
+            <ErrorState onRetry={() => healthQuery.refetch()} retrying={healthQuery.isFetching} />
+          ) : !hasHealth ? (
+            <EmptyState
+              title={t("progress.healthEmpty")}
+              description={t("progress.healthEmptyHint")}
+              action={{ label: t("progress.openWearables"), to: "/wearables" }}
+            />
+          ) : healthTable ? (
+            <TrendTable
+              caption={t("progress.healthTitle")}
+              headers={[t("progress.table.date"), t("progress.chart.sleep"), t("progress.chart.heart"), t("progress.chart.steps")]}
+              rows={tableRows([sleepPoints, heartPoints, stepsPoints], [sleepText, heartText, stepsText])}
+            />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-3">
+              <TrendChart
+                title={t("progress.chart.sleep")}
+                summary={average(mean(sleepPoints.map((p) => p.value)), sleepText)}
+                points={sleepPoints}
+                kind="line"
+                colorVar="--chart-5"
+                format={sleepText}
+                labelOf={axisLabel}
+                tipOf={tipLabel}
+                emptyText={t("progress.chart.noData")}
+              />
+              <TrendChart
+                title={t("progress.chart.heart")}
+                summary={average(mean(heartPoints.map((p) => p.value)), heartText)}
+                points={heartPoints}
+                kind="line"
+                colorVar="--chart-1"
+                format={heartText}
+                labelOf={axisLabel}
+                tipOf={tipLabel}
+                domain={["dataMin - 5", "dataMax + 5"]}
+                emptyText={t("progress.chart.noData")}
+              />
+              <TrendChart
+                title={t("progress.chart.steps")}
+                summary={average(mean(stepsPoints.map((p) => p.value)), stepsText)}
+                points={stepsPoints}
+                kind="bar"
+                colorVar="--chart-3"
+                format={stepsText}
+                labelOf={axisLabel}
+                tipOf={tipLabel}
+                tickFormat={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
+                emptyText={t("progress.chart.noData")}
+              />
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+          {hasHealth && !healthQuery.isLoading && <div className="mt-3 flex justify-end">{tableToggle(healthTable, setHealthTable)}</div>}
+        </Section>
+
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <Section title={t("progress.patternsTitle")} description={t("progress.patternsHint")}>
+            <MonthCalendar userId={userId} relapses={relapses} />
+          </Section>
+
+          <Section title={t("progress.relapsesTitle")} description={t("progress.relapsesHint")}>
+            {relapses.length === 0 ? (
+              <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">{t("progress.noRelapses")}</p>
+            ) : (
+              <div className="space-y-3">
+                <ul className="space-y-2">
+                  {shownRelapses.map((r) => (
+                    <li key={r.id} className="rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm">
+                      <p className="font-medium">{longDate.format(new Date(r.relapse_date))}</p>
+                      {r.notes && <p className="mt-1 break-words text-muted-foreground">{r.notes}</p>}
+                      {r.triggers && r.triggers.length > 0 && (
+                        <ul className="mt-2 flex flex-wrap gap-1">
+                          {r.triggers.map((trigger) => (
+                            <li key={trigger} className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">
+                              {trigger}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {relapses.length > RELAPSES_SHOWN && (
+                  <Button variant="outline" className="min-h-10 w-full" aria-expanded={allRelapses} onClick={() => setAllRelapses(!allRelapses)}>
+                    {allRelapses ? t("progress.showFewer") : fill(t("progress.showAllRelapses"), { count: relapses.length })}
+                  </Button>
+                )}
+              </div>
+            )}
+          </Section>
+        </div>
+      </div>
     </div>
   );
 };
