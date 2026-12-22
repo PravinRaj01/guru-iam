@@ -189,7 +189,7 @@ const ChatbotMiniView = ({
               placeholder={t("chatbot.placeholder")}
               disabled={streaming}
               rows={1}
-              className="flex-1 rounded-md border border-primary/20 bg-background/50 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
+              className="flex-1 rounded-md border border-primary/20 bg-background/50 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
               style={{ minHeight: '36px', maxHeight: '80px' }}
             />
             <Button

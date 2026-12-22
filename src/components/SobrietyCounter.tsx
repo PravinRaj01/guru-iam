@@ -92,7 +92,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
 
   return (
     <Card className="p-4 sm:p-6 md:p-8 bg-card/50 backdrop-blur-lg border-warning/30 shadow-elegant relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-warning/5 to-success/5" />
+      <div className="absolute inset-0 bg-linear-to-br from-warning/5 to-success/5" />
       <div className="relative text-center space-y-4 sm:space-y-6">
         <div className="flex items-center justify-between mb-2 sm:mb-4">
           <Button variant="ghost" size="icon" onClick={() => navigate("/progress")} className="h-8 w-8">

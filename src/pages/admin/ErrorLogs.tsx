@@ -356,7 +356,7 @@ export default function ErrorLogs() {
                             )}
                           </div>
                         </div>
-                        <div className="flex-shrink-0">
+                        <div className="shrink-0">
                           {isExpanded ? (
                             <ChevronUp className="h-4 w-4 text-muted-foreground" />
                           ) : (

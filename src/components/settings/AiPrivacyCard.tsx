@@ -91,7 +91,7 @@ export function AiPrivacyCard() {
         </Region>
 
         <Collapsible open={termsOpen} onOpenChange={setTermsOpen}>
-          <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md text-left text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
             What each provider's terms say
             <ChevronDown
               className={`h-4 w-4 shrink-0 transition-transform ${termsOpen ? "rotate-180" : ""}`}

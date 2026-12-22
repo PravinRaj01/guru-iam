@@ -82,7 +82,7 @@ export function AppSidebar() {
     <>
       {isMobile && openMobile && (
         <div 
-          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40"
+          className="fixed inset-0 bg-background/80 backdrop-blur-xs z-40"
           onClick={() => setOpenMobile(false)}
         />
       )}

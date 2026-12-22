@@ -93,7 +93,7 @@ const ChatView = memo(({
   handleVoiceToggle,
   voice,
 }: ChatViewProps) => (
-  <div className="flex flex-col h-full bg-gradient-to-br from-background via-background to-primary/5 overflow-hidden">
+  <div className="flex flex-col h-full bg-linear-to-br from-background via-background to-primary/5 overflow-hidden">
     {/* Header */}
     <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40 shrink-0">
       <div className="px-4 py-4 flex items-center justify-between gap-4 max-w-full overflow-hidden">
@@ -225,7 +225,7 @@ const ChatView = memo(({
                 placeholder={isRecording ? "Listening..." : isProcessing ? "Processing..." : "Ask me anything about your recovery..."}
                 disabled={streaming || isRecording || isProcessing}
                 rows={1}
-                className="flex w-full rounded-md border border-primary/20 bg-background/50 px-3 py-3 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
+                className="flex w-full rounded-md border border-primary/20 bg-background/50 px-3 py-3 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
                 style={{ minHeight: '48px', maxHeight: '120px' }}
               />
             </div>

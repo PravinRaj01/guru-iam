@@ -45,7 +45,7 @@ const AchievementCard = ({ achievement, earned = false, onHover }: AchievementCa
     <Card
       className={cn(
         "relative overflow-hidden transition-all duration-300 transform border border-border/50 backdrop-blur-lg",
-        earned ? "bg-gradient-to-br bg-opacity-10" : "bg-card/60 opacity-40",
+        earned ? "bg-linear-to-br bg-opacity-10" : "bg-card/60 opacity-40",
         earned && categoryGradients[achievement.category as keyof typeof categoryGradients],
         isHovered && "scale-105"
       )}
@@ -56,7 +56,7 @@ const AchievementCard = ({ achievement, earned = false, onHover }: AchievementCa
       onMouseLeave={() => setIsHovered(false)}
     >
       <CardHeader className="relative z-10 space-y-3 text-center p-4">
-        <div className="mx-auto rounded-full p-3 bg-background/80 backdrop-blur-sm">
+        <div className="mx-auto rounded-full p-3 bg-background/80 backdrop-blur-xs">
           <Icon className={cn(
             "w-8 h-8",
             earned ? "text-primary" : "text-muted-foreground"
@@ -78,7 +78,7 @@ const AchievementCard = ({ achievement, earned = false, onHover }: AchievementCa
         </div>
       </CardHeader>
       {isHovered && (
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 text-center transition-opacity duration-200">
+        <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 text-center transition-opacity duration-200">
           <p className="text-sm text-white">{achievement.description}</p>
         </div>
       )}

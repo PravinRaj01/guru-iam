@@ -205,7 +205,7 @@ const MilestoneCard = ({
       <CardContent className="space-y-4">
         <div className="p-4 border-l-4 border-primary bg-primary/5 rounded-r-lg space-y-2">
           <div className="flex items-start gap-2">
-            <Award className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+            <Award className="h-5 w-5 text-primary mt-0.5 shrink-0" />
             <div className="flex-1">
               <p className="font-semibold text-lg text-primary">
                 {milestone}

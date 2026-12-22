@@ -86,7 +86,7 @@ const CheckIn = () => {
 
       <main className="container mx-auto px-4 py-8 max-w-2xl animate-fade-in space-y-6">
         {/* Check-in Streak Card */}
-        <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+        <Card className="bg-linear-to-br from-primary/10 to-primary/5 border-primary/20">
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>

@@ -303,10 +303,10 @@ const AIObservability = () => {
           {showCapabilities && (
             <div className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500">
               {/* Hero Section */}
-              <Card className="bg-gradient-to-br from-primary/20 via-primary/10 to-transparent border-primary/30 overflow-hidden">
+              <Card className="bg-linear-to-br from-primary/20 via-primary/10 to-transparent border-primary/30 overflow-hidden">
                 <CardContent className="pt-8 pb-8">
                   <div className="flex flex-col md:flex-row items-start gap-6">
-                    <div className="p-4 rounded-2xl bg-gradient-to-br from-primary to-primary/80 shadow-lg">
+                    <div className="p-4 rounded-2xl bg-linear-to-br from-primary to-primary/80 shadow-lg">
                       <Bot className="h-12 w-12 text-primary-foreground" />
                     </div>
                     <div className="flex-1">
@@ -628,7 +628,7 @@ const AIObservability = () => {
           )}
 
           {/* Recovery Summary */}
-          <Card className="bg-gradient-to-r from-primary/10 to-green-500/10 border-primary/20">
+          <Card className="bg-linear-to-r from-primary/10 to-green-500/10 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-start gap-3 mb-4">
                 <Sparkles className="h-5 w-5 text-primary mt-0.5" />
@@ -672,7 +672,7 @@ const AIObservability = () => {
 
           {/* Quick Stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/20">
+            <Card className="bg-linear-to-br from-primary/10 to-primary/5 border-primary/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Brain className="h-4 w-4 text-primary" />
@@ -682,7 +682,7 @@ const AIObservability = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-accent/10 to-accent/5 border-accent/20">
+            <Card className="bg-linear-to-br from-accent/10 to-accent/5 border-accent/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Clock className="h-4 w-4 text-accent" />
@@ -692,7 +692,7 @@ const AIObservability = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-green-500/10 to-green-500/5 border-green-500/20">
+            <Card className="bg-linear-to-br from-green-500/10 to-green-500/5 border-green-500/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
@@ -702,7 +702,7 @@ const AIObservability = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-gradient-to-br from-amber-500/10 to-amber-500/5 border-amber-500/20">
+            <Card className="bg-linear-to-br from-amber-500/10 to-amber-500/5 border-amber-500/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Heart className="h-4 w-4 text-amber-500" />

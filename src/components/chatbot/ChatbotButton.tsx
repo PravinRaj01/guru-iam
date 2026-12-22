@@ -23,7 +23,7 @@ const ChatbotButton = ({ onClick, unreadCount = 0, state }: ChatbotButtonProps) 
         "fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full shadow-elegant transition-all duration-300",
         isClosed
           ? "bg-gradient-primary hover:scale-110 shadow-glow"
-          : "bg-card/80 backdrop-blur-sm border-2 border-primary/20 hover:border-primary/40 scale-95"
+          : "bg-card/80 backdrop-blur-xs border-2 border-primary/20 hover:border-primary/40 scale-95"
       )}
       aria-label={t("chatbot.title")}
     >
