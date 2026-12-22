@@ -2,15 +2,15 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
-import { BackgroundProvider } from "./contexts/BackgroundContext";
+import { ThemeProvider } from "./contexts/ThemeContext";
 import { LanguageProvider } from "./contexts/LanguageContext";
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <LanguageProvider>
-      <BackgroundProvider>
+      <ThemeProvider>
         <App />
-      </BackgroundProvider>
+      </ThemeProvider>
     </LanguageProvider>
   </React.StrictMode>
 );

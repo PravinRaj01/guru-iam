@@ -126,7 +126,7 @@ const Progress = () => {
     }).length || 0;
 
   return (
-    <div className="flex-1 bg-gradient-calm min-h-screen">
+    <div className="flex-1 min-h-screen">
       <PageHeader title={t("progress.title")} />
 
       <main className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">

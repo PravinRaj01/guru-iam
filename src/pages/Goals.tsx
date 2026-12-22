@@ -241,7 +241,7 @@ const Goals = () => {
   };
 
   return (
-    <div className="flex-1 bg-gradient-calm min-h-screen">
+    <div className="flex-1 min-h-screen">
       <PageHeader 
         title={t("goals.title")} 
         actions={

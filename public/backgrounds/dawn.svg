@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <!-- Guru built-in background "dawn": soft blurred shapes, no photo. -->
+  <defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="140"/></filter></defs>
+  <rect width="1600" height="1000" fill="#fbf0ea"/>
+  <g filter="url(#b)">
+    <circle cx="250" cy="300" r="380" fill="#f6b8a0"/>
+    <circle cx="1300" cy="250" r="320" fill="#f3d39b"/>
+    <circle cx="dawn0" cy="dawn1" r="300" fill="#f1c6d3"/>
+  </g>
+</svg>
