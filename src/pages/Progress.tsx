@@ -1,7 +1,7 @@
 // Progress (#128): one range filter, then Summary, Mood and urges, Health
 // trends and Patterns. Every chart has one series and one axis; each chart
 // region can switch to a table.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Flame, LineChart as LineChartIcon, Smile, Table2, Target } from "lucide-react";
@@ -46,7 +46,6 @@ const Progress = () => {
   const since = range.start.toISOString();
   const until = range.end.toISOString();
 
-  const rangeRef = useRef<HTMLDivElement>(null);
   const [moodTable, setMoodTable] = useState(false);
   const [healthTable, setHealthTable] = useState(false);
   const [allRelapses, setAllRelapses] = useState(false);
@@ -140,8 +139,8 @@ const Progress = () => {
           <p id="progress-range" className="text-sm font-medium text-muted-foreground">
             {t("progress.rangeLabel")}
           </p>
-          <div ref={rangeRef} role="group" aria-labelledby="progress-range" className={cn(segmentedList, "sm:w-104")} style={segmentedColumns(RANGE_KEYS.length)}>
-            <SegmentedIndicator listRef={rangeRef} active={rangeKey} />
+          <div role="group" aria-labelledby="progress-range" className={cn(segmentedList, "sm:w-104")} style={segmentedColumns(RANGE_KEYS.length)}>
+            <SegmentedIndicator active={rangeKey} />
             {RANGE_KEYS.map((key) => (
               <button
                 key={key}

@@ -39,7 +39,6 @@ const CopingTools = () => {
   const requested = params.get("tab");
   const tab: CopingTab = TABS.some((x) => x.value === requested) ? (requested as CopingTab) : "breathe";
   const setTab = (value: string) => setParams({ tab: value }, { replace: true });
-  const tabsRef = useRef<HTMLDivElement>(null);
   const [breathingActive, setBreathingActive] = useState(false);
   const [breathingPhase, setBreathingPhase] = useState<"inhale" | "hold1" | "exhale" | "hold2">("inhale");
   const [breathingLevel, setBreathingLevel] = useState(4);
@@ -272,8 +271,8 @@ const CopingTools = () => {
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4">
         <Tabs value={tab} onValueChange={setTab} className="space-y-4 sm:space-y-6">
-          <TabsList ref={tabsRef} aria-label={t("coping.tabsLabel")} className={cn(segmentedList, "h-auto grid-cols-3")}>
-            <SegmentedIndicator listRef={tabsRef} active={tab} />
+          <TabsList aria-label={t("coping.tabsLabel")} className={cn(segmentedList, "h-auto grid-cols-3")}>
+            <SegmentedIndicator active={tab} />
             {TABS.map(({ value, labelKey, icon: Icon }) => (
               <TabsTrigger key={value} value={value} className={segmentedItem}>
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />

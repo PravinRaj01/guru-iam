@@ -1,7 +1,7 @@
 // The highlight behind the active item of a segmented bar (#159). It slides to
 // the item instead of jumping, and with `memoryKey` it starts where it was on
 // the last page, so it also slides when a tab is a link to another page.
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { cn } from "@/lib/utils";
 
 interface Box {
@@ -26,9 +26,12 @@ function measureIn(list: HTMLElement): Box | null {
   return { x: inner.left - outer.left - list.clientLeft, y: inner.top - outer.top - list.clientTop, w: inner.width, h: inner.height };
 }
 
+/**
+ * Put it inside the bar, as its first child: it measures the bar through its own
+ * parent. (A ref on the bar isn't set yet when a child's layout effect runs on
+ * mount, so the bar's ref can't be passed in.)
+ */
 interface SegmentedIndicatorProps {
-  /** The bar; the indicator must be its child. */
-  listRef: RefObject<HTMLElement | null>;
   /** Changes when the active item does, such as the path or the tab value. */
   active: unknown;
   /** Remember the spot across pages under this key. */
@@ -37,12 +40,13 @@ interface SegmentedIndicatorProps {
   as?: "span" | "li";
 }
 
-export function SegmentedIndicator({ listRef, active, memoryKey, as: Tag = "span" }: SegmentedIndicatorProps) {
+export function SegmentedIndicator({ active, memoryKey, as: Tag = "span" }: SegmentedIndicatorProps) {
+  const self = useRef<HTMLElement>(null);
   const [box, setBox] = useState<Box | null>(() => (memoryKey ? memory.get(memoryKey) ?? null : null));
   const [animate, setAnimate] = useState(false);
 
   useLayoutEffect(() => {
-    const list = listRef.current;
+    const list = self.current?.parentElement;
     if (!list) return;
     const measure = () => {
       const next = measureIn(list);
@@ -63,11 +67,11 @@ export function SegmentedIndicator({ listRef, active, memoryKey, as: Tag = "span
     return () => cancelAnimationFrame(frame);
     // Runs when the active item changes; box and animate are read, not watched.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, listRef, memoryKey]);
+  }, [active, memoryKey]);
 
   // Labels can wrap differently after a resize or a language change.
   useLayoutEffect(() => {
-    const list = listRef.current;
+    const list = self.current?.parentElement;
     if (!list || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       const next = measureIn(list);
@@ -77,10 +81,12 @@ export function SegmentedIndicator({ listRef, active, memoryKey, as: Tag = "span
     });
     observer.observe(list);
     return () => observer.disconnect();
-  }, [listRef, memoryKey]);
+  }, [memoryKey]);
 
   return (
     <Tag
+      // One ref type for either tag; both are plain HTML elements.
+      ref={self as RefObject<HTMLLIElement & HTMLSpanElement>}
       aria-hidden
       role={Tag === "li" ? "presentation" : undefined}
       className={cn(

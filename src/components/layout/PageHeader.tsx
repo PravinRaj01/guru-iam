@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -27,7 +27,6 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
   const devUnlocked = useDevUnlocked();
   const section = sectionFor(pathname);
   const tabs = section ? visiblePages(section, devUnlocked) : [];
-  const listRef = useRef<HTMLUListElement>(null);
 
   return (
     <div className={cn("mx-auto w-full px-4 pb-2 pt-6 sm:pt-8", className)}>
@@ -44,8 +43,8 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
         // The header remounts with each page, so the pill remembers where it
         // was and slides from there (#159).
         <nav aria-label={t("shell.sectionPages")} className="mt-6">
-          <ul ref={listRef} className={segmentedList} style={segmentedColumns(tabs.length)}>
-            <SegmentedIndicator as="li" listRef={listRef} active={pathname} memoryKey={`section:${section?.id}`} />
+          <ul className={segmentedList} style={segmentedColumns(tabs.length)}>
+            <SegmentedIndicator as="li" active={pathname} memoryKey={`section:${section?.id}`} />
             {tabs.map((page) => {
               const active = page.path === pathname;
               return (
