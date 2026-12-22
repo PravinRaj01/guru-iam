@@ -4,9 +4,10 @@ import { getMyProfile, type NotificationPreferences } from "@/services/profileSe
 import { useQuery } from "@tanstack/react-query";
 import type { ChatbotState } from "@/components/chatbot/ChatbotDrawer";
 
-interface ChatHeadPosition {
+export interface ChatHeadPosition {
   x: number;
-  y: number;
+  /** Distance from the top in px once dragged; null keeps it in the bottom corner (#154). */
+  y: number | null;
   side: "left" | "right";
 }
 
@@ -29,7 +30,7 @@ const ChatHeadContext = createContext<ChatHeadContextType | undefined>(undefined
 
 const DEFAULT_POSITION: ChatHeadPosition = {
   x: 0,
-  y: 300,
+  y: null,
   side: "right"
 };
 
