@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/apiClient";
 import { renderWithApp } from "@/test/renderWithApp";
 import Auth from "./Auth";
 
@@ -56,6 +57,57 @@ describe("Auth", () => {
     expect(signUp).not.toHaveBeenCalled();
     fill("Confirm password", "a-long-password");
     expect(screen.queryByText("The passwords don't match.")).not.toBeInTheDocument();
+  });
+
+  it("drops the space a phone keyboard adds after the email", async () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fill("Email", " member@example.com ");
+    fill("Password", "secret");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // Sign-in has no minimum length, so old 6-character passwords still work.
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("member@example.com", "secret"));
+  });
+
+  it("says in the form when the email and password don't match", async () => {
+    signIn.mockRejectedValue(new ApiError(401, "Invalid email or password", "Invalid email or password"));
+    renderWithApp(<Auth />, { path: "/auth" });
+    fill("Email", "member@example.com");
+    fill("Password", "wrong-password");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That email and password don't match.");
+  });
+
+  it("offers to sign in when the email already has an account", async () => {
+    signUp.mockRejectedValue(new ApiError(409, "already registered", "already registered"));
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    fill("Email", "member@example.com");
+    fill("Password", "a-long-password");
+    fill("Confirm password", "a-long-password");
+    fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This email already has an account.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("member@example.com");
+  });
+
+  it("asks new accounts for 8 characters and doesn't call repeats strong", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(screen.getByText(/At least 8 characters/)).toBeInTheDocument();
+
+    fill("Password", "aaaaaaaaaaaaaaaa");
+    expect(screen.getByText("Weak")).toBeInTheDocument();
+    fill("Password", "a calm river morning");
+    expect(screen.getByText("Strong")).toBeInTheDocument();
+
+    fill("Email", "member@example.com");
+    fill("Password", "seven77");
+    fill("Confirm password", "seven77");
+    fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
   });
 
   it("lets a visitor read it in Tamil before they have an account", () => {

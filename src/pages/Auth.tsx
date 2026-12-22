@@ -3,7 +3,7 @@
 // one column: the header, the tagline, then the form.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { CalendarCheck, Eye, EyeOff, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
+import { AlertCircle, CalendarCheck, Eye, EyeOff, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { setSessionInfo } from "@/hooks/useSessionManager";
 import type { TranslationKey } from "@/i18n";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/services/apiClient";
 
 const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
   { icon: CalendarCheck, text: "auth.point.track" },
@@ -23,6 +24,26 @@ const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
 ];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The same minimum as the backend's sign-up (schemas/auth.py). Sign-in has none,
+// so passwords made under the old 6-character rule still work.
+const PASSWORD_MIN = 8;
+
+// Length matters most; mixing kinds of character and avoiding repeats help.
+// "aaaaaaaaaa" is weak however long it is.
+function passwordStrength(value: string): "weak" | "medium" | "strong" {
+  if (value.length < PASSWORD_MIN || new Set(value).size < 4) return "weak";
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length;
+  const score = Number(value.length >= 12) + Number(value.length >= 16) + Number(kinds >= 2) + Number(kinds >= 3);
+  return score >= 3 ? "strong" : score >= 1 ? "medium" : "weak";
+}
+
+const STRENGTH = {
+  weak: { label: "auth.passwordWeak", color: "text-destructive" },
+  medium: { label: "auth.passwordMedium", color: "text-warning-strong" },
+  strong: { label: "auth.passwordStrong", color: "text-success" },
+} as const;
+
+type FormError = { text: TranslationKey; offerSignIn?: boolean };
 
 function PasswordInput({
   id,
@@ -80,6 +101,8 @@ const Auth = () => {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [confirmError, setConfirmError] = useState("");
+  // What the server said, shown inside the form instead of a passing toast.
+  const [formError, setFormError] = useState<FormError | null>(null);
   const [rememberMe, setRememberMe] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -90,36 +113,39 @@ const Auth = () => {
   const { signIn, signUp } = useAuth();
 
   const validateEmail = (value: string) => {
-    const error = !value ? t("auth.emailRequired") : !EMAIL.test(value) ? t("auth.emailInvalid") : "";
+    const trimmed = value.trim();
+    const error = !trimmed ? t("auth.emailRequired") : !EMAIL.test(trimmed) ? t("auth.emailInvalid") : "";
     setEmailError(error);
     return !error;
   };
 
   const validatePassword = (value: string) => {
-    const error = !value ? t("auth.passwordRequired") : value.length < 6 ? t("auth.passwordShort") : "";
+    const error = !value
+      ? t("auth.passwordRequired")
+      : !isLogin && value.length < PASSWORD_MIN
+        ? t("auth.passwordShort")
+        : "";
     setPasswordError(error);
     return !error;
   };
 
-  const strength =
-    password.length === 0
-      ? null
-      : password.length < 6
-        ? { label: t("auth.passwordWeak"), color: "text-destructive" }
-        : password.length < 10
-          ? { label: t("auth.passwordMedium"), color: "text-warning-strong" }
-          : { label: t("auth.passwordStrong"), color: "text-success" };
+  const strength = password ? STRENGTH[passwordStrength(password)] : null;
 
   const switchMode = () => {
     setIsLogin(!isLogin);
     setEmailError("");
     setPasswordError("");
     setConfirmError("");
+    setFormError(null);
   };
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    const emailOk = validateEmail(email);
+    setFormError(null);
+    // Phone keyboards often add a space after an autocompleted address.
+    const cleanEmail = email.trim();
+    setEmail(cleanEmail);
+    const emailOk = validateEmail(cleanEmail);
     const passwordOk = validatePassword(password);
     if (!emailOk || !passwordOk) return;
 
@@ -132,23 +158,33 @@ const Auth = () => {
     setLoading(true);
     try {
       if (isLogin) {
-        await signIn(email, password);
+        await signIn(cleanEmail, password);
         setSessionInfo(rememberMe);
         toast({ title: t("auth.welcomeBack") });
         navigate(returnTo, { replace: true });
       } else {
         // The backend signs the new account in straight away (no confirmation email).
-        await signUp(email, password, pseudonym);
+        await signUp(cleanEmail, password, pseudonym.trim() || undefined);
         setSessionInfo(true);
         toast({ title: t("auth.accountCreated"), description: t("auth.accountCreatedDesc") });
         setTimeout(() => navigate("/onboarding"), 500);
       }
     } catch (error: unknown) {
-      toast({
-        title: isLogin ? t("auth.signInFailed") : t("auth.signUpFailed"),
-        description: (error instanceof Error && error.message) || t("auth.tryAgain"),
-        variant: "destructive",
-      });
+      if (!(error instanceof ApiError)) {
+        // fetch itself failed: offline, or the API couldn't be reached.
+        setFormError({ text: error instanceof TypeError ? "auth.offline" : "auth.somethingWrong" });
+      } else if (error.status === 401) {
+        setFormError({ text: "auth.wrongCredentials" });
+      } else if (error.status === 409) {
+        setFormError({ text: "auth.emailTaken", offerSignIn: true });
+      } else if (error.status === 429) {
+        setFormError({ text: "auth.tooMany" });
+      } else if (error.status === 422) {
+        // The server's email check is stricter than the pattern above.
+        setEmailError(t("auth.emailInvalid"));
+      } else {
+        setFormError({ text: "auth.somethingWrong" });
+      }
     } finally {
       setLoading(false);
     }
@@ -187,7 +223,11 @@ const Auth = () => {
                       setEmail(e.target.value);
                       if (emailError) validateEmail(e.target.value);
                     }}
-                    onBlur={() => email && validateEmail(email)}
+                    onBlur={() => {
+                      const trimmed = email.trim();
+                      setEmail(trimmed);
+                      if (trimmed) validateEmail(trimmed);
+                    }}
                     aria-invalid={!!emailError || undefined}
                     aria-describedby={emailError ? "email-error" : undefined}
                     className={emailError ? "border-destructive" : ""}
@@ -211,7 +251,7 @@ const Auth = () => {
                     }}
                     onBlur={() => password && validatePassword(password)}
                     invalid={!!passwordError}
-                    describedBy={passwordError ? "password-error" : undefined}
+                    describedBy={passwordError ? "password-error" : !isLogin ? "password-hint" : undefined}
                     autoComplete={isLogin ? "current-password" : "new-password"}
                   />
                   {passwordError && (
@@ -219,9 +259,16 @@ const Auth = () => {
                       {passwordError}
                     </p>
                   )}
-                  {!isLogin && strength && (
-                    <p className={cn("text-sm", strength.color)}>
-                      {t("auth.passwordStrengthLabel")} {strength.label}
+                  {!isLogin && !passwordError && (
+                    <p id="password-hint" className="text-sm text-muted-foreground" aria-live="polite">
+                      {strength ? (
+                        <>
+                          {t("auth.passwordStrengthLabel")}{" "}
+                          <span className={cn("font-medium", strength.color)}>{t(strength.label)}</span>
+                        </>
+                      ) : (
+                        t("auth.passwordHint")
+                      )}
                     </p>
                   )}
                 </div>
@@ -255,6 +302,7 @@ const Auth = () => {
                         autoComplete="nickname"
                         placeholder={t("auth.displayNamePlaceholder")}
                         value={pseudonym}
+                        maxLength={100}
                         onChange={(e) => setPseudonym(e.target.value)}
                       />
                     </div>
@@ -272,6 +320,30 @@ const Auth = () => {
                     <Label htmlFor="rememberMe" className="cursor-pointer text-sm font-medium">
                       {t("auth.rememberMe")}
                     </Label>
+                  </div>
+                )}
+
+                {formError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+                    <p>
+                      {t(formError.text)}
+                      {formError.offerSignIn && (
+                        <>
+                          {" "}
+                          <button
+                            type="button"
+                            onClick={switchMode}
+                            className="rounded-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {t("auth.signInInstead")}
+                          </button>
+                        </>
+                      )}
+                    </p>
                   </div>
                 )}
 
