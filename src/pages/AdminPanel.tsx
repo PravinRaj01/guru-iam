@@ -263,10 +263,10 @@ const AdminPanel = () => {
 
         <Section
           title="Interventions"
-          description={`${(interventionStats?.totalInterventions ?? 0).toLocaleString()} times the coach reached out first, by what set it off.`}
+          description={`${(interventionStats?.totalInterventions ?? 0).toLocaleString()} AI calls where the coach stepped in, in chat or on its own, by kind.`}
           actions={<OpenLink to="/admin/interventions" label="Interventions" />}
         >
-          <RankedBars items={types} shares emptyText="The coach hasn't reached out to anyone yet." />
+          <RankedBars items={types} shares emptyText="The coach hasn't stepped in yet." />
         </Section>
 
         <Section
