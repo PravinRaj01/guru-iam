@@ -9,7 +9,8 @@ from app.services.ai import confirm, output, safety
 from app.services.ai.agent import _system, plain_messages
 from app.services.ai.language import detect_language, prompt_addition, text_language
 from app.services.ai.router import clear_route, heuristic_route
-from app.services.ai.tools.base import match_title, said_by_user
+from app.services.ai.tools.actions import CLOSE_ENOUGH
+from app.services.ai.tools.base import grounding, match_title, said_by_user
 from app.services.ai.tools.registry import TOOLS, ToolUse
 
 
@@ -263,7 +264,7 @@ def test_says_reply_yes(reply: str, says: bool) -> None:
         ('To delete the goal "Run 5k", just reply yes to confirm.', True),
         ("Should I rename it to Morning run? Reply yes.", True),
         ("Balas ya untuk padam matlamat itu.", True),
-        # Creating isn't held, so a yes asked for before it isn't one
+        # A create asked about in the coach's own words runs on the yes: no hold step
         ('Should I add the goal "Run 5k" for 30 days? Reply yes to confirm.', False),
         ("Should I delete it?", False),  # no yes asked for
     ],
@@ -534,3 +535,56 @@ def test_system_prompt_cleans_the_users_own_fields() -> None:
     assert "recovery from gambling" in prompt
     assert "CRISIS" in prompt
     assert "Bahasa Melayu" in prompt
+
+
+# --- creates (#172) ----------------------------------------------------------------
+
+HELD_CREATE = {
+    "tool": "create_goal",
+    "args": {"title": "Run 5k", "target_days": 30},
+    "target_title": "Run 5k (30 days)",
+}
+
+
+@pytest.mark.parametrize(
+    "value, theirs, close",
+    [
+        (
+            "walked to the park when the urge hit",
+            ["Log this: walked to the park when the urge hit"],
+            True,
+        ),
+        ("I walked to the park, and it really helped.", ["walked to the park, it helped"], True),
+        ("Daily 10-minute meditation", ["meditate for 10 minutes every day"], True),
+        ("Maintain 7 days of no porn", ["can we set a goal"], False),
+        ("Took a long walk and felt calmer.", ["can I type it here and you log it for me"], False),
+    ],
+)
+def test_grounding_tells_their_words_from_the_models(
+    value: str, theirs: list[str], close: bool
+) -> None:
+    assert (grounding(value, theirs) >= CLOSE_ENOUGH) is close
+
+
+def test_a_held_create_is_pending_without_an_item() -> None:
+    assert confirm.pending_from([_turn("assistant", "Sure?", {"pending_action": HELD_CREATE})])
+    no_args = {"tool": "create_goal", "target_title": "Run 5k"}
+    assert confirm.pending_from([_turn("assistant", "Sure?", {"pending_action": no_args})]) is None
+    other = {"tool": "complete_goal", "args": {"goal_title": "Run 5k"}}
+    assert confirm.pending_from([_turn("assistant", "Sure?", {"pending_action": other})]) is None
+
+
+@pytest.mark.parametrize("language", ["en", "ms", "ta"])
+@pytest.mark.parametrize("tool", sorted(confirm.CREATING_TOOLS))
+def test_the_apps_question_about_a_create_counts_as_asking(language: str, tool: str) -> None:
+    held = {**HELD_CREATE, "tool": tool}
+    text = confirm.question(held, language)  # type: ignore[arg-type]
+    assert "Run 5k (30 days)" in text
+    assert confirm.asks_to_confirm(text, held)
+
+
+def test_a_yes_counts_for_a_create_only_when_the_question_named_it() -> None:
+    asked = 'Should I add the goal "Run 5k" for 30 days? Reply yes.'
+    assert confirm.asked_about(asked, "create_goal", "Run 5k", {"target_days": 30})
+    assert not confirm.asked_about(asked, "create_goal", "Run 5k", {"target_days": 14})
+    assert not confirm.asked_about("How about Run 5k?", "create_goal", "Run 5k")
