@@ -1,4 +1,5 @@
 import { createPost } from "@/services/communityService";
+import { errorMessage } from "@/lib/errors";
 
 export async function shareMilestone(days: number, isAnonymous: boolean = false) {
   try {
@@ -9,8 +10,8 @@ export async function shareMilestone(days: number, isAnonymous: boolean = false)
     });
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error sharing milestone:", error);
-    return { success: false, error: error.message };
+    return { success: false, error: errorMessage(error) };
   }
 }

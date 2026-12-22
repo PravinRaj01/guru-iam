@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AISuggestionsSkeleton } from "./AISuggestionsSkeleton";
+import { errorMessage } from "@/lib/errors";
 
 interface AISuggestDialogProps {
   open: boolean;
@@ -43,10 +44,10 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
           description: "Try describing your goals more specifically.",
         });
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Failed to generate suggestions",
-        description: error.message || "Unable to connect to AI. Please try again.",
+        description: errorMessage(error, "Unable to connect to AI. Please try again."),
         variant: "destructive",
       });
     } finally {
@@ -78,10 +79,10 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
 
       onGoalCreated();
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Failed to create goal",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }

@@ -42,7 +42,7 @@ const RecentCommunityCard = () => {
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        {recentMilestones.map((milestone: any) => (
+        {recentMilestones.map((milestone) => (
           <div
             key={milestone.id}
             className="flex items-start gap-3 p-3 bg-muted/30 rounded-lg overflow-hidden"

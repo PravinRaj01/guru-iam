@@ -4,6 +4,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { CardHeader, CardContent } from "@/components/ui/card";
 import { Loader2, Send, Sparkles, Minimize2, X, Maximize2, Plus, Trash2, MessageSquare, ChevronDown, Mic, MicOff } from "lucide-react";
 import ChatMessage from "./ChatMessage";
+import type { ChatMessage as ChatMessageRow, Conversation } from "@/services/chatService";
 import QuickActions from "./QuickActions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StorageImage from "@/components/StorageImage";
@@ -33,7 +34,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 interface ChatbotFullViewProps {
-  messages: any[];
+  messages: ChatMessageRow[];
   streamingMessage: string;
   streaming: boolean;
   input: string;
@@ -45,7 +46,7 @@ interface ChatbotFullViewProps {
   onQuickAction: (message: string) => void;
   isLoading: boolean;
   isSidebarMode?: boolean;
-  conversations: any[];
+  conversations: Conversation[];
   currentConversationId: string | null;
   onConversationChange: (id: string) => void;
   onNewConversation: () => void;

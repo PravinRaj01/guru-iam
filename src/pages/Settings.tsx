@@ -3,7 +3,7 @@ import { TimePickerWheel } from "@/components/ui/time-picker-wheel";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { auth } from "@/services/authService";
-import { deleteMyAccount, getMyProfile, resetMyData, updateMyProfile } from "@/services/profileService";
+import { deleteMyAccount, getMyProfile, resetMyData, updateMyProfile, type NotificationPreferences, type PrivacySettings } from "@/services/profileService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { errorMessage } from "@/lib/errors";
 
 const KONAMI_CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 const TAP_THRESHOLD = 10;
@@ -209,13 +210,13 @@ const Settings = () => {
       if (data) {
         setPseudonym(data.pseudonym || "");
         setAddictionType(data.addiction_type || "");
-        const privacy = data.privacy_settings as any;
+        const privacy = data.privacy_settings as PrivacySettings | null;
         if (privacy) {
           setShareJournal(privacy.share_journal || false);
           setShareCheckIns(privacy.share_check_ins || false);
           setShareMilestones(privacy.share_milestones || false);
         }
-        const notifPrefs = (data as any).notification_preferences as any;
+        const notifPrefs = data.notification_preferences as NotificationPreferences | null;
         if (notifPrefs) {
           setDailyReminder(notifPrefs.daily_reminder ?? true);
           setDailyReminderTime(notifPrefs.daily_reminder_time || "09:00");
@@ -268,10 +269,10 @@ const Settings = () => {
         description: t("settings.saveProfile"),
       });
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -310,10 +311,10 @@ const Settings = () => {
         description: t("settings.saveNotifications"),
       });
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -341,10 +342,10 @@ const Settings = () => {
       navigate("/onboarding", { replace: true });
       refetch();
       return data;
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -364,10 +365,10 @@ const Settings = () => {
       });
       
       navigate("/auth");
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {

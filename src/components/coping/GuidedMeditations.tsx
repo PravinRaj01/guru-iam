@@ -138,7 +138,7 @@ export function GuidedMeditations() {
       setMeditationScript(data.script);
       setIsPlaying(true);
       speakMeditation(data.script);
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
         description: "Failed to generate meditation. Please try again.",

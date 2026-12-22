@@ -58,7 +58,7 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
           setAiTrigger(null);
           setAiStrategies([]);
         }
-      } catch (error: any) {
+      } catch (error) {
         console.error("Error calling detect-triggers:", error);
       } finally {
         setLoading(false);

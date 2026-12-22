@@ -9,6 +9,7 @@ import { Share2, Loader2 } from "lucide-react";
 import { ApiError } from "@/services/apiClient";
 import { createPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
+import { errorMessage } from "@/lib/errors";
 
 interface ShareMilestoneDialogProps {
   open: boolean;
@@ -48,11 +49,11 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
       queryClient.invalidateQueries({ queryKey: ["recent-community"] });
       onShared?.();
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
         title: refused ? "Content not allowed" : "Failed to share",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {

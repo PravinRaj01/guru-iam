@@ -1,4 +1,4 @@
-import { Home, Heart, BookOpen, Target, Activity, TrendingUp, Settings, Trophy, Users, X, Watch, Brain, Bot, Menu } from "lucide-react";
+import { Home, Heart, BookOpen, Target, Activity, TrendingUp, Settings, Trophy, Users, X, Watch, Brain, Bot, Menu, type LucideIcon } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import {
 
 import type { TranslationKey } from "@/i18n/en";
 
-const allMenuItems: Array<{ titleKey: TranslationKey; title: string; url: string; icon: any }> = [
+const allMenuItems: Array<{ titleKey: TranslationKey; title: string; url: string; icon: LucideIcon }> = [
   { titleKey: "nav.dashboard", title: "Dashboard", url: "/", icon: Home },
   { titleKey: "nav.checkIn", title: "Check In", url: "/check-in", icon: Heart },
   { titleKey: "nav.journal", title: "Journal", url: "/journal", icon: BookOpen },

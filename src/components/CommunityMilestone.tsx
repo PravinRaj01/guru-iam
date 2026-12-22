@@ -4,6 +4,7 @@ import { Trophy, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
 import { createPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
+import { errorMessage } from "@/lib/errors";
 
 interface CommunityMilestoneProps {
   days: number;
@@ -30,10 +31,10 @@ export function CommunityMilestone({ days, isAnonymous = false }: CommunityMiles
         title: "Support given! 💪",
         description: "Your encouragement means a lot to the community.",
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }

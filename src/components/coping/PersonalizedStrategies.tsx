@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { BrainCircuit, Sparkles, ChevronRight } from "lucide-react";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
+import { errorMessage } from "@/lib/errors";
 
 interface Strategy {
   title: string;
@@ -34,10 +35,10 @@ export function PersonalizedStrategies() {
       const data = await suggestCopingStrategies(situation);
       setStrategies(data.strategies || []);
       setSituation("");
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error generating strategies",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {

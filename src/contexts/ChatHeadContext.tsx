@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { auth } from "@/services/authService";
-import { getMyProfile } from "@/services/profileService";
+import { getMyProfile, type NotificationPreferences } from "@/services/profileService";
 import { useQuery } from "@tanstack/react-query";
 
 interface ChatHeadPosition {
@@ -58,7 +58,7 @@ export const ChatHeadProvider = ({ children }: { children: ReactNode }) => {
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
-  const isEnabled = (profile?.notification_preferences as any)?.chat_head_enabled ?? false;
+  const isEnabled = (profile?.notification_preferences as NotificationPreferences | null | undefined)?.chat_head_enabled ?? false;
 
   const setPosition = (pos: ChatHeadPosition) => {
     setPositionState(pos);
