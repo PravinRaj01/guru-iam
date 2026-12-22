@@ -57,14 +57,14 @@ const AdminLoader = () => (
 // when a member has hidden the head, for example from a proactive check-in.
 const ChatHeadOverlay = () => {
   const location = useLocation();
-  const { isEnabled, chatState, setChatState } = useChatHead();
+  const { isEnabled, chatState, setChatState, position } = useChatHead();
 
   if (location.pathname === "/ai-agent") return null;
 
   return (
     <>
       {isEnabled && <FloatingChatHead />}
-      <ChatbotDrawer state={chatState} onStateChange={setChatState} />
+      <ChatbotDrawer state={chatState} onStateChange={setChatState} side={position.side} />
     </>
   );
 };
