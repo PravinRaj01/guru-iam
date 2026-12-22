@@ -238,7 +238,7 @@ export const ta: Record<TranslationKey, string> = {
   "settings.signOut": "வெளியேறு",
 
   // Auth
-  "auth.tagline": "உங்கள் மீட்பு பயணம் இங்கே தொடங்குகிறது",
+  "auth.tagline": "நீங்கள் விரும்பும் நபராக மாறுங்கள்.",
   "auth.email": "மின்னஞ்சல்",
   "auth.emailPlaceholder": "ungal@email.com",
   "auth.password": "கடவுச்சொல்",

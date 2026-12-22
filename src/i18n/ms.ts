@@ -238,7 +238,7 @@ export const ms: Record<TranslationKey, string> = {
   "settings.signOut": "Log Keluar",
 
   // Auth
-  "auth.tagline": "Perjalanan pemulihan anda bermula di sini",
+  "auth.tagline": "Jadilah diri yang anda inginkan.",
   "auth.email": "Emel",
   "auth.emailPlaceholder": "emel@anda.com",
   "auth.password": "Kata Laluan",

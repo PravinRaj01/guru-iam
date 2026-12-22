@@ -236,7 +236,7 @@ export const en = {
   "settings.signOut": "Sign Out",
 
   // Auth
-  "auth.tagline": "Your recovery journey starts here",
+  "auth.tagline": "Become who you want to be.",
   "auth.email": "Email",
   "auth.emailPlaceholder": "your@email.com",
   "auth.password": "Password",

@@ -109,7 +109,7 @@ const Auth = () => {
             <StorageImage bucket="logos" path="logo.webp" alt="Guru" className="h-20 w-20" />
           </div>
           <h1 className="text-2xl font-alfa-slab text-teal-600">guru.</h1>
-          <p className="text-muted-foreground text-neutral-300">{t("auth.tagline")}</p>
+          <p className="text-muted-foreground">{t("auth.tagline")}</p>
         </div>
 
         <form onSubmit={handleAuth} className="space-y-6">
