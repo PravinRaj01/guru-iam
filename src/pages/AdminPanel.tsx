@@ -1,10 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -15,34 +14,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { MetricCard } from "@/components/blocks/MetricCard";
+import { RankedBars } from "@/components/blocks/RankedBars";
+import { Section } from "@/components/blocks/Section";
 import { apiClient } from "@/services/apiClient";
 import { useAdminPanelRealtime } from "@/hooks/useAdminRealtime";
-import { 
-  Users, 
-  Activity, 
-  Bot, 
-  Clock, 
-  TrendingUp, 
+import {
+  Activity,
   AlertTriangle,
-  Wrench,
-  Sparkles,
-  Shield,
-  BarChart3,
-  Radio,
+  ArrowRight,
   Bell,
-  Loader2,
+  BookOpen,
+  Bot,
   CheckCircle2,
-  XCircle
+  Loader2,
+  Shield,
+  Target,
+  Users,
+  XCircle,
 } from "lucide-react";
 
 /**
- * Admin Panel - Privacy-Safe Opik Dashboard
- * 
- * FEATURES:
- * - Real-time WebSocket updates
- * - Aggregated usage statistics
- * - AI performance metrics
- * - Mobile/tablet responsive layout
+ * The admin dashboard (#133): totals across every member, counted on the
+ * server, then the AI coach, errors, interventions and tools, each linking to
+ * its own page. No one's entries or messages reach this screen.
  */
 
 interface AdminUsageStats {
@@ -196,330 +192,209 @@ const AdminPanel = () => {
 
   const isLoading = statsLoading || aiLoading;
 
+  const tools = Object.entries(aiMetrics?.toolUsage ?? {}).map(([name, value]) => ({ name, value }));
+  const types = Object.entries(interventionStats?.typeBreakdown ?? {}).map(([name, value]) => ({
+    name: name.replace(/_/g, " "),
+    value,
+  }));
+  const errors = recentErrors?.slice(0, 5) ?? [];
+
   return (
-    <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-primary/10">
-            <Shield className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold">Admin Dashboard</h1>
-            <p className="text-muted-foreground text-xs sm:text-sm">Privacy-safe Opik analytics</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-success animate-pulse" />
-            <span className="text-xs">Live</span>
-          </Badge>
-          <Badge variant="outline" className="flex items-center gap-1">
-            <Sparkles className="h-3 w-3" />
-            <span className="text-xs sm:text-sm">Aggregated Only</span>
-          </Badge>
-        </div>
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <AdminPageHeader
+        icon={Shield}
+        title="Admin dashboard"
+        description="Totals across every member, counted on the server. No one's entries or messages are shown here."
+      />
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <MetricCard icon={Users} label="Members" value={usageStats?.totalUsers.toLocaleString()} loading={isLoading} />
+        <MetricCard icon={Activity} label="Check-ins" value={usageStats?.totalCheckIns.toLocaleString()} loading={isLoading} tone="green" />
+        <MetricCard icon={Target} label="Goals" value={usageStats?.totalGoals.toLocaleString()} loading={isLoading} tone="amber" />
+        <MetricCard icon={BookOpen} label="Journal entries" value={usageStats?.totalJournals.toLocaleString()} loading={isLoading} tone="violet" />
+        <MetricCard icon={Bot} label="AI calls" value={usageStats?.totalAiCalls.toLocaleString()} loading={isLoading} tone="blue" to="/admin/ai-analytics" />
       </div>
 
-      {/* Overview Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-4">
-        <StatCard title="Total Users" value={usageStats?.totalUsers || 0} icon={Users} loading={isLoading} />
-        <StatCard title="Check-ins" value={usageStats?.totalCheckIns || 0} icon={Activity} loading={isLoading} />
-        <StatCard title="Goals" value={usageStats?.totalGoals || 0} icon={TrendingUp} loading={isLoading} />
-        <StatCard title="Journals" value={usageStats?.totalJournals || 0} icon={BarChart3} loading={isLoading} />
-        <StatCard title="AI Calls" value={usageStats?.totalAiCalls || 0} icon={Bot} loading={isLoading} />
-      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section
+          title="AI coach"
+          description="How fast the coach answers and how often a call fails, over every call."
+          actions={<OpenLink to="/admin/ai-analytics" label="AI analytics" />}
+        >
+          <dl className="grid grid-cols-2 gap-3">
+            <Figure label="Average response" value={`${(aiMetrics?.avgResponseTime ?? 0).toLocaleString()} ms`} loading={isLoading} />
+            <Figure label="Error rate" value={`${aiMetrics?.errorRate ?? 0}%`} loading={isLoading} />
+            <Figure label="Calls today" value={(aiMetrics?.callsToday ?? 0).toLocaleString()} loading={isLoading} />
+            <Figure label="Calls this week" value={(aiMetrics?.callsThisWeek ?? 0).toLocaleString()} loading={isLoading} />
+          </dl>
+        </Section>
 
-      {/* AI Performance */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bot className="h-5 w-5" />
-              AI Performance
-            </CardTitle>
-            <CardDescription>Real-time AI Coach metrics</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3 rounded-lg bg-muted/50">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Clock className="h-4 w-4" />
-                  Avg Response
-                </div>
-                <p className="text-2xl font-bold mt-1">
-                  {isLoading ? <Skeleton className="h-8 w-20" /> : `${aiMetrics?.avgResponseTime || 0}ms`}
-                </p>
-              </div>
-              <div className="p-3 rounded-lg bg-muted/50">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <AlertTriangle className="h-4 w-4" />
-                  Error Rate
-                </div>
-                <p className="text-2xl font-bold mt-1">
-                  {isLoading ? <Skeleton className="h-8 w-16" /> : `${aiMetrics?.errorRate || 0}%`}
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3 rounded-lg bg-primary/5 border border-primary/20">
-                <p className="text-sm text-muted-foreground">Today</p>
-                <p className="text-xl font-semibold">{aiMetrics?.callsToday || 0} calls</p>
-              </div>
-              <div className="p-3 rounded-lg bg-primary/5 border border-primary/20">
-                <p className="text-sm text-muted-foreground">This Week</p>
-                <p className="text-xl font-semibold">{aiMetrics?.callsThisWeek || 0} calls</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wrench className="h-5 w-5" />
-              Tool Usage Analytics
-            </CardTitle>
-            <CardDescription>Most used AI tools</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[200px]">
-              {isLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3, 4, 5].map(i => (
-                    <Skeleton key={i} className="h-8 w-full" />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {Object.entries(aiMetrics?.toolUsage || {})
-                    .sort(([, a], [, b]) => (b as number) - (a as number))
-                    .map(([tool, count]) => (
-                      <div key={tool} className="flex items-center justify-between p-2 rounded bg-muted/30">
-                        <span className="text-sm font-mono">{tool}</span>
-                        <Badge variant="secondary">{count as number}</Badge>
-                      </div>
-                    ))}
-                  {Object.keys(aiMetrics?.toolUsage || {}).length === 0 && (
-                    <p className="text-sm text-muted-foreground text-center py-4">
-                      No tool usage data yet
+        <Section
+          title="Recent errors"
+          description="The latest failed AI calls: the function and its technical message only."
+          actions={<OpenLink to="/admin/errors" label="Error logs" />}
+        >
+          {errors.length > 0 ? (
+            <ul className="divide-y">
+              {errors.map((error, i) => (
+                <li key={i} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge variant="outline" className="font-mono text-xs">{error.function_name}</Badge>
+                      <time className="text-xs text-muted-foreground" dateTime={error.created_at}>
+                        {new Date(error.created_at).toLocaleString()}
+                      </time>
+                    </div>
+                    <p className="mt-1 truncate font-mono text-xs text-muted-foreground" title={error.error_message}>
+                      {error.error_message}
                     </p>
-                  )}
-                </div>
-              )}
-            </ScrollArea>
-          </CardContent>
-        </Card>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+              <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
+              No recent errors.
+            </p>
+          )}
+        </Section>
+
+        <Section
+          title="Interventions"
+          description={`${(interventionStats?.totalInterventions ?? 0).toLocaleString()} times the coach reached out first, by what set it off.`}
+          actions={<OpenLink to="/admin/interventions" label="Interventions" />}
+        >
+          <RankedBars items={types} shares emptyText="The coach hasn't reached out to anyone yet." />
+        </Section>
+
+        <Section
+          title="Most used tools"
+          description="The tools the coach called most, over every call."
+          actions={<OpenLink to="/admin/ai-analytics" label="AI analytics" />}
+        >
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3, 4].map((i) => (
+                <Skeleton key={i} className="h-5 w-full" />
+              ))}
+            </div>
+          ) : (
+            <RankedBars items={tools.sort((a, b) => b.value - a.value).slice(0, 7)} emptyText="The coach hasn't used a tool yet." />
+          )}
+        </Section>
       </div>
 
-      {/* Test Notifications & Interventions */}
-      <div className="grid md:grid-cols-2 gap-6">
-        {/* Test Notifications Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bell className="h-5 w-5" />
-              Test Notifications
-            </CardTitle>
-            <CardDescription>
-              Sends a fixed test message to one user's device. Only users with notifications on
-              can get it.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="push-test-user" className="text-sm font-medium">
-                User
-              </label>
-              <Select
-                value={selectedUser ? selectedUserId : ""}
-                onValueChange={(id) => {
-                  setSelectedUserId(id);
-                  setNotificationResult(null);
-                }}
-              >
-                <SelectTrigger id="push-test-user">
-                  <SelectValue placeholder={pushUsersLoading ? "Loading users…" : "Choose a user…"} />
-                </SelectTrigger>
-                <SelectContent>
+      <Section
+        title="Test notification"
+        description="Sends a fixed test message to one member's device, to check notifications work. Only members with notifications on can get it."
+      >
+        <div className="max-w-md space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="push-test-user" className="text-sm font-medium">
+              Member
+            </label>
+            <Select
+              value={selectedUser ? selectedUserId : ""}
+              onValueChange={(id) => {
+                setSelectedUserId(id);
+                setNotificationResult(null);
+              }}
+            >
+              <SelectTrigger id="push-test-user">
+                <SelectValue placeholder={pushUsersLoading ? "Loading members…" : "Choose a member…"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectLabel>Notifications on ({usersOn.length})</SelectLabel>
+                  {usersOn.map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {displayName(user)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+                {usersOff.length > 0 && (
                   <SelectGroup>
-                    <SelectLabel>Notifications on ({usersOn.length})</SelectLabel>
-                    {usersOn.map((user) => (
-                      <SelectItem key={user.id} value={user.id}>
+                    <SelectLabel>Notifications off ({usersOff.length})</SelectLabel>
+                    {usersOff.map((user) => (
+                      <SelectItem key={user.id} value={user.id} disabled>
                         {displayName(user)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
-                  {usersOff.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Notifications off ({usersOff.length})</SelectLabel>
-                      {usersOff.map((user) => (
-                        <SelectItem key={user.id} value={user.id} disabled>
-                          {displayName(user)}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  )}
-                </SelectContent>
-              </Select>
-              {pushUsersFailed && (
-                <p className="text-sm text-destructive">
-                  Couldn't load the user list.{" "}
-                  <button type="button" className="underline" onClick={() => refetchPushUsers()}>
-                    Try again
-                  </button>
-                </p>
-              )}
-              {!pushUsersLoading && !pushUsersFailed && usersOn.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  No one has notifications on yet, so there's no one to send a test to.
-                </p>
-              )}
-            </div>
-
-            <Button
-              onClick={handleSendTestNotification}
-              disabled={!selectedUser || sendingNotification}
-              className="w-full"
-            >
-              {sendingNotification ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Sending…
-                </>
-              ) : (
-                <>
-                  <Bell className="h-4 w-4 mr-2" />
-                  {selectedUser ? `Send test to ${displayName(selectedUser)}` : "Send test notification"}
-                </>
-              )}
-            </Button>
-
-            {notificationResult && (
-              <div
-                role="status"
-                className={`flex items-start gap-2 p-3 rounded-lg text-sm border ${
-                  notificationResult.success
-                    ? "bg-success/10 text-success border-success/20"
-                    : "bg-destructive/10 text-destructive border-destructive/20"
-                }`}
-              >
-                {notificationResult.success ? (
-                  <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" />
-                ) : (
-                  <XCircle className="h-4 w-4 mt-0.5 shrink-0" />
                 )}
-                <span>{notificationResult.message}</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Interventions Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="h-5 w-5" />
-              Crisis Interventions
-            </CardTitle>
-            <CardDescription>Anonymized intervention tracking</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="text-center py-4">
-              <p className="text-4xl font-bold text-primary">
-                {interventionStats?.totalInterventions || 0}
+              </SelectContent>
+            </Select>
+            {pushUsersFailed && (
+              <p className="text-sm text-destructive">
+                Couldn't load the member list.{" "}
+                <button type="button" className="underline" onClick={() => refetchPushUsers()}>
+                  Try again
+                </button>
               </p>
-              <p className="text-sm text-muted-foreground mt-1">Total Interventions</p>
-            </div>
-            <div className="space-y-2 mt-4">
-              {Object.entries(interventionStats?.typeBreakdown || {}).map(([type, count]) => (
-                <div key={type} className="flex items-center justify-between p-2 rounded bg-muted/30">
-                  <span className="text-sm capitalize">{type.replace(/_/g, " ")}</span>
-                  <Badge variant="outline">{count as number}</Badge>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Recent Errors
-            </CardTitle>
-            <CardDescription>Technical errors only (no user data)</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[200px]">
-              {recentErrors && recentErrors.length > 0 ? (
-                <div className="space-y-2">
-                  {recentErrors.map((error, i) => (
-                    <div key={i} className="p-2 rounded bg-destructive/5 border border-destructive/20 text-sm">
-                      <div className="flex items-center justify-between mb-1">
-                        <Badge variant="outline" className="text-xs">{error.function_name}</Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(error.created_at).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <p className="text-destructive font-mono text-xs truncate">
-                        {error.error_message}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground text-center py-4">
-                  🎉 No recent errors
-                </p>
-              )}
-            </ScrollArea>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Privacy Notice */}
-      <Card className="bg-muted/30 border-dashed">
-        <CardContent className="py-4">
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <Shield className="h-5 w-5 text-primary" />
-            <div>
-              <strong>Privacy Notice:</strong> This dashboard only displays aggregated, anonymized data. 
-              No individual user information, conversations, or personal recovery details are shown.
-            </div>
+            )}
+            {!pushUsersLoading && !pushUsersFailed && usersOn.length === 0 && (
+              <p className="text-sm text-muted-foreground">No one has notifications on yet, so there's no one to send a test to.</p>
+            )}
           </div>
-        </CardContent>
-      </Card>
+
+          <Button onClick={handleSendTestNotification} disabled={!selectedUser || sendingNotification} className="min-h-11 w-full">
+            {sendingNotification ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                Sending…
+              </>
+            ) : (
+              <>
+                <Bell className="mr-2 h-4 w-4" aria-hidden />
+                {selectedUser ? `Send test to ${displayName(selectedUser)}` : "Send test notification"}
+              </>
+            )}
+          </Button>
+
+          {notificationResult && (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                notificationResult.success
+                  ? "border-success/20 bg-success/10 text-success"
+                  : "border-destructive/20 bg-destructive/10 text-destructive"
+              }`}
+            >
+              {notificationResult.success ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              ) : (
+                <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              )}
+              <span>{notificationResult.message}</span>
+            </div>
+          )}
+        </div>
+      </Section>
     </div>
   );
 };
 
-// Stat Card Component
-function StatCard({ 
-  title, 
-  value, 
-  icon: Icon, 
-  loading 
-}: { 
-  title: string; 
-  value: number; 
-  icon: React.ComponentType<{ className?: string }>; 
-  loading: boolean;
-}) {
+/** A link to the page with the detail, in a section's heading row. */
+function OpenLink({ to, label }: { to: string; label: string }) {
   return (
-    <Card>
-      <CardContent className="pt-4">
-        <div className="flex items-center gap-2 text-muted-foreground mb-2">
-          <Icon className="h-4 w-4" />
-          <span className="text-sm">{title}</span>
-        </div>
-        {loading ? (
-          <Skeleton className="h-8 w-20" />
-        ) : (
-          <p className="text-2xl font-bold">{value.toLocaleString()}</p>
-        )}
-      </CardContent>
-    </Card>
+    <Button asChild variant="ghost" size="sm" className="min-h-9">
+      <Link to={to}>
+        {label}
+        <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
+      </Link>
+    </Button>
+  );
+}
+
+/** One small figure inside a section. */
+function Figure({ label, value, loading }: { label: string; value: string; loading: boolean }) {
+  return (
+    <div className="rounded-lg bg-muted/50 p-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-1 text-2xl font-semibold tabular-nums">{loading ? <Skeleton className="h-8 w-20" /> : value}</dd>
+    </div>
   );
 }
 
