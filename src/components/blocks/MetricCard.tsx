@@ -11,7 +11,12 @@ import { BlockActionButton, type BlockAction } from "./EmptyState";
 
 export type MetricTrend =
   /** Values over time, oldest first; drawn as a line in the brand colour. */
-  | { kind: "sparkline"; points: number[] }
+  | {
+      kind: "sparkline";
+      points: number[];
+      /** How a value is read out, such as a mood score as "Good"; plain numbers otherwise. */
+      format?: (value: number) => string;
+    }
   /** One dot a day, oldest first: filled when the day counts (a check-in, a goal met). */
   | { kind: "dots"; days: boolean[] };
 
@@ -31,7 +36,7 @@ interface MetricCardProps {
   className?: string;
 }
 
-function Sparkline({ points }: { points: number[] }) {
+function Sparkline({ points, format = String }: { points: number[]; format?: (value: number) => string }) {
   const { t } = useLanguage();
   if (points.length < 2) return null;
   const min = Math.min(...points);
@@ -39,7 +44,7 @@ function Sparkline({ points }: { points: number[] }) {
   const span = max - min || 1;
   // 2 px of room top and bottom so the 2 px line isn't clipped.
   const coords = points.map((p, i) => `${(i / (points.length - 1)) * 100},${30 - ((p - min) / span) * 28}`).join(" ");
-  const label = fill(t("blocks.trend"), { first: points[0], last: points[points.length - 1] });
+  const label = fill(t("blocks.trend"), { first: format(points[0]), last: format(points[points.length - 1]) });
   return (
     <svg role="img" aria-label={label} viewBox="0 0 100 32" preserveAspectRatio="none" className="h-8 w-full overflow-visible">
       <polyline
@@ -101,7 +106,7 @@ export function MetricCard({ icon: Icon, label, value, unit, caption, trend, to,
             </p>
             {caption && <p className="mt-1 text-caption text-muted-foreground">{caption}</p>}
           </div>
-          {trend?.kind === "sparkline" && <Sparkline points={trend.points} />}
+          {trend?.kind === "sparkline" && <Sparkline points={trend.points} format={trend.format} />}
           {trend?.kind === "dots" && <Dots days={trend.days} />}
         </>
       ) : (

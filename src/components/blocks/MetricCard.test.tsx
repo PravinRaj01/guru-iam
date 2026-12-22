@@ -21,6 +21,14 @@ describe("MetricCard", () => {
     expect(screen.getByRole("img", { name: "Trend: 6 to 7.2" })).toBeInTheDocument();
   });
 
+  it("reads sparkline values the way the card formats them", () => {
+    const names = ["", "Difficult", "Struggling", "Okay", "Good", "Great"];
+    renderWithApp(
+      <MetricCard icon={Moon} label="Mood" value="Good" trend={{ kind: "sparkline", points: [3, 2, 4], format: (n) => names[n] }} />,
+    );
+    expect(screen.getByRole("img", { name: "Trend: Okay to Good" })).toBeInTheDocument();
+  });
+
   it("shows the dots' count", () => {
     renderWithApp(
       <MetricCard icon={Flame} label="Check-ins" value={5} trend={{ kind: "dots", days: [true, true, false, true, true, true, false] }} />,

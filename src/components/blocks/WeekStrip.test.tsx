@@ -38,5 +38,7 @@ describe("WeekStrip", () => {
     expect(next).toBeEnabled();
     fireEvent.click(next);
     expect(next).toBeDisabled();
+    // Focus stays on the strip instead of falling to the page.
+    expect(screen.getByRole("button", { name: "Previous week" })).toHaveFocus();
   });
 });

@@ -1,7 +1,7 @@
 // Seven days, Monday first, each with its check-in mood (DESIGN_PLAN.md §6).
 // The arrows move a week at a time, never past this week; tapping a day hands
 // its date to the page.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { addDays, addWeeks, isAfter, isSameDay, startOfDay, startOfWeek } from "date-fns";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export function WeekStrip({ checkIns, onSelectDay, selected, onWeekChange, today
   const locale = dateLocales[language];
   const today = startOfDay(todayProp ?? new Date());
   const [weeksBack, setWeeksBack] = useState(0);
+  const prevRef = useRef<HTMLButtonElement>(null);
 
   const moods = useMemo(() => {
     const byDay = new Map<string, string>();
@@ -53,13 +54,15 @@ export function WeekStrip({ checkIns, onSelectDay, selected, onWeekChange, today
   const move = (by: number) => {
     const next = Math.max(0, weeksBack + by);
     setWeeksBack(next);
+    // Next disables itself on this week; keep keyboard focus on the strip.
+    if (next === 0) prevRef.current?.focus();
     onWeekChange?.(addWeeks(startOfWeek(today, { weekStartsOn: 1 }), -next));
   };
 
   return (
     <div className={cn("rounded-lg border bg-card p-3 shadow-soft sm:p-4", className)}>
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => move(1)} aria-label={t("blocks.weekPrev")}>
+        <Button ref={prevRef} variant="ghost" size="icon" className="h-11 w-11" onClick={() => move(1)} aria-label={t("blocks.weekPrev")}>
           <ChevronLeft className="h-5 w-5" aria-hidden />
         </Button>
         <p className="text-sm font-medium" aria-live="polite">
