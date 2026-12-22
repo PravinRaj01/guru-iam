@@ -28,6 +28,7 @@ from app.models.recovery import CheckIn
 async def stats_for(db: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
     """The user's totals for each rule, also shown on the Achievements page
     as progress towards what isn't earned yet (#128)."""
+
     async def count(model, *conditions) -> int:  # noqa: ANN001
         query = select(func.count()).select_from(model).where(model.user_id == user_id, *conditions)
         return (await db.scalar(query)) or 0
