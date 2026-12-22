@@ -3,7 +3,10 @@
 // the author sits under `public_profiles`, as the old join named it.
 import { apiClient } from "@/services/apiClient";
 
-export type PostType = "milestone" | "milestone_share" | "support_given";
+export type PostType = "milestone" | "milestone_share" | "support_given" | "goal_completed";
+
+/** What the feed shows: day milestones and finished goals members shared (#185). */
+export const CELEBRATIONS: readonly PostType[] = ["milestone", "goal_completed"];
 
 export interface CommunityPost {
   id: string;
@@ -42,7 +45,7 @@ export const COMMUNITY_POLL_MS = 15_000;
 /** Newest first unless `sort` says otherwise. `since` is an inclusive ISO time. */
 export const listPosts = (
   options: {
-    type?: PostType;
+    type?: PostType | readonly PostType[];
     mine?: boolean;
     since?: string;
     sort?: "recent" | "loves" | "comments";

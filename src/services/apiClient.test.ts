@@ -43,6 +43,15 @@ describe("apiClient", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/v1/logs?days=7");
   });
 
+  it("repeats a key for a list value", async () => {
+    const fetchMock = reply(200, []);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiClient.get("/posts", { auth: false, params: { type: ["milestone", "goal_completed"], limit: 3 } });
+
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/api/v1/posts?type=milestone&type=goal_completed&limit=3");
+  });
+
   it("returns null for an empty reply", async () => {
     vi.stubGlobal("fetch", reply(204));
     await expect(apiClient.delete("/things/1", { auth: false })).resolves.toBeNull();

@@ -13,6 +13,7 @@ vi.mock("@/components/community/ShareMilestoneDialog", () => ({
 vi.mock("@/components/community/MilestoneCard", () => ({ default: ({ milestone }: { milestone: string }) => <article>{milestone}</article> }));
 vi.mock("@/services/communityService", () => ({
   COMMUNITY_POLL_MS: 15_000,
+  CELEBRATIONS: ["milestone", "goal_completed"],
   listPosts: vi.fn(),
   getCommunityStats: async () => ({ total_members: 1240, online_members: 7, milestones_this_week: 18, loves_this_week: 96, comments_this_week: 31 }),
   sendHeartbeat: async () => undefined,

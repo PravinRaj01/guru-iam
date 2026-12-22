@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -16,13 +16,20 @@ import { fill } from "@/i18n";
 interface ShareMilestoneDialogProps {
   open: boolean;
   onClose: () => void;
-  daysSober: number;
+  daysSober?: number;
+  /** Share a finished goal instead of a day count (#185). */
+  goal?: string;
+  /** Where the anonymous switch starts each time the dialog opens. */
+  defaultAnonymous?: boolean;
   onShared?: () => void;
 }
 
-const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMilestoneDialogProps) => {
+const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnonymous = false, onShared }: ShareMilestoneDialogProps) => {
   const [message, setMessage] = useState("");
-  const [anonymous, setAnonymous] = useState(false);
+  const [anonymous, setAnonymous] = useState(defaultAnonymous);
+  useEffect(() => {
+    if (open) setAnonymous(defaultAnonymous);
+  }, [open, defaultAnonymous]);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -36,13 +43,15 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
     try {
       // The server moderates the post and refuses it with a 422.
       await createPost({
-        type: "milestone",
-        message: message.trim() || fill(t("community.share.default"), { days: daysSober }),
+        type: goal ? "goal_completed" : "milestone",
+        message:
+          message.trim() ||
+          (goal ? fill(t("community.shareGoal.default"), { goal }) : fill(t("community.share.default"), { days: daysSober })),
         anonymous,
       });
 
       toast({
-        title: t("community.share.done"),
+        title: t(goal ? "community.shareGoal.done" : "community.share.done"),
         description: t("community.share.doneDesc"),
       });
 
@@ -70,9 +79,11 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Share2 className="h-5 w-5 text-primary" />
-            {t("community.share.title")}
+            {t(goal ? "community.shareGoal.title" : "community.share.title")}
           </DialogTitle>
-          <DialogDescription>{fill(t("community.share.desc"), { days: daysSober })}</DialogDescription>
+          <DialogDescription>
+            {goal ? fill(t("community.shareGoal.desc"), { goal }) : fill(t("community.share.desc"), { days: daysSober })}
+          </DialogDescription>
         </DialogHeader>
         
         <div className="space-y-4">
@@ -135,7 +146,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober, onShared }: ShareMiles
               ) : (
                 <>
                   <Share2 className="h-4 w-4 mr-2" />
-                  {t("community.share.submit")}
+                  {t(goal ? "community.shareGoal.submit" : "community.share.submit")}
                 </>
               )}
             </Button>

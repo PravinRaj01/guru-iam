@@ -48,6 +48,22 @@ describe("coping cards in Tamil (#181)", () => {
     expect(screen.queryByText("The spoken guide is in English.")).not.toBeInTheDocument();
   });
 
+  it("starts a meditation from a real button, with View script outside it (#187)", async () => {
+    renderWithApp(<GuidedMeditations />);
+    const play = screen.getByRole("button", { name: "Play: Body scan relaxation" });
+    expect(play.tagName).toBe("BUTTON");
+    expect(play).toHaveAccessibleDescription(/Release tension/);
+
+    play.focus();
+    expect(play).toHaveFocus();
+    fireEvent.click(play);
+    await waitFor(() =>
+      expect(generateMeditation).toHaveBeenCalledWith(expect.objectContaining({ title: "Body Scan Relaxation" })),
+    );
+    const script = await screen.findByRole("button", { name: "View script" });
+    expect(play).not.toContainElement(script);
+  });
+
   it("shows the strategy form in Tamil", () => {
     renderWithApp(<PersonalizedStrategies />, { language: "ta" });
     expect(screen.getByRole("textbox", { name: "உங்கள் சூழ்நிலைக்கான உத்திகள்" })).toHaveAttribute(

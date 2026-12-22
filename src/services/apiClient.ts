@@ -191,7 +191,8 @@ export const getValidSession = async (): Promise<Session | null> => {
 // Requests
 
 interface RequestOptions {
-  params?: Record<string, string | number | boolean | undefined>;
+  /** A list repeats the key (?type=a&type=b). */
+  params?: Record<string, string | number | boolean | readonly string[] | undefined>;
   signal?: AbortSignal;
   // false for the auth routes that must not carry or renew a token.
   auth?: boolean;
@@ -201,7 +202,8 @@ const buildUrl = (path: string, params?: RequestOptions["params"]): string => {
   const url = new URL(`${API_BASE_URL}${path}`, window.location.origin);
   if (params) {
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      if (Array.isArray(value)) for (const item of value) url.searchParams.append(key, item);
+      else if (value !== undefined) url.searchParams.set(key, String(value));
     }
   }
   return url.toString();

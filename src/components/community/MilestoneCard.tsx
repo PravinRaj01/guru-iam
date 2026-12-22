@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Trash2 } from "lucide-react";
+import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Target, Trash2 } from "lucide-react";
 import { deletePost, lovePost, unlovePost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -35,6 +35,8 @@ interface MilestoneCardProps {
   interactionId: string;
   pseudonym?: string;
   milestone: string;
+  /** A finished goal gets its own badge and icon (#185). */
+  kind?: "milestone" | "goal";
   message?: string;
   createdAt: string;
   isAnonymous: boolean;
@@ -50,6 +52,7 @@ const MilestoneCard = ({
   interactionId,
   pseudonym, 
   milestone, 
+  kind = "milestone",
   message, 
   createdAt, 
   isAnonymous,
@@ -86,7 +89,11 @@ const MilestoneCard = ({
     return { text: t("community.badge.new"), color: "bg-primary/10 text-primary border-primary/20" };
   };
 
-  const badge = getMilestoneBadge(days);
+  const badge =
+    kind === "goal"
+      ? { text: t("community.badge.goal"), color: "bg-accent text-foreground border-brand/40" }
+      : getMilestoneBadge(days);
+  const KindIcon = kind === "goal" ? Target : Award;
 
   // Avatar color for anonymous users: picked from the post id, so it stays
   // the same when the polled feed re-renders the card.
@@ -203,7 +210,7 @@ const MilestoneCard = ({
       <CardContent className="space-y-4">
         <div className="p-4 border-l-4 border-primary bg-primary/5 rounded-r-lg space-y-2">
           <div className="flex items-start gap-2">
-            <Award className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+            <KindIcon className="h-5 w-5 text-primary mt-0.5 shrink-0" aria-hidden />
             <div className="flex-1">
               <p className="font-semibold text-lg text-primary">
                 {milestone}

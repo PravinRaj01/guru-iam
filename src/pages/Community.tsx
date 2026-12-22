@@ -19,7 +19,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { dateLocales, fill, type TranslationKey } from "@/i18n";
 import { segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
-import { COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@/services/communityService";
+import { CELEBRATIONS, COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@/services/communityService";
 import { getMyProfile } from "@/services/profileService";
 
 type Tab = "latest" | "most-supported" | "week" | "my-posts";
@@ -55,7 +55,7 @@ const Community = () => {
   const feed = useQuery({
     queryKey: ["community-interactions", activeTab, popularBy],
     queryFn: () => {
-      const options: Parameters<typeof listPosts>[0] = { type: "milestone", limit: 20 };
+      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: 20 };
       if (activeTab === "my-posts") options.mine = true;
       if (activeTab === "week") options.since = new Date(Date.now() - WEEK_MS).toISOString();
       if (activeTab === "most-supported") options.sort = popularBy === "likes" ? "loves" : "comments";
@@ -199,6 +199,7 @@ const Community = () => {
                   interactionId={post.id}
                   pseudonym={post.public_profiles?.pseudonym}
                   milestone={post.message}
+                  kind={post.type === "goal_completed" ? "goal" : "milestone"}
                   createdAt={post.created_at}
                   isAnonymous={post.anonymous}
                   userLevel={post.public_profiles?.level}

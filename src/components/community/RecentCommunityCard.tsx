@@ -1,21 +1,22 @@
-// The three latest milestones members shared, on the Dashboard (#126).
+// The three latest milestones and finished goals members shared, on the
+// Dashboard (#126, #185).
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { ArrowRight, Award, Users } from "lucide-react";
+import { ArrowRight, Award, Target, Users } from "lucide-react";
 import { EmptyState } from "@/components/blocks/EmptyState";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { Section } from "@/components/blocks/Section";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { listPosts } from "@/services/communityService";
+import { CELEBRATIONS, listPosts } from "@/services/communityService";
 
 const RecentCommunityCard = ({ className }: { className?: string }) => {
   const { t } = useLanguage();
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["recent-community"],
-    queryFn: () => listPosts({ type: "milestone", limit: 3 }),
+    queryFn: () => listPosts({ type: CELEBRATIONS, limit: 3 }),
   });
 
   return (
@@ -48,7 +49,7 @@ const RecentCommunityCard = ({ className }: { className?: string }) => {
           {data.map((post) => (
             <li key={post.id} className="flex items-start gap-3">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent text-brand">
-                <Award className="h-4 w-4" aria-hidden />
+                {post.type === "goal_completed" ? <Target className="h-4 w-4" aria-hidden /> : <Award className="h-4 w-4" aria-hidden />}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
