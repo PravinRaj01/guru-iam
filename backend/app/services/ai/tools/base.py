@@ -165,6 +165,37 @@ def said_by_user(value: str | int, user_texts: list[str]) -> bool:
     return bool(wanted) and any(wanted in _norm(text) for text in user_texts)
 
 
+# Words that say nothing about what an entry or goal is about.
+_FILLER_WORDS = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "was", "are", "you", "your", "have",
+        "has", "had", "but", "not", "from", "they", "them", "been", "will", "would", "can",
+        "could", "just", "really", "very", "about", "into", "when", "what", "its", "it's",
+        "i'm", "i've", "my", "me", "we", "our", "today", "yang", "dan", "untuk", "dengan", "saya",
+        "aku", "ini", "itu",
+    }
+)  # fmt: skip
+
+
+def _content_words(text: str) -> set[str]:
+    """Each meaningful word's first five letters, so "meditation" matches
+    "meditate" and "minutes" matches "minute"."""
+    return {
+        w[:5] for w in re.findall(r"\w+(?:'\w+)?", text.lower())
+        if w not in _FILLER_WORDS and (len(w) > 2 or w.isdigit())
+    }  # fmt: skip
+
+
+def grounding(value: str, user_texts: list[str]) -> float:
+    """The share of `value`'s content words that appear in the user's own
+    messages: 1.0 when they wrote all of it, near 0 when the model made it up."""
+    words = _content_words(value)
+    if not words:
+        return 1.0 if said_by_user(value, user_texts) else 0.0
+    theirs = set().union(*(_content_words(t) for t in user_texts)) if user_texts else set()
+    return len(words & theirs) / len(words)
+
+
 def day(value: datetime | None) -> str | None:
     return value.date().isoformat() if value else None
 

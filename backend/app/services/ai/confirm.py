@@ -1,7 +1,8 @@
-"""Server-side confirmation of destructive actions (AI_PLAN.md §6.4).
+"""Server-side confirmation of writes the user didn't word (AI_PLAN.md §6.4).
 
-A delete, or an edit whose new text the user didn't write, is saved as
-`pending_action` in the reply's metadata instead of running. Before routing
+A delete, an edit whose new text the user didn't write, or a create whose
+content is only close to their words (#172) is saved as `pending_action` in
+the reply's metadata instead of running. Before routing
 the next message, Layer 1 checks the conversation's last message:
 - a plain yes (English, Malay or Tamil) runs the action, without a model
   deciding anything; the model only words the reply
@@ -26,9 +27,12 @@ from app.services.ai.language import Language
 from app.services.ai.tools.base import said_by_user
 
 PENDING_KEY = "pending_action"
+# Creates hold their arguments instead of an existing item's id (#172).
+CREATING_TOOLS = frozenset({"create_goal", "create_journal_entry", "create_check_in"})
 # The tools that can hold their change for a yes (`actions._hold`).
-HOLDING_TOOLS = frozenset(
-    {"delete_goal", "update_goal", "delete_journal_entry", "edit_journal_entry"}
+HOLDING_TOOLS = (
+    frozenset({"delete_goal", "update_goal", "delete_journal_entry", "edit_journal_entry"})
+    | CREATING_TOOLS
 )
 
 _AFFIRMATIVE = frozenset(
@@ -61,7 +65,11 @@ def pending_from(history: list[ChatMessage]) -> dict[str, Any] | None:
     if last.role != "assistant":
         return None
     pending = (last.metadata_ or {}).get(PENDING_KEY)
-    if isinstance(pending, dict) and pending.get("tool") and pending.get("target_id"):
+    if not isinstance(pending, dict) or not pending.get("tool"):
+        return None
+    if pending.get("target_id"):
+        return pending
+    if pending["tool"] in CREATING_TOOLS and isinstance(pending.get("args"), dict):
         return pending
     return None
 
@@ -89,6 +97,17 @@ _ASKS_DELETE = re.compile(r"\b(delete|remove|erase|padam|buang|hapus)|நீக�
 _ASKS_CHANGE = re.compile(
     r"\b(change|rename|update|edit|replace|tukar|ubah|kemas ?kini|ganti)|மாற்ற", re.IGNORECASE
 )
+_ASKS_CREATE = re.compile(
+    r"\b(save|create|add|log|record|set|simpan|buat|catat|tambah|tetapkan)|சேமி|உருவாக்க|பதிவு",
+    re.IGNORECASE,
+)
+
+
+def _verb(tool: str) -> re.Pattern[str]:
+    """The word a question about `tool` has to use."""
+    if tool.startswith("delete"):
+        return _ASKS_DELETE
+    return _ASKS_CREATE if tool in CREATING_TOOLS else _ASKS_CHANGE
 
 
 def answered_question(history: list[ChatMessage], message: str) -> str | None:
@@ -103,11 +122,11 @@ def asked_about(
     question: str | None, tool: str, title: str, changes: dict[str, Any] | None = None
 ) -> bool:
     """Whether `question` asked the user about exactly this action: it names
-    the item, any new text, and deleting or changing as the tool does."""
+    the item, any new text, and deleting, changing or creating as the tool
+    does."""
     if not question:
         return False
-    verb = _ASKS_DELETE if tool.startswith("delete") else _ASKS_CHANGE
-    if not verb.search(question) or not said_by_user(title, [question]):
+    if not _verb(tool).search(question) or not said_by_user(title, [question]):
         return False
     return all(said_by_user(value, [question]) for value in (changes or {}).values())
 
@@ -120,6 +139,9 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "update_goal": 'Should I change the goal "{title}"?',
         "delete_journal_entry": 'Should I delete the journal entry "{title}"?',
         "edit_journal_entry": 'Should I change the journal entry "{title}"?',
+        "create_goal": 'Should I create the goal "{title}"?',
+        "create_journal_entry": 'Should I save this journal entry: "{title}"?',
+        "create_check_in": "Should I log this check-in: {title}?",
         "": "Should I go ahead?",
     },
     "ms": {
@@ -127,6 +149,9 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "update_goal": 'Patutkah saya tukar matlamat "{title}"?',
         "delete_journal_entry": 'Patutkah saya padam catatan jurnal "{title}"?',
         "edit_journal_entry": 'Patutkah saya tukar catatan jurnal "{title}"?',
+        "create_goal": 'Patutkah saya buat matlamat "{title}"?',
+        "create_journal_entry": 'Patutkah saya simpan catatan jurnal ini: "{title}"?',
+        "create_check_in": "Patutkah saya catat daftar masuk ini: {title}?",
         "": "Patutkah saya teruskan?",
     },
     "ta": {
@@ -134,6 +159,9 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "update_goal": '"{title}" இலக்கை மாற்றட்டுமா?',
         "delete_journal_entry": '"{title}" நாட்குறிப்புப் பதிவை நீக்கட்டுமா?',
         "edit_journal_entry": '"{title}" நாட்குறிப்புப் பதிவை மாற்றட்டுமா?',
+        "create_goal": '"{title}" இலக்கை உருவாக்கட்டுமா?',
+        "create_journal_entry": 'இந்த நாட்குறிப்புப் பதிவைச் சேமிக்கட்டுமா: "{title}"?',
+        "create_check_in": "இந்தச் சரிபார்ப்பைப் பதிவு செய்யட்டுமா: {title}?",
         "": "தொடரட்டுமா?",
     },
 }
@@ -169,9 +197,10 @@ def says_reply_yes(reply: str) -> bool:
 
 
 def asks_yes_to_delete_or_change(reply: str) -> bool:
-    """Whether the reply asks for a yes to delete or change something: the
-    changes the tools hold. A yes asked for before creating something isn't
-    one, since creating isn't held."""
+    """Whether the reply asks for a yes to delete or change something without
+    the tool having held it (#57). A yes asked for before creating isn't one:
+    a create the coach asked about in its own words runs on the yes
+    (`asked_about`), so it needs no hold step first."""
     return says_reply_yes(reply) and bool(_ASKS_DELETE.search(reply) or _ASKS_CHANGE.search(reply))
 
 
@@ -186,6 +215,6 @@ def asks_to_confirm(reply: str, pending: dict[str, Any]) -> bool:
     if not match:
         return False
     sentence = match.group(0)
-    verb = _ASKS_DELETE if str(pending.get("tool")).startswith("delete") else _ASKS_CHANGE
+    verb = _verb(str(pending.get("tool")))
     title = str(pending.get("target_title") or "")
     return bool(verb.search(sentence)) or (bool(title) and said_by_user(title, [sentence]))
