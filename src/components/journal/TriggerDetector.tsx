@@ -4,6 +4,7 @@ import { AlertTriangle, Shield, Brain, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getAddictionContent } from "@/utils/addictionContent";
 import { detectTriggers } from "@/services/aiService";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TriggerDetectorProps {
   content: string;
@@ -11,6 +12,7 @@ interface TriggerDetectorProps {
 }
 
 const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
+  const { t } = useLanguage();
   const [detectedTriggers, setDetectedTriggers] = useState<string[]>([]);
   const [aiTrigger, setAiTrigger] = useState<string | null>(null);
   const [aiStrategies, setAiStrategies] = useState<string[]>([]);
@@ -83,12 +85,12 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
             {loading ? (
               <div className="flex items-center gap-2">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                <span className="text-sm">AI is analyzing for emotional triggers...</span>
+                <span className="text-sm">{t("journal.trigger.checking")}</span>
               </div>
             ) : aiTrigger ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">AI detected trigger:</span>
+                  <span className="text-sm font-semibold">{t("journal.trigger.found")}</span>
                   <Badge className="bg-primary/20 text-primary border-primary/30 capitalize">
                     {aiTrigger}
                   </Badge>
@@ -97,7 +99,7 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
                   <div className="mt-2 p-2 bg-card/50 rounded-md">
                     <div className="flex items-center gap-2 mb-1">
                       <Shield className="h-3 w-3 text-primary" />
-                      <span className="text-xs font-semibold">AI Coping Suggestions:</span>
+                      <span className="text-xs font-semibold">{t("journal.trigger.suggestions")}</span>
                     </div>
                     <ul className="text-xs space-y-1 ml-5 list-disc">
                       {aiStrategies.map((strategy, idx) => (
@@ -119,7 +121,7 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
           <AlertDescription>
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm font-semibold">Potential triggers detected:</span>
+                <span className="text-sm font-semibold">{t("journal.trigger.words")}</span>
                 {detectedTriggers.slice(0, 3).map((trigger) => (
                   <Badge key={trigger} variant="outline" className="text-warning-strong border-warning/30">
                     {trigger}
@@ -129,7 +131,7 @@ const TriggerDetector = ({ content, addictionType }: TriggerDetectorProps) => {
               <div className="mt-3 p-3 bg-card/50 rounded-md">
                 <div className="flex items-center gap-2 mb-2">
                   <Shield className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-semibold">Coping Strategies:</span>
+                  <span className="text-sm font-semibold">{t("journal.trigger.suggestions")}</span>
                 </div>
                 <ul className="text-sm space-y-1 ml-6 list-disc">
                   {copingStrategies.slice(0, 3).map((strategy, idx) => (
