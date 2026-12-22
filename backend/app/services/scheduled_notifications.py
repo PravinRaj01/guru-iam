@@ -86,8 +86,9 @@ def _zone(name: Any) -> tzinfo:
 
 
 def _on(prefs: dict[str, Any], switch: str, key: str, default: str) -> time | None:
-    """The chosen time when the switch is on, else None."""
-    return _clock(prefs.get(key), default) if prefs.get(switch) else None
+    """The chosen time when the switch is on, else None. A switch that was
+    never stored is on, as the column default and Settings show it (#183)."""
+    return _clock(prefs.get(key), default) if prefs.get(switch, True) else None
 
 
 @dataclass(frozen=True)
