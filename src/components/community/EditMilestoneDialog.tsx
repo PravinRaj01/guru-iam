@@ -11,6 +11,7 @@ import { ApiError } from "@/services/apiClient";
 import { editPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/errors";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EditMilestoneDialogProps {
   open: boolean;
@@ -30,6 +31,7 @@ const EditMilestoneDialog = ({
   const [message, setMessage] = useState(currentMessage);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,15 +43,15 @@ const EditMilestoneDialog = ({
       await editPost(interactionId, message.trim());
 
       toast({
-        title: "Milestone updated",
-        description: "Your post has been updated successfully",
+        title: t("community.edit.done"),
+        description: t("community.edit.doneDesc"),
       });
       onUpdated();
       onClose();
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
-        title: refused ? "Content not allowed" : "Error",
+        title: t(refused ? "community.notAllowed" : "common.error"),
         description: errorMessage(error),
         variant: "destructive",
       });
@@ -62,7 +64,7 @@ const EditMilestoneDialog = ({
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Milestone</DialogTitle>
+          <DialogTitle>{t("community.edit.title")}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -70,7 +72,7 @@ const EditMilestoneDialog = ({
             <Textarea
               value={message}
               onChange={(e) => setMessage(e.target.value.slice(0, 280))}
-              placeholder="Update your milestone..."
+              placeholder={t("community.edit.placeholder")}
               className="min-h-[120px] resize-none"
               disabled={loading}
             />
@@ -81,10 +83,10 @@ const EditMilestoneDialog = ({
 
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={!message.trim() || loading}>
-              {loading ? "Updating..." : "Update"}
+              {loading ? t("community.edit.updating") : t("community.edit.update")}
             </Button>
           </div>
         </form>

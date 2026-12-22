@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMilestone, nextMilestone } from "./milestones";
+import { daysInPost, isMilestone, nextMilestone } from "./milestones";
 
 describe("milestones", () => {
   it("finds the next milestone and the one before it", () => {
@@ -12,5 +12,13 @@ describe("milestones", () => {
   it("knows a milestone day", () => {
     expect(isMilestone(30)).toBe(true);
     expect(isMilestone(31)).toBe(false);
+  });
+
+  it("reads the days a post names, in each language", () => {
+    expect(daysInPost("30 days sober!")).toBe(30);
+    expect(daysInPost("1 day at a time")).toBe(1);
+    expect(daysInPost("90 hari bebas!")).toBe(90);
+    expect(daysInPost("365 நாட்கள் நிதானம்!")).toBe(365);
+    expect(daysInPost("Feeling strong today")).toBe(0);
   });
 });
