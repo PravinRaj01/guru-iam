@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { TrendingUp, BookOpen, Target, AlertCircle, PartyPopper } from "lucide-react";
+import { TrendingUp, BookOpen, Target, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface QuickActionsProps {
@@ -10,16 +10,17 @@ interface QuickActionsProps {
 const QuickActions = ({ onAction, compact }: QuickActionsProps) => {
   const { t } = useLanguage();
 
+  // At most four, so the choice stays quick (Miller's law, #129).
   const actions = [
+    {
+      icon: AlertCircle,
+      label: t("chatbot.qa.struggling"),
+      message: t("chatbot.qa.strugglingMsg"),
+    },
     {
       icon: TrendingUp,
       label: t("chatbot.qa.howAmIDoing"),
       message: t("chatbot.qa.howAmIDoingMsg"),
-    },
-    {
-      icon: BookOpen,
-      label: t("chatbot.qa.journalInsights"),
-      message: t("chatbot.qa.journalInsightsMsg"),
     },
     {
       icon: Target,
@@ -27,29 +28,25 @@ const QuickActions = ({ onAction, compact }: QuickActionsProps) => {
       message: t("chatbot.qa.setGoalMsg"),
     },
     {
-      icon: AlertCircle,
-      label: t("chatbot.qa.struggling"),
-      message: t("chatbot.qa.strugglingMsg"),
-    },
-    {
-      icon: PartyPopper,
-      label: t("chatbot.qa.celebrateWins"),
-      message: t("chatbot.qa.celebrateWinsMsg"),
+      icon: BookOpen,
+      label: t("chatbot.qa.journalInsights"),
+      message: t("chatbot.qa.journalInsightsMsg"),
     },
   ];
 
   if (compact) {
     return (
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {actions.slice(0, 3).map((action) => (
+      // Two by two on phones so all four show; one row when there's room.
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {actions.map((action) => (
           <Button
             key={action.label}
             variant="outline"
             size="sm"
             onClick={() => onAction(action.message)}
-            className="shrink-0"
+            className="h-auto min-h-9 justify-start whitespace-normal py-1.5 text-left"
           >
-            <action.icon className="h-3 w-3 mr-1" />
+            <action.icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
             {action.label}
           </Button>
         ))}

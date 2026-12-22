@@ -1,23 +1,16 @@
-import { memo, RefObject } from "react";
+// The coach's conversations (#129): the left pane on desktop, the first screen
+// on phones. Each row is a button; its menu renames or deletes it.
+import { memo, type RefObject } from "react";
+import { MessageSquare, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { 
-  Plus, 
-  Trash2, 
-  MessageSquare, 
-  Search,
-  MoreVertical,
-  Pencil
-} from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { dateLocales, fill } from "@/i18n";
+import { relativeTime } from "@/lib/relativeTime";
+import { cn } from "@/lib/utils";
+import { customTitle } from "@/services/chatService";
 
 interface Conversation {
   id: string;
@@ -40,8 +33,7 @@ interface ConversationListProps {
   conversationsCount: number;
 }
 
-const ConversationList = memo(({
-  isMobile,
+const ConversationList = memo(function ConversationList({
   searchQuery,
   handleSearchChange,
   searchInputRef,
@@ -53,124 +45,106 @@ const ConversationList = memo(({
   setConversationToDelete,
   setShowDeleteDialog,
   conversationsCount,
-}: ConversationListProps) => (
-  <div className="flex flex-col h-full bg-card/95 border-r border-border/50">
-    {/* Header */}
-    <div className="p-4 border-b border-border/50">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <h2 className="text-lg font-bold">Chats</h2>
+}: ConversationListProps) {
+  const { t, language } = useLanguage();
+  const locale = dateLocales[language];
+
+  return (
+    <div className="flex h-full flex-col border-r border-border/50 bg-card/95">
+      <div className="space-y-3 border-b border-border/50 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{t("chatbot.chats")}</h2>
+          <Button variant="outline" size="sm" onClick={handleNewConversation}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("chatbot.newChat")}
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={handleNewConversation}
-          className="h-8 w-8"
-          title="New conversation"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder={t("chatbot.searchChats")}
+            aria-label={t("chatbot.searchChats")}
+            className="h-10 bg-muted/50 pl-9"
+          />
+        </div>
       </div>
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          ref={searchInputRef}
-          value={searchQuery}
-          onChange={handleSearchChange}
-          placeholder="Search chats..."
-          className="pl-9 h-9 bg-muted/50"
-        />
-      </div>
-    </div>
-    
-    {/* Conversation List */}
-    <ScrollArea className="flex-1">
-      <div className="p-2 space-y-1">
-        {filteredConversations?.map((conv) => (
-          <div
-            key={conv.id}
-            onClick={() => handleSelectConversation(conv.id)}
-            className={`
-              group flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all
-              ${conv.id === currentConversationId 
-                ? 'bg-primary text-primary-foreground' 
-                : 'hover:bg-muted/50'
-              }
-            `}
-          >
-            <Avatar className={`h-10 w-10 border-2 ${conv.id === currentConversationId ? 'border-primary-foreground/30' : 'border-primary/20'} bg-card shrink-0`}>
-              <AvatarFallback className={conv.id === currentConversationId ? 'bg-primary-foreground/20' : 'bg-primary/10'}>
-                <MessageSquare className={`h-4 w-4 ${conv.id === currentConversationId ? 'text-primary-foreground' : 'text-primary'}`} />
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <p className="font-medium text-sm truncate">{conv.title || "New Conversation"}</p>
-              <p className={`text-xs truncate ${conv.id === currentConversationId ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                {formatDistanceToNow(new Date(conv.updated_at), { addSuffix: true })}
-              </p>
-            </div>
-            
-            {/* 3-dot Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={`
-                    h-7 w-7 shrink-0 transition-colors
-                    ${conv.id === currentConversationId 
-                      ? 'bg-primary-foreground/10 hover:bg-primary-foreground/20 text-primary-foreground' 
-                      : 'bg-muted/50 hover:bg-muted text-foreground'
-                    }
-                  `}
+
+      <ScrollArea className="flex-1">
+        <ul className="space-y-1 p-2">
+          {filteredConversations?.map((conv) => {
+            const active = conv.id === currentConversationId;
+            const title = customTitle(conv.title) ?? t("chatbot.untitled");
+            return (
+              <li key={conv.id} className={cn("group flex items-center gap-1 rounded-lg transition-colors", active ? "bg-primary text-primary-foreground" : "hover:bg-muted/50")}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectConversation(conv.id)}
+                  aria-current={active ? "true" : undefined}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                <DropdownMenuItem onClick={(e) => {
-                  e.stopPropagation();
-                  openRenameDialog(conv.id, conv.title || "New Conversation");
-                }}>
-                  <Pencil className="h-4 w-4 mr-2" />
-                  Rename
-                </DropdownMenuItem>
-                {conversationsCount > 1 && (
-                  <DropdownMenuItem 
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setConversationToDelete(conv.id);
-                      setShowDeleteDialog(true);
-                    }}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Delete
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ))}
-        
+                  <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", active ? "bg-primary-foreground/20" : "bg-primary/10 text-primary")}>
+                    <MessageSquare className="h-4 w-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{title}</span>
+                    <span className={cn("block truncate text-xs", active ? "text-primary-foreground/75" : "text-muted-foreground")}>
+                      {relativeTime(conv.updated_at, locale)}
+                    </span>
+                  </span>
+                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={fill(t("chatbot.chatOptions"), { title })}
+                      className={cn("mr-2 h-9 w-9 shrink-0", active ? "text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground" : "")}
+                    >
+                      <MoreVertical className="h-4 w-4" aria-hidden />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-40">
+                    <DropdownMenuItem onClick={() => openRenameDialog(conv.id, customTitle(conv.title) ?? "")}>
+                      <Pencil className="mr-2 h-4 w-4" aria-hidden />
+                      {t("chatbot.rename")}
+                    </DropdownMenuItem>
+                    {conversationsCount > 1 && (
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setConversationToDelete(conv.id);
+                          setShowDeleteDialog(true);
+                        }}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+                        {t("chatbot.delete")}
+                      </DropdownMenuItem>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            );
+          })}
+        </ul>
+
         {(!filteredConversations || filteredConversations.length === 0) && (
-          <div className="text-center py-8 text-muted-foreground">
-            <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30" />
-            <p className="text-sm">No conversations yet</p>
-            <Button
-              variant="link"
-              onClick={handleNewConversation}
-              className="text-primary mt-2"
-            >
-              Start your first chat
-            </Button>
+          <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
+            <MessageSquare className="h-8 w-8 opacity-40" aria-hidden />
+            <p>{t(searchQuery ? "chatbot.noMatches" : "chatbot.noChats")}</p>
+            {!searchQuery && (
+              <Button variant="link" onClick={handleNewConversation}>
+                {t("chatbot.startFirst")}
+              </Button>
+            )}
           </div>
         )}
-      </div>
-    </ScrollArea>
-  </div>
-));
-
-ConversationList.displayName = "ConversationList";
+      </ScrollArea>
+    </div>
+  );
+});
 
 export default ConversationList;

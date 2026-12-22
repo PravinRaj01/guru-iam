@@ -21,6 +21,13 @@ export interface ChatMessage {
 }
 
 /** Most recently active first. */
+/** The title the server gives a new conversation (models/chat.py); shown translated as "New chat". */
+export const DEFAULT_CHAT_TITLE = "New Conversation";
+
+/** A conversation's title to show, or null while it still has the server's default. */
+export const customTitle = (title: string | null | undefined): string | null =>
+  title && title !== DEFAULT_CHAT_TITLE ? title : null;
+
 export const listConversations = (options: { limit?: number } = {}): Promise<Conversation[]> =>
   apiClient.get<Conversation[]>("/conversations", { params: options });
 
