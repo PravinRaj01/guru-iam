@@ -697,9 +697,7 @@ async def test_a_check_in_with_a_mood_the_user_didnt_name_waits_for_a_yes(
 
     check_ins = f"{API}/check-ins"
     assert (await client.get(check_ins, headers=bearer(me))).json() == []
-    assert first["message"]["metadata"]["pending_action"]["target_title"] == (
-        "mood Struggling, urges 6/10"
-    )
+    assert first["message"]["metadata"]["pending_action"]["target_title"] == "Struggling, 6/10"
 
     await say(client, me, conversation, "yes")
     [saved] = (await client.get(check_ins, headers=bearer(me))).json()

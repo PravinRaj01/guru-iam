@@ -202,13 +202,6 @@ class CheckInArgs(Args):
         raise ValueError(f"mood must be one of {', '.join(MOODS)}")
 
 
-_CHECK_IN_LABEL = {
-    "en": ("mood {mood}", "urges {urge}/10"),
-    "ms": ("mood {mood}", "desakan {urge}/10"),
-    "ta": ("மனநிலை {mood}", "தூண்டல் {urge}/10"),
-}
-
-
 @tool(
     "create_check_in",
     "Log a mood check-in. Ask the user how they feel and about any urges first; use the "
@@ -234,10 +227,10 @@ async def create_check_in(ctx: ToolContext, args: CheckInArgs) -> dict[str, Any]
     if theirs:
         return await _save_check_in(ctx, args)
     # Not refused: "feeling down" is theirs even when the model maps it to a mood.
-    mood_text, urge_text = _CHECK_IN_LABEL[ctx.language]
-    parts = [mood_text.format(mood=args.mood)]
+    # No words to translate: the question around it may be in any language.
+    parts = [args.mood]
     if args.urge_intensity is not None:
-        parts.append(urge_text.format(urge=args.urge_intensity))
+        parts.append(f"{args.urge_intensity}/10")
     if args.notes:
         parts.append(f'"{clip(args.notes, 80)}"')
     label = ", ".join(parts)
