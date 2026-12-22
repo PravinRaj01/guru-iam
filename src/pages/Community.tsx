@@ -1,5 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
+import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +25,7 @@ const Community = () => {
   const [statsDialogOpen, setStatsDialogOpen] = useState(false);
   const [daysSober, setDaysSober] = useState(0);
   const [activeTab, setActiveTab] = useState("latest");
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [popularFilter, setPopularFilter] = useState<"likes" | "comments">("likes");
 
   const { data: profile } = useQuery({
@@ -117,7 +119,8 @@ const Community = () => {
 
       <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className={cn(segmentedList, "h-auto grid-cols-4")}>
+          <TabsList ref={tabsRef} className={cn(segmentedList, "h-auto grid-cols-4")}>
+            <SegmentedIndicator listRef={tabsRef} active={activeTab} />
             <TabsTrigger value="latest" className={segmentedItem}>
               <Clock className="h-4 w-4 shrink-0" aria-hidden />
               <span className="min-w-0 break-words">{t("community.latest")}</span>
