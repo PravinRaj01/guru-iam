@@ -1,60 +1,67 @@
-import { ReactNode } from "react";
-import { useNavigate } from "react-router";
-import { SidebarTrigger } from "@/components/ui/sidebar";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useDevUnlocked } from "@/hooks/useDevUnlocked";
+import { sectionFor, visiblePages } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  /** One line saying what to do on this page. */
+  subtitle?: ReactNode;
+  /** Buttons on the right, such as "New entry". */
   actions?: ReactNode;
-  showBackButton?: boolean;
+  /** The page content's width, so the header lines up with it. */
+  className?: string;
 }
 
 /**
- * Consistent header component for all pages.
- * - Mobile: Shows menu trigger + title in header (no duplicate title in content)
- * - Tablet/Desktop: Shows back button + optional actions
+ * The header at the top of every signed-in page (#124): title, what to do here,
+ * actions, and the section's pages as tabs when the section has more than one.
  */
-export function PageHeader({ title, subtitle, actions, showBackButton = true }: PageHeaderProps) {
-  const navigate = useNavigate();
+export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }: PageHeaderProps) {
+  const { pathname } = useLocation();
   const { t } = useLanguage();
+  const devUnlocked = useDevUnlocked();
+  const section = sectionFor(pathname);
+  const tabs = section ? visiblePages(section, devUnlocked) : [];
 
   return (
-    <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-30">
-      <div className="container mx-auto px-3 sm:px-4 py-3 sm:py-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            {/* Mobile: Menu trigger */}
-            <SidebarTrigger className="md:hidden shrink-0" />
-            
-            {/* Desktop: Back button */}
-            {showBackButton && (
-              <Button 
-                variant="ghost" 
-                onClick={() => navigate("/")} 
-                className="hidden md:inline-flex items-center gap-2 shrink-0"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>{t("common.back")}</span>
-              </Button>
-            )}
-            
-            {/* Title - mobile only */}
-            <div className="min-w-0 flex-1 md:hidden">
-              <h1 className="text-lg font-semibold truncate">{title}</h1>
-            </div>
-          </div>
-          
-          {/* Actions */}
-          {actions && (
-            <div className="flex items-center gap-2 shrink-0">
-              {actions}
-            </div>
-          )}
+    <div className={cn("mx-auto w-full px-4 pt-5 sm:pt-6", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-title font-semibold tracking-tight">{title}</h1>
+          {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">{actions}</div>}
       </div>
-    </header>
+
+      {tabs.length > 1 && (
+        <nav aria-label={t("shell.sectionPages")} className="-mx-4 mt-4 overflow-x-auto px-4">
+          <ul className="inline-flex min-w-max gap-1 rounded-lg bg-muted p-1">
+            {tabs.map((page) => {
+              const active = page.path === pathname;
+              return (
+                <li key={page.path}>
+                  <Link
+                    to={page.path}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-9 items-center whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors",
+                      "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                      active
+                        ? "bg-card text-foreground shadow-soft"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {t(page.labelKey)}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )}
+    </div>
   );
 }
