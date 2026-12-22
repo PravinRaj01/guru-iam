@@ -136,6 +136,29 @@ async def test_relapses_are_private_and_default_to_now(client: httpx.AsyncClient
     assert (await client.get(f"{API}/relapses", headers=bearer(bob))).json() == []
 
 
+async def test_a_relapse_starts_the_sober_count_again(client: httpx.AsyncClient) -> None:
+    alice, bob = await signup(client), await signup(client)
+    start = "2026-06-01T00:00:00Z"
+    for who in (alice, bob):
+        await client.patch(
+            f"{API}/profiles/me", headers=bearer(who), json={"sobriety_start_date": start}
+        )
+
+    async def started(who: dict) -> datetime:
+        me = (await client.get(f"{API}/profiles/me", headers=bearer(who))).json()
+        return datetime.fromisoformat(me["sobriety_start_date"])
+
+    # One logged for before the current start doesn't move it back.
+    await client.post(
+        f"{API}/relapses", headers=bearer(alice), json={"relapse_date": "2026-01-01T00:00:00Z"}
+    )
+    assert await started(alice) == datetime.fromisoformat(start)
+
+    saved = await client.post(f"{API}/relapses", headers=bearer(alice), json={})
+    assert await started(alice) == datetime.fromisoformat(saved.json()["relapse_date"])
+    assert await started(bob) == datetime.fromisoformat(start)  # only her own
+
+
 async def test_coping_activities_are_private_and_most_used_first(
     client: httpx.AsyncClient, engine: AsyncEngine
 ) -> None:

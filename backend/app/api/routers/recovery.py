@@ -9,13 +9,14 @@ writes them, and its port (#8) does that on the server.
 """
 
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.models.profile import Profile
 from app.models.recovery import CheckIn, CopingActivity, CopingUse, Relapse
 from app.schemas.recovery import (
     CheckInCreate,
@@ -86,9 +87,20 @@ async def list_relapses(
 async def create_relapse(
     payload: RelapseCreate, current_user: CurrentUser, db: DbSession
 ) -> Relapse:
+    """Saves the relapse and starts the sober count again from it, in one
+    transaction (#13): the app used to make a second call for the date, and
+    a failure there left the old count running. A relapse logged for an
+    earlier day never moves the start back. The check-in streak stays: it
+    counts showing up, not days sober."""
     values = payload.model_dump(exclude_none=True)
+    when = values.setdefault("relapse_date", datetime.now(UTC))
     relapse = Relapse(user_id=current_user.id, **values)
     db.add(relapse)
+    profile = await db.get(Profile, current_user.id)
+    if profile is not None and (
+        profile.sobriety_start_date is None or when > profile.sobriety_start_date
+    ):
+        profile.sobriety_start_date = when
     await db.commit()
     await db.refresh(relapse)
     return relapse
