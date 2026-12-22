@@ -1,40 +1,34 @@
 // Settings → AI and privacy (AI_PLAN.md §9a): what the shared models receive,
 // what is removed first and what isn't, and what each provider's terms say.
-// Keep it in step with §9a when a chain, a feature or a provider's terms change.
+// Keep it in step with §9a when a chain, a feature or a provider's terms change,
+// in all three languages (#165).
 import { useState } from "react";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { TranslationKey } from "@/i18n";
 
 // What each part puts in its prompt (backend/app/services/ai/features.py,
 // proactive.py, agent.py). Keep it in step when a prompt changes.
-const SENT: [string, string][] = [
-  ["Coach", "your message, the last 10 messages, and the records it looks up for you, under your display name"],
-  ["Journal, trigger and coping checks", "the text you wrote"],
-  ["Motivation and goal ideas", "your days sober, what you're recovering from, your goal titles and recent mood and urge levels"],
-  ["Wearables", "your latest reading and the last 7 days' averages, with your average urge"],
-  ["Check-ins from the coach", "what the app noticed, such as missed days or a lower mood, and your display name"],
-  ["Community posts and comments", "the text, checked before it's shown"],
-  ["Voice notes", "the recording"],
+const SENT: [TranslationKey, TranslationKey][] = [
+  ["aiPrivacy.sent.coach", "aiPrivacy.sent.coachWhat"],
+  ["aiPrivacy.sent.journal", "aiPrivacy.sent.journalWhat"],
+  ["aiPrivacy.sent.motivation", "aiPrivacy.sent.motivationWhat"],
+  ["aiPrivacy.sent.wearables", "aiPrivacy.sent.wearablesWhat"],
+  ["aiPrivacy.sent.checkIns", "aiPrivacy.sent.checkInsWhat"],
+  ["aiPrivacy.sent.community", "aiPrivacy.sent.communityWhat"],
+  ["aiPrivacy.sent.voice", "aiPrivacy.sent.voiceWhat"],
 ];
 
-// Checked 2026-12-17 against each page below.
-const TERMS = [
-  {
-    name: "Google Gemini (free quota)",
-    says: "May use what's sent, and the replies, to improve Google's products. Human reviewers may read it after it's disconnected from the account. Google advises against sending sensitive information.",
-    href: "https://aistudio.google.com/docs/terms",
-  },
-  {
-    name: "Groq",
-    says: "Doesn't keep requests by default, except logs kept for up to 30 days when it troubleshoots a failure or looks into abuse.",
-    href: "https://console.groq.com/docs/your-data",
-  },
-  {
-    name: "SEA-LION",
-    says: "May use what's sent to provide, develop and improve its services. Its terms don't say how long it's kept.",
-    href: "https://sea-lion.ai/terms-of-use",
-  },
+const REMOVED: TranslationKey[] = ["aiPrivacy.removed1", "aiPrivacy.removed2", "aiPrivacy.removed3", "aiPrivacy.removed4"];
+
+// Checked 2026-12-17 against each page below. Brand names stay as they are;
+// the Gemini row is translated because it names the free quota.
+const TERMS: { name: string; nameKey?: TranslationKey; says: TranslationKey; href: string }[] = [
+  { name: "Google Gemini", nameKey: "aiPrivacy.terms.gemini", says: "aiPrivacy.terms.geminiSays", href: "https://aistudio.google.com/docs/terms" },
+  { name: "Groq", says: "aiPrivacy.terms.groqSays", href: "https://console.groq.com/docs/your-data" },
+  { name: "SEA-LION", says: "aiPrivacy.terms.sealionSays", href: "https://sea-lion.ai/terms-of-use" },
 ];
 
 function Region({ title, children }: { title: string; children: React.ReactNode }) {
@@ -47,75 +41,70 @@ function Region({ title, children }: { title: string; children: React.ReactNode 
 }
 
 export function AiPrivacyCard() {
+  const { t } = useLanguage();
   const [termsOpen, setTermsOpen] = useState(false);
+  // The link sits wherever the language puts it in the sentence.
+  const [beforeLink, afterLink = ""] = t("aiPrivacy.ownModel").split("{link}");
   return (
-    <Section id="ai-privacy" title="AI and privacy" description="What the AI receives, and where it goes.">
+    <Section id="ai-privacy" title={t("aiPrivacy.title")} description={t("aiPrivacy.desc")}>
       <div className="space-y-5">
-        <Region title="Who answers">
-          <p className="text-sm text-muted-foreground">
-            Groq and Google Gemini answer most requests, each standing in when the other is busy. Chats in Malay or
-            Tamil go to SEA-LION first. All three are used on their free tiers.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Groq&apos;s free tier allows 100 requests a day per model, shared by everyone using the app. On a busy day
-            the coach moves on to Gemini, which can take several seconds longer. Your own model, below, has its own
-            limits that no one else uses.
-          </p>
+        <Region title={t("aiPrivacy.whoAnswers")}>
+          <p className="text-sm text-muted-foreground">{t("aiPrivacy.whoAnswers1")}</p>
+          <p className="text-sm text-muted-foreground">{t("aiPrivacy.whoAnswers2")}</p>
         </Region>
 
-        <Region title="What each part sends">
+        <Region title={t("aiPrivacy.sends")}>
           <ul className="space-y-1.5 text-sm">
             {SENT.map(([part, what]) => (
               <li key={part}>
-                <span className="font-medium">{part}:</span> <span className="text-muted-foreground">{what}.</span>
+                <span className="font-medium">{t(part)}:</span> <span className="text-muted-foreground">{t(what)}.</span>
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">Your email and account id are never sent.</p>
+          <p className="text-sm text-muted-foreground">{t("aiPrivacy.neverSent")}</p>
         </Region>
 
-        <Region title="What's removed first, and what isn't">
+        <Region title={t("aiPrivacy.removed")}>
           <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-            <li>Emails and phone numbers in what you write are replaced before anything is sent.</li>
-            <li>Names inside what you write aren't removed.</li>
-            <li>Voice notes can't be cleaned first: the recording goes to Groq as it is.</li>
-            <li>The free tiers' own terms apply, and Google may use what reaches its free quota.</li>
+            {REMOVED.map((key) => (
+              <li key={key}>{t(key)}</li>
+            ))}
           </ul>
         </Region>
 
         <Collapsible open={termsOpen} onOpenChange={setTermsOpen}>
           <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 rounded-md text-left text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-            What each provider's terms say
+            {t("aiPrivacy.terms")}
             <ChevronDown
               className={`h-4 w-4 shrink-0 transition-transform ${termsOpen ? "rotate-180" : ""}`}
               aria-hidden
             />
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-3 pt-3">
-            {TERMS.map((t) => (
-              <div key={t.name} className="text-sm">
-                <p className="font-medium">{t.name}</p>
-                <p className="text-muted-foreground">{t.says}</p>
+            {TERMS.map((term) => (
+              <div key={term.href} className="text-sm">
+                <p className="font-medium">{term.nameKey ? t(term.nameKey) : term.name}</p>
+                <p className="text-muted-foreground">{t(term.says)}</p>
                 <a
-                  href={t.href}
+                  href={term.href}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-xs underline underline-offset-2 text-muted-foreground hover:text-foreground"
                 >
-                  Read the terms <ExternalLink className="h-3 w-3" aria-hidden />
+                  {t("aiPrivacy.readTerms")} <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">Checked 17 December 2026.</p>
+            <p className="text-xs text-muted-foreground">{t("aiPrivacy.checked")}</p>
           </CollapsibleContent>
         </Collapsible>
 
         <p className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
-          Want your messages off the shared models?{" "}
+          {beforeLink}
           <a href="#ai-model" className="font-medium text-primary underline underline-offset-2">
-            Use your own model
-          </a>{" "}
-          in "AI model" below.
+            {t("aiPrivacy.ownModelLink")}
+          </a>
+          {afterLink}
         </p>
       </div>
     </Section>

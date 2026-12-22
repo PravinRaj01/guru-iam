@@ -70,9 +70,9 @@ export function CoachAbout() {
   const unlock = useCallback(() => {
     localStorage.setItem("devToolsUnlocked", "true");
     window.dispatchEvent(new Event("storage"));
-    toast({ title: "🎮 Developer Mode Unlocked!", description: "You found the secret! AI Insights is now accessible." });
+    toast({ title: t("settings.dev.unlockedTitle"), description: t("settings.dev.unlockedDesc") });
     navigate("/ai-observability");
-  }, [navigate, toast]);
+  }, [navigate, toast, t]);
 
   // The settings page keeps every section mounted, so this listens on all of it.
   const progress = useRef<string[]>([]);
@@ -143,11 +143,11 @@ export function CoachAbout() {
           <div className="space-y-3 border-t border-border/50 pt-3">
             <div className="flex items-center justify-between gap-3">
               <div className="space-y-0.5">
-                <p className="text-sm font-medium">AI Insights Dashboard</p>
-                <p className="text-xs text-muted-foreground">Monitor AI interactions and performance</p>
+                <p className="text-sm font-medium">{t("nav.aiInsights")}</p>
+                <p className="text-xs text-muted-foreground">{t("hint.aiInsights")}</p>
               </div>
               <Button variant="outline" size="sm" onClick={() => navigate("/ai-observability")}>
-                Open
+                {t("settings.dev.open")}
               </Button>
             </div>
             <AlertDialog>
@@ -157,16 +157,13 @@ export function CoachAbout() {
                   size="sm"
                   className="w-full justify-start text-xs text-muted-foreground hover:text-destructive"
                 >
-                  Disable AI Insights access
+                  {t("settings.dev.disable")}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent className="max-w-[90vw] sm:max-w-md">
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Disable AI Insights?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    This will hide the AI Insights page from the sidebar. To re-enable it, you'll need to enter the
-                    Konami code again in Settings.
-                  </AlertDialogDescription>
+                  <AlertDialogTitle>{t("settings.dev.disableTitle")}</AlertDialogTitle>
+                  <AlertDialogDescription>{t("settings.dev.disableDesc")}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="flex-col gap-2 sm:flex-row">
                   <AlertDialogCancel className="w-full sm:w-auto">{t("common.cancel")}</AlertDialogCancel>
@@ -175,10 +172,10 @@ export function CoachAbout() {
                     onClick={() => {
                       localStorage.removeItem("devToolsUnlocked");
                       window.dispatchEvent(new Event("storage"));
-                      toast({ title: "AI Insights disabled", description: "Enter the Konami code to unlock it again." });
+                      toast({ title: t("settings.dev.disabledTitle"), description: t("settings.dev.disabledDesc") });
                     }}
                   >
-                    Disable
+                    {t("settings.dev.disableConfirm")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
