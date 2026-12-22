@@ -57,7 +57,7 @@ export default function UserStats() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-green-500 animate-pulse" />
+            <Radio className="h-3 w-3 text-success animate-pulse" />
             <span className="text-xs">Live</span>
           </Badge>
           <Badge variant="outline" className="flex items-center gap-1">

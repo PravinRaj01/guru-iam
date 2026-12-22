@@ -94,7 +94,7 @@ export default function AIAnalytics() {
           </div>
         </div>
         <Badge variant="outline" className="flex items-center gap-1 w-fit">
-          <Radio className="h-3 w-3 text-green-500 animate-pulse" />
+          <Radio className="h-3 w-3 text-success animate-pulse" />
           <span className="text-xs sm:text-sm">Live</span>
         </Badge>
       </div>
@@ -453,7 +453,7 @@ function MetricCard({
           <div className="flex items-baseline gap-2">
             <p className="text-2xl font-bold">{typeof value === 'number' ? value.toLocaleString() : value}</p>
             {trend !== undefined && trend !== 0 && (
-              <span className={`text-xs ${trend > 0 ? 'text-green-500' : 'text-red-500'}`}>
+              <span className={`text-xs ${trend > 0 ? 'text-success' : 'text-destructive'}`}>
                 {trend > 0 ? '+' : ''}{trend}%
               </span>
             )}

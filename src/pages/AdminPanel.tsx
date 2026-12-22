@@ -211,7 +211,7 @@ const AdminPanel = () => {
         </div>
         <div className="flex items-center gap-2 sm:ml-auto">
           <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-green-500 animate-pulse" />
+            <Radio className="h-3 w-3 text-success animate-pulse" />
             <span className="text-xs">Live</span>
           </Badge>
           <Badge variant="outline" className="flex items-center gap-1">
@@ -363,7 +363,7 @@ const AdminPanel = () => {
                 </SelectContent>
               </Select>
               {pushUsersFailed && (
-                <p className="text-sm text-red-700 dark:text-red-400">
+                <p className="text-sm text-destructive">
                   Couldn't load the user list.{" "}
                   <button type="button" className="underline" onClick={() => refetchPushUsers()}>
                     Try again
@@ -400,8 +400,8 @@ const AdminPanel = () => {
                 role="status"
                 className={`flex items-start gap-2 p-3 rounded-lg text-sm border ${
                   notificationResult.success
-                    ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20"
-                    : "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20"
+                    ? "bg-success/10 text-success border-success/20"
+                    : "bg-destructive/10 text-destructive border-destructive/20"
                 }`}
               >
                 {notificationResult.success ? (

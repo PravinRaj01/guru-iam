@@ -79,14 +79,14 @@ export function PersonalizedStrategies() {
         ) : strategies.length > 0 ? (
           <div className="space-y-4">
             {strategies.map((strategy, idx) => (
-              <Card key={idx} className="bg-white/5 hover:bg-white/10 transition-colors">
+              <Card key={idx} className="bg-muted/40 hover:bg-muted transition-colors">
                 <CardContent className="p-4 space-y-3">
                   <h4 className="font-semibold text-lg">{strategy.title}</h4>
                   <p className="text-sm text-muted-foreground">{strategy.description}</p>
                   <div className="space-y-2">
                     {strategy.actionSteps.map((step, stepIdx) => (
                       <div key={stepIdx} className="flex items-start gap-2 text-sm">
-                        <ChevronRight className="h-4 w-4 mt-1 text-purple-500" />
+                        <ChevronRight className="h-4 w-4 mt-1 text-brand" aria-hidden />
                         <p>{step}</p>
                       </div>
                     ))}

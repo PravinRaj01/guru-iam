@@ -154,7 +154,7 @@ export function RecoveryHero({ userId, startDate, addictionType, shareAnonymousl
       aria-labelledby="hero-title"
       className="relative overflow-hidden rounded-2xl border border-warning/30 bg-card p-5 shadow-raised sm:p-8"
     >
-      {/* The warm amber-to-green wash of the old counter. */}
+      {/* The warm amber and green wash of the old counter. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-br from-warning/15 via-transparent to-success/15" />
       <div className="relative grid gap-6 lg:grid-cols-2 lg:items-center lg:gap-10">
         <div className="space-y-5 text-center">
