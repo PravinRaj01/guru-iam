@@ -1,4 +1,5 @@
-"""Recovery tracking: check-ins, relapses and coping activities (Part 3, #5).
+"""Recovery tracking: check-ins, relapses, coping activities (Part 3, #5) and
+finished coping exercises (#148).
 
 Each list returns only the signed-in user's rows and each create writes
 `current_user.id`, never an id from the body, which is what RLS enforced.
@@ -15,12 +16,14 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
-from app.models.recovery import CheckIn, CopingActivity, Relapse
+from app.models.recovery import CheckIn, CopingActivity, CopingUse, Relapse
 from app.schemas.recovery import (
     CheckInCreate,
     CheckInCreated,
     CheckInRead,
     CopingActivityRead,
+    CopingUseCreate,
+    CopingUseRead,
     RelapseCreate,
     RelapseRead,
 )
@@ -104,4 +107,31 @@ async def list_coping_activities(
         .order_by(CopingActivity.times_used.desc().nulls_last(), CopingActivity.created_at.desc())
         .limit(limit)
     )
+    return list(await db.scalars(query))
+
+
+@router.post("/coping-uses", response_model=CopingUseRead, status_code=status.HTTP_201_CREATED)
+async def record_coping_use(
+    payload: CopingUseCreate, current_user: CurrentUser, db: DbSession
+) -> CopingUse:
+    """A finished breathing exercise, meditation or strategy."""
+    use = CopingUse(user_id=current_user.id, tool=payload.tool, name=payload.name)
+    db.add(use)
+    await db.commit()
+    await db.refresh(use)
+    return use
+
+
+@router.get("/coping-uses", response_model=list[CopingUseRead])
+async def list_coping_uses(
+    current_user: CurrentUser,
+    db: DbSession,
+    since: datetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[CopingUse]:
+    """Newest first. The app asks from local midnight to know what's done today."""
+    query = select(CopingUse).where(CopingUse.user_id == current_user.id)
+    if since is not None:
+        query = query.where(CopingUse.created_at >= since)
+    query = query.order_by(CopingUse.created_at.desc()).limit(limit)
     return list(await db.scalars(query))

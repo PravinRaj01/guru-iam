@@ -21,6 +21,7 @@ from app.models.profile import OnlineMember, Profile
 from app.models.recovery import (
     CheckIn,
     CopingActivity,
+    CopingUse,
     Motivation,
     Reflection,
     Relapse,
@@ -48,6 +49,7 @@ RESET_MODELS = (
     Goal,
     UserAchievement,
     CopingActivity,
+    CopingUse,
     Relapse,
     Trigger,
     Motivation,

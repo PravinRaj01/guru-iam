@@ -1,10 +1,20 @@
 """Daily recovery tracking: check-ins, relapses, triggers, reflections,
-motivations, coping activities and supporters."""
+motivations, coping activities and uses, and supporters."""
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ARRAY, Boolean, CheckConstraint, ForeignKey, Integer, Text, func, text
+from sqlalchemy import (
+    ARRAY,
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -79,6 +89,22 @@ class CopingActivity(UUIDPk, Base):
     category: Mapped[str] = mapped_column(Text, nullable=False)
     helpful: Mapped[bool | None] = mapped_column(Boolean, server_default=text("true"))
     times_used: Mapped[int | None] = mapped_column(Integer, server_default=text("0"))
+    created_at: Mapped[datetime] = created_at_required()
+
+
+class CopingUse(UUIDPk, Base):
+    """One finished coping exercise (#148), so today's plan can tick it off.
+    `name` says which meditation or strategy, where there's a choice."""
+
+    __tablename__ = "coping_uses"
+    __table_args__ = (
+        CheckConstraint("tool IN ('breathing', 'meditation', 'strategy')", name="tool"),
+        Index("idx_coping_uses_user_date", "user_id", text("created_at DESC")),
+    )
+
+    user_id: Mapped[uuid.UUID] = _owner()
+    tool: Mapped[str] = mapped_column(Text, nullable=False)
+    name: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = created_at_required()
 
 
