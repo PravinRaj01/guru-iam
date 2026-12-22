@@ -10,6 +10,8 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { Section } from "@/components/blocks/Section";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useCopingToday } from "@/hooks/useCopingToday";
+import { DoneToday } from "@/components/coping/DoneToday";
 
 interface Meditation {
   id: string;
@@ -49,6 +51,7 @@ const meditations: Meditation[] = [
 
 export function GuidedMeditations() {
   const { t } = useLanguage();
+  const coping = useCopingToday();
   const [currentMeditation, setCurrentMeditation] = useState<Meditation | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -140,7 +143,7 @@ export function GuidedMeditations() {
 
       setMeditationScript(data.script);
       setIsPlaying(true);
-      speakMeditation(data.script);
+      speakMeditation(data.script, meditation.id);
     } catch (error) {
       toast({
         title: "Error",
@@ -162,7 +165,7 @@ export function GuidedMeditations() {
       .trim();
   };
 
-  const speakMeditation = (script: string) => {
+  const speakMeditation = (script: string, meditationId: string) => {
     isStoppingRef.current = false;
     if (window.speechSynthesis.speaking) {
       window.speechSynthesis.cancel();
@@ -210,6 +213,7 @@ export function GuidedMeditations() {
     utterance.onend = () => {
       if (!isStoppingRef.current) {
         setElapsedTime(currentMeditation?.duration || 0);
+        coping.markDone("meditation", meditationId); // listened to the end
       }
       stopPlayback();
     };
@@ -272,13 +276,14 @@ export function GuidedMeditations() {
                       <p className="text-sm text-muted-foreground mb-2">
                         {meditation.description}
                       </p>
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="bg-brand/10 text-brand px-2 py-1 rounded">
                           {meditation.category}
                         </span>
                         <span className="text-muted-foreground">
                           {Math.floor(meditation.duration / 60)} min
                         </span>
+                        {coping.doneToday("meditation", meditation.id) && <DoneToday />}
                       </div>
                     </div>
                     <div className="flex items-center justify-center h-10 w-10">

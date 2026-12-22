@@ -9,6 +9,8 @@ import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { errorMessage } from "@/lib/errors";
 import { Section } from "@/components/blocks/Section";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useCopingToday } from "@/hooks/useCopingToday";
+import { DoneToday } from "@/components/coping/DoneToday";
 
 interface Strategy {
   title: string;
@@ -18,6 +20,7 @@ interface Strategy {
 
 export function PersonalizedStrategies() {
   const { t } = useLanguage();
+  const coping = useCopingToday();
   const [loading, setLoading] = useState(false);
   const [situation, setSituation] = useState("");
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -91,6 +94,19 @@ export function PersonalizedStrategies() {
                       </div>
                     ))}
                   </div>
+                  {coping.doneToday("strategy", strategy.title.slice(0, 200)) ? (
+                    <DoneToday />
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-8"
+                      disabled={coping.recording}
+                      onClick={() => coping.markDone("strategy", strategy.title.slice(0, 200))}
+                    >
+                      {t("coping.markDone")}
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ))}

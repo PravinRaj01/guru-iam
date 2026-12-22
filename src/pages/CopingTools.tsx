@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { Book, ChevronLeft, ChevronRight, Clock, Footprints, Lightbulb, Music, Phone, Play, Sparkles, StopCircle, Wind, type LucideIcon } from "lucide-react";
 import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { Section } from "@/components/blocks/Section";
+import { DoneToday } from "@/components/coping/DoneToday";
 import { GuidedMeditations } from "@/components/coping/GuidedMeditations";
 import { PersonalizedStrategies } from "@/components/coping/PersonalizedStrategies";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useCopingToday } from "@/hooks/useCopingToday";
 import { fill, type TranslationKey } from "@/i18n";
 import { segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
@@ -35,6 +37,7 @@ const TINTS = [
 
 const CopingTools = () => {
   const { t } = useLanguage();
+  const coping = useCopingToday();
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab: CopingTab = TABS.some((x) => x.value === requested) ? (requested as CopingTab) : "breathe";
@@ -52,10 +55,10 @@ const CopingTools = () => {
 
   // How long each takes, so a member can pick one that fits the moment.
   const tools = [
-    { title: t("coping.walk"), description: t("coping.walkDesc"), icon: Footprints, chip: "bg-success/15 text-success", minutes: 5 },
-    { title: t("coping.call"), description: t("coping.callDesc"), icon: Phone, chip: "bg-chart-3/15 text-chart-3", minutes: 10 },
-    { title: t("coping.music"), description: t("coping.musicDesc"), icon: Music, chip: "bg-chart-5/15 text-chart-5", minutes: 5 },
-    { title: t("coping.read"), description: t("coping.readDesc"), icon: Book, chip: "bg-warning/20 text-warning-strong", minutes: 2, tab: "affirmations" as const },
+    { id: "walk", title: t("coping.walk"), description: t("coping.walkDesc"), icon: Footprints, chip: "bg-success/15 text-success", minutes: 5 },
+    { id: "call", title: t("coping.call"), description: t("coping.callDesc"), icon: Phone, chip: "bg-chart-3/15 text-chart-3", minutes: 10 },
+    { id: "music", title: t("coping.music"), description: t("coping.musicDesc"), icon: Music, chip: "bg-chart-5/15 text-chart-5", minutes: 5 },
+    { id: "read", title: t("coping.read"), description: t("coping.readDesc"), icon: Book, chip: "bg-warning/20 text-warning-strong", minutes: 2, tab: "affirmations" as const },
   ];
 
   const affirmations = [
@@ -165,6 +168,7 @@ const CopingTools = () => {
           setCurrentCycle(cycleCount);
           if (cycleCount > totalCycles) {
             stopBreathing();
+            coping.markDone("breathing"); // finished, not stopped early
             return;
           }
         }
@@ -189,7 +193,11 @@ const CopingTools = () => {
   const featured = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000) % affirmations.length;
 
   const breathing = (
-    <Section title={t("coping.boxBreathing")} description={t("coping.breatheHint")}>
+    <Section
+      title={t("coping.boxBreathing")}
+      description={t("coping.breatheHint")}
+      actions={coping.doneToday("breathing") ? <DoneToday /> : undefined}
+    >
       {!breathingActive ? (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -302,12 +310,30 @@ const CopingTools = () => {
                           <Clock className="h-3 w-3" aria-hidden />
                           {fill(t("coping.takes"), { minutes: tool.minutes })}
                         </span>
+                        {/* Away from the app: the member says when it's done. */}
+                        {!tool.tab && (
+                          <span className="block pt-1">
+                            {coping.doneToday("strategy", tool.id) ? (
+                              <DoneToday />
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8"
+                                disabled={coping.recording}
+                                onClick={() => coping.markDone("strategy", tool.id)}
+                              >
+                                {t("coping.markDone")}
+                              </Button>
+                            )}
+                          </span>
+                        )}
                       </span>
                     </>
                   );
                   const box = "flex h-full w-full items-start gap-3 rounded-lg border p-3 text-left";
                   return (
-                    <li key={tool.title}>
+                    <li key={tool.id}>
                       {tool.tab ? (
                         <button
                           type="button"
