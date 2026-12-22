@@ -37,7 +37,8 @@ export function HealthAiConsentDialog({ open, onOpenChange, mode, busy, onAgree 
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && change(next)}>
-      <DialogContent className="max-h-[90vh] max-w-[92vw] overflow-y-auto sm:max-w-lg">
+      {/* Solid, unlike the glass default: what the user agrees to has to read clearly. */}
+      <DialogContent className="max-h-[90vh] max-w-[92vw] overflow-y-auto bg-card dark:bg-card sm:max-w-lg">
         <DialogHeader className="text-left">
           {connect && <p className="text-xs font-medium text-muted-foreground">Step 1 of 3: Connect with Google</p>}
           <DialogTitle>{connect ? "Before you connect Google Health" : "Let the AI use your readings?"}</DialogTitle>

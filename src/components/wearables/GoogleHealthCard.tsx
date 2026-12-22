@@ -312,7 +312,7 @@ export function GoogleHealthCard() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {connection.ai_consent_at
-                        ? "Groq, Google Gemini and SEA-LION, on their free tiers. You agreed to this when connecting."
+                        ? "Groq, Google Gemini and SEA-LION, on their free tiers, as you agreed. You can stop it at any time."
                         : connection.ai_uses_readings
                           ? "They go to your model and nowhere else."
                           : "Your coach and insights leave them out. Allow it, or use your own AI model."}
