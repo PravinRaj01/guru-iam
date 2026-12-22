@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -7,6 +8,13 @@ import { AppShell } from "./AppShell";
 import { PageHeader } from "./PageHeader";
 
 vi.mock("@/components/AppBackground", () => ({ AppBackground: () => null }));
+vi.mock("@/services/notificationService", () => ({
+  listNotifications: vi.fn(async () => ({ items: [], unread: 0 })),
+  markNotificationsRead: vi.fn(async () => ({ unread: 0 })),
+  markNotificationsUnread: vi.fn(async () => ({ unread: 0 })),
+  removeNotification: vi.fn(async () => undefined),
+  clearNotifications: vi.fn(async () => undefined),
+}));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" }, signOut: vi.fn() }) }));
 
 beforeAll(() => {
@@ -18,15 +26,17 @@ beforeAll(() => {
 
 const show = (path: string) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <LanguageProvider>
-        <TooltipProvider>
-          <AppShell>
-            <PageHeader title="Page" subtitle="What to do here." />
-          </AppShell>
-        </TooltipProvider>
-      </LanguageProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <LanguageProvider>
+          <TooltipProvider>
+            <AppShell>
+              <PageHeader title="Page" subtitle="What to do here." />
+            </AppShell>
+          </TooltipProvider>
+        </LanguageProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 describe("AppShell", () => {
