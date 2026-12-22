@@ -30,6 +30,7 @@ from app.schemas.admin import (
     UsageStats,
     UserStats,
 )
+from app.services.ai.proactive import THRESHOLD, URGENT_SCORE
 
 # (label, lowest, highest) in days, as the User Stats chart has always shown them
 STREAK_BUCKETS: tuple[tuple[str, int, int | None], ...] = (
@@ -39,12 +40,14 @@ STREAK_BUCKETS: tuple[tuple[str, int, int | None], ...] = (
     ("90+", 91, None),
 )
 LEVELS_SHOWN = 10
-# (label, above, up to): the Interventions screen's risk bands
+# Risk scores run from 0 to 1 (proactive.py). An intervention is saved from
+# THRESHOLD up, or below it when one serious signal is enough on its own. High
+# starts at URGENT_SCORE, the coach's own line for urgent risk. Each band is
+# (label, from, below), so a score on a boundary counts in the band above it.
 RISK_BUCKETS: tuple[tuple[str, float | None, float | None], ...] = (
-    ("Low (1-3)", None, 3),
-    ("Medium (4-6)", 3, 6),
-    ("High (7-8)", 6, 8),
-    ("Critical (9-10)", 8, None),
+    (f"Low (below {THRESHOLD:.2f})", None, THRESHOLD),
+    (f"Medium ({THRESHOLD:.2f} to {URGENT_SCORE - 0.01:.2f})", THRESHOLD, URGENT_SCORE),
+    (f"High ({URGENT_SCORE:.2f} and up)", URGENT_SCORE, None),
 )
 
 # Each element of tools_called, as a name. The coach stores names; older rows
@@ -300,12 +303,12 @@ async def interventions_report(
     in_range = [iv.created_at > now - timedelta(days=days)] if days else []
     scored = iv.risk_score > 0
 
-    def band(above: float | None, up_to: float | None):
+    def band(start: float | None, below: float | None):
         conds = [scored]
-        if above is not None:
-            conds.append(iv.risk_score > above)
-        if up_to is not None:
-            conds.append(iv.risk_score <= up_to)
+        if start is not None:
+            conds.append(iv.risk_score >= start)
+        if below is not None:
+            conds.append(iv.risk_score < below)
         return func.count().filter(*conds)
 
     acked = iv.was_acknowledged.is_(True)
@@ -320,7 +323,7 @@ async def interventions_report(
                 func.count().filter(iv.was_helpful.is_(None)),
                 func.avg(minutes).filter(acked, iv.acknowledged_at.is_not(None)),
                 func.avg(iv.risk_score).filter(scored),
-                *(band(above, up_to) for _, above, up_to in RISK_BUCKETS),
+                *(band(start, below) for _, start, below in RISK_BUCKETS),
             ).where(*in_range)
         )
     ).one()

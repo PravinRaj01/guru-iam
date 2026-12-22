@@ -84,7 +84,7 @@ export default function Interventions() {
           <MetricCard icon={CheckCircle2} label="Opened" value={r ? rate(r.acknowledged) : undefined} caption={r ? `${r.acknowledged.toLocaleString()} opened` : undefined} loading={isLoading} tone="green" />
           <MetricCard icon={ThumbsUp} label="Found helpful" value={r ? rate(r.helpful) : undefined} caption={r ? `${r.helpful} helpful, ${r.not_helpful} not` : undefined} loading={isLoading} tone="blue" />
           <MetricCard icon={Clock} label="Time to open" value={r ? `${r.avg_minutes_to_acknowledge} min` : undefined} caption="On average" loading={isLoading} tone="violet" />
-          <MetricCard icon={AlertTriangle} label="Average risk" value={r ? `${r.avg_risk_score.toFixed(1)} / 10` : undefined} caption="Where a score was given" loading={isLoading} tone="amber" />
+          <MetricCard icon={AlertTriangle} label="Average risk" value={r ? r.avg_risk_score.toFixed(2) : undefined} caption="Out of 1, where scored" loading={isLoading} tone="amber" />
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
@@ -112,7 +112,7 @@ export default function Interventions() {
             <RankedBars items={(r?.by_type ?? []).map((t) => ({ name: words(t.name), value: t.count }))} shares emptyText="No interventions in this range." />
           </Section>
 
-          <Section title="Risk scores" description="How risky the moment looked, where the coach gave a score.">
+          <Section title="Risk scores" description={`How risky the moment looked, from 0 to 1. The coach checks in from ${CHECK_IN_RISK.toFixed(2)}; ${HIGH_RISK.toFixed(2)} and up is high.`}>
             <RankedBars ordered items={(r?.risk_distribution ?? []).map((b) => ({ name: b.label, value: b.count }))} emptyText="No scored interventions in this range." />
           </Section>
 
@@ -190,11 +190,19 @@ export default function Interventions() {
   );
 }
 
+// Risk scores run from 0 to 1. Keep in step with THRESHOLD and URGENT_SCORE in
+// backend/app/services/ai/proactive.py (the bands come from them too).
+const CHECK_IN_RISK = 0.4;
+const HIGH_RISK = 0.7;
+
 function Risk({ score }: { score: number | null }) {
   if (!score) return <span className="text-xs text-muted-foreground">—</span>;
+  const high = score >= HIGH_RISK;
   return (
-    <Badge variant={score > 7 ? "destructive" : "secondary"} className="text-xs tabular-nums">
-      {score} / 10
+    <Badge variant={high ? "destructive" : "secondary"} className="gap-1 text-xs tabular-nums">
+      {high && <AlertTriangle className="h-3 w-3" aria-hidden />}
+      {score.toFixed(2)}
+      {high && <span>high</span>}
     </Badge>
   );
 }

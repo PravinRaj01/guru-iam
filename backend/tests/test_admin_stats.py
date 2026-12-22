@@ -288,14 +288,14 @@ async def test_interventions_report(
         engine,
         member,
         trigger_type=kind,
-        risk_score=8.5,
+        risk_score=0.9,
         was_acknowledged=True,
         acknowledged_at=created + timedelta(minutes=10),
         was_helpful=True,
         action_taken="talked_to_coach",
         created_at=created,
     )
-    await _intervention(engine, member, trigger_type=kind, risk_score=2, was_helpful=False)
+    await _intervention(engine, member, trigger_type=kind, risk_score=0.45, was_helpful=False)
     await _intervention(engine, member, trigger_type=kind, risk_score=None)
 
     after = await _get(client, admin, "/interventions", tz="Asia/Kuala_Lumpur")
@@ -306,8 +306,11 @@ async def test_interventions_report(
     assert after["no_feedback"] == before["no_feedback"] + 1
     risk = {b["label"]: b["count"] for b in after["risk_distribution"]}
     old = {b["label"]: b["count"] for b in before["risk_distribution"]}
-    assert risk["Critical (9-10)"] == old["Critical (9-10)"] + 1  # 8.5 is above 8
-    assert risk["Low (1-3)"] == old["Low (1-3)"] + 1
+    # Scores run from 0 to 1: 0.45 is past the check-in line, 0.9 past the urgent one.
+    assert list(risk) == ["Low (below 0.40)", "Medium (0.40 to 0.69)", "High (0.70 and up)"]
+    assert risk["Medium (0.40 to 0.69)"] == old["Medium (0.40 to 0.69)"] + 1
+    assert risk["High (0.70 and up)"] == old["High (0.70 and up)"] + 1
+    assert risk["Low (below 0.40)"] == old["Low (below 0.40)"]
     assert {"name": kind, "count": 3} in after["by_type"]
     assert len(after["per_day"]) == 90
     assert sum(d["count"] for d in after["per_day"]) >= 3
