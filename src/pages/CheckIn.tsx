@@ -81,8 +81,8 @@ const CheckIn = () => {
   };
 
   return (
-    <div className="flex-1 min-h-screen">
-      <PageHeader title={t("checkIn.title")} />
+    <div className="flex-1 min-h-full">
+      <PageHeader title={t("checkIn.title")} subtitle={t("hint.checkIn")} />
 
       <main className="container mx-auto px-4 py-8 max-w-2xl animate-fade-in space-y-6">
         {/* Check-in Streak Card */}

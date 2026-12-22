@@ -78,9 +78,10 @@ const Community = () => {
   }, []);
 
   return (
-    <div className="flex-1 min-h-screen">
+    <div className="flex-1 min-h-full">
       <PageHeader 
-        title={t("community.title")} 
+        title={t("community.title")}
+        subtitle={t("hint.community")}
         actions={
           <div className="flex gap-2 flex-wrap shrink-0">
             <Button

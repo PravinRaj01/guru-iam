@@ -241,9 +241,10 @@ const Goals = () => {
   };
 
   return (
-    <div className="flex-1 min-h-screen">
+    <div className="flex-1 min-h-full">
       <PageHeader 
-        title={t("goals.title")} 
+        title={t("goals.title")}
+        subtitle={t("hint.goals")}
         actions={
           <>
             <Button 

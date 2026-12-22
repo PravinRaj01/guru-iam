@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
@@ -190,6 +191,7 @@ const toolName = (tool: ToolCall) =>
 const COLORS = ['hsl(var(--primary))', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4'];
 
 const AIObservability = () => {
+  const { t } = useLanguage();
   // Easter egg: show AI capabilities when Opik badge is clicked
   const [showCapabilities, setShowCapabilities] = useState(false);
   
@@ -288,9 +290,10 @@ const AIObservability = () => {
     }));
 
   return (
-    <div className="flex-1 flex flex-col min-h-screen">
+    <div className="flex-1 flex flex-col min-h-full">
       <PageHeader 
-        title="AI Insights" 
+        title={t("nav.aiInsights")}
+        subtitle={t("hint.aiInsights")}
         actions={
           <AICapabilitiesBadge onClick={() => setShowCapabilities(!showCapabilities)} />
         }

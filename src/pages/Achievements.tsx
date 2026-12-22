@@ -44,8 +44,8 @@ const Achievements = () => {
   const xpProgress = Math.min((xpInCurrentLevel / xpNeededForNextLevel) * 100, 100);
 
   return (
-    <div className="min-h-screen text-foreground">
-      <PageHeader title={t("achievements.title")} />
+    <div className="min-h-full text-foreground">
+      <PageHeader title={t("achievements.title")} subtitle={t("hint.achievements")} />
 
       <main className="container mx-auto px-4 py-8">
         {/* Level Progress */}

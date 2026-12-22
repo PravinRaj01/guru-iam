@@ -181,9 +181,10 @@ const Journal = () => {
   };
 
   return (
-    <div className="flex-1 min-h-screen">
+    <div className="flex-1 min-h-full">
       <PageHeader 
-        title={t("journal.title")} 
+        title={t("journal.title")}
+        subtitle={t("hint.journal")}
         actions={
           <Dialog
             open={dialogOpen}

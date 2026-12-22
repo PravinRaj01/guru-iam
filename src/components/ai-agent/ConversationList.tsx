@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,7 +59,6 @@ const ConversationList = memo(({
     <div className="p-4 border-b border-border/50">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          {isMobile && <SidebarTrigger className="h-8 w-8" />}
           <h2 className="text-lg font-bold">Chats</h2>
         </div>
         <Button
