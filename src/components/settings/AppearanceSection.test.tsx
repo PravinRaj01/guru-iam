@@ -5,7 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider, THEME_STORAGE_KEY } from "@/contexts/ThemeContext";
 import { getMyProfile, updateMyProfile } from "@/services/profileService";
-import AppearanceCard from "./AppearanceCard";
+import AppearanceSection from "./AppearanceSection";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@/services/profileService", () => ({
@@ -51,7 +51,7 @@ const show = () => {
     <QueryClientProvider client={client}>
       <LanguageProvider>
         <ThemeProvider>
-          <AppearanceCard />
+          <AppearanceSection />
         </ThemeProvider>
       </LanguageProvider>
     </QueryClientProvider>,
@@ -59,7 +59,7 @@ const show = () => {
   return userEvent.setup();
 };
 
-describe("AppearanceCard", () => {
+describe("AppearanceSection", () => {
   it("turns dark mode on and keeps it on this device", async () => {
     const user = show();
     expect(screen.getByRole("radio", { name: "System" })).toHaveAttribute("aria-checked", "true");
@@ -119,5 +119,14 @@ describe("AppearanceCard", () => {
       expect(screen.getByRole("radio", { name: "None" })).toHaveAttribute("aria-checked", "true"),
     );
     expect(screen.getByRole("radio", { name: "Forest" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("changes the app language from the same section", async () => {
+    const user = show();
+    await user.click(screen.getByRole("radio", { name: "Bahasa Melayu" }));
+
+    expect(screen.getByRole("radio", { name: "Bahasa Melayu" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("heading", { name: "Bahasa" })).toBeInTheDocument();
+    expect(localStorage.getItem("preferred_language")).toBe("ms");
   });
 });

@@ -1,13 +1,15 @@
-// Settings → Appearance (#119, #120): light or dark mode, kept on this device, and
-// a built-in background, kept on the profile so it follows the member.
+// Settings → Appearance (#119, #120, #130): light or dark mode, kept on this
+// device; a built-in background, kept on the profile so it follows the member;
+// and the app's language. Each applies the moment it's chosen.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "next-themes";
-import { Ban, Check, Monitor, Moon, Palette, Sun } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Ban, Check, Monitor, Moon, Sun } from "lucide-react";
+import { Section } from "@/components/blocks/Section";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
+import { languageNames, type Language } from "@/i18n";
 import { backgroundKey, useBackground } from "@/hooks/useBackground";
 import { BACKGROUNDS } from "@/lib/backgrounds";
 import { updateMyProfile } from "@/services/profileService";
@@ -44,7 +46,7 @@ function Group({
 }
 
 export default function AppearanceCard() {
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -77,15 +79,8 @@ export default function AppearanceCard() {
   ];
 
   return (
-    <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Palette className="h-5 w-5" />
-          {t("settings.appearance")}
-        </CardTitle>
-        <CardDescription>{t("settings.appearanceDesc")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <Section title={t("settings.appearance")} description={t("settings.appearanceDesc")}>
+      <div className="space-y-6">
         <Group id="appearance-mode" title={t("settings.mode")} hint={t("settings.modeHint")}>
           <div role="radiogroup" aria-labelledby="appearance-mode" className="grid grid-cols-3 gap-3">
             {MODES.map(({ id, icon: Icon, labelKey }) => {
@@ -158,7 +153,28 @@ export default function AppearanceCard() {
             })}
           </div>
         </Group>
-      </CardContent>
-    </Card>
+
+        <Group id="appearance-language" title={t("settings.language")} hint={t("settings.languageDesc")}>
+          <div role="radiogroup" aria-labelledby="appearance-language" className="grid grid-cols-3 gap-3">
+            {(["en", "ms", "ta"] as Language[]).map((lang) => {
+              const selected = language === lang;
+              return (
+                <Button
+                  key={lang}
+                  role="radio"
+                  aria-checked={selected}
+                  lang={lang}
+                  variant={selected ? "default" : "outline"}
+                  className={cn("h-auto min-h-10 w-full whitespace-normal px-2 py-2 leading-tight", !selected && "hover:bg-muted/50")}
+                  onClick={() => setLanguage(lang)}
+                >
+                  {languageNames[lang]}
+                </Button>
+              );
+            })}
+          </div>
+        </Group>
+      </div>
+    </Section>
   );
 }
