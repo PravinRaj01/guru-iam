@@ -3,6 +3,7 @@ the table columns, as the Supabase queries returned them."""
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -64,4 +65,20 @@ class CopingActivityRead(BaseModel):
     category: str
     helpful: bool | None
     times_used: int | None
+    created_at: datetime
+
+
+class CopingUseCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tool: Literal["breathing", "meditation", "strategy"]
+    name: str | None = Field(default=None, max_length=200)
+
+
+class CopingUseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tool: str
+    name: str | None
     created_at: datetime

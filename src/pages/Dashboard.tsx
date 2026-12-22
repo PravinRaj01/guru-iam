@@ -98,7 +98,7 @@ const Dashboard = () => {
       : data.goals.next
         ? { id: "goal", label: fill(t("dashboard.plan.goal"), { title: data.goals.next.title }), done: false, to: "/goals" }
         : { id: "goal", label: t("dashboard.plan.goalsDone"), done: true, to: "/goals" },
-    { id: "journal", label: t("dashboard.plan.journal"), done: data.wroteToday, to: "/journal" },
+    { id: "coping", label: t("dashboard.plan.coping"), done: data.copedToday, to: "/coping" },
   ];
 
   const selected = selectedDay ? data.byDay.get(selectedDay) : undefined;

@@ -7,6 +7,7 @@ import Dashboard from "./Dashboard";
 
 const api = vi.hoisted(() => ({
   checkIns: [] as unknown[],
+  copingUses: [] as unknown[],
   goals: [] as unknown[],
 }));
 
@@ -33,13 +34,15 @@ vi.mock("@/services/profileService", () => ({
     privacy_settings: null,
   }),
 }));
-vi.mock("@/services/recoveryService", () => ({ listCheckIns: async () => api.checkIns }));
+vi.mock("@/services/recoveryService", () => ({
+  listCheckIns: async () => api.checkIns,
+  listCopingUses: async () => api.copingUses,
+}));
 vi.mock("@/services/wearablesService", () => ({ listBiometricLogs: async () => [] }));
 vi.mock("@/services/goalsService", () => ({
   listGoals: async () => api.goals,
   listGoalCompletions: async () => [],
 }));
-vi.mock("@/services/journalService", () => ({ listJournalEntries: async () => [] }));
 vi.mock("@/services/aiService", () => ({
   getMotivation: async () => ({ message: "Keep going.", from_ai: false }),
   getMoodPatterns: async () =>
@@ -61,6 +64,18 @@ describe("Dashboard", () => {
   beforeEach(() => {
     api.checkIns = [];
     api.goals = [];
+    api.copingUses = [];
+  });
+
+  it("ticks the coping step once an exercise is done today", async () => {
+    api.copingUses = [{ id: "u1", tool: "breathing", name: null, created_at: new Date().toISOString() }];
+    show();
+
+    const plan = await screen.findByRole("region", { name: "Today's plan" });
+    expect(await within(plan).findByText("1 of 3 done")).toBeInTheDocument();
+    // A done step stays a plain line, marked done for screen readers.
+    expect(within(plan).queryByRole("link", { name: /Do a coping exercise/ })).not.toBeInTheDocument();
+    expect(within(plan).getByText(/Do a coping exercise/)).toHaveTextContent("(done)");
   });
 
   it("with a check-in today and one goal, says so and fills the plan", async () => {
@@ -81,7 +96,7 @@ describe("Dashboard", () => {
     const plan = await screen.findByRole("region", { name: "Today's plan" });
     expect(within(plan).getByText("1 of 3 done")).toBeInTheDocument();
     expect(within(plan).getByRole("link", { name: /Goal: Walk 20 minutes/ })).toHaveAttribute("href", "/goals");
-    expect(within(plan).getByRole("link", { name: /Write in your journal/ })).toHaveAttribute("href", "/journal");
+    expect(within(plan).getByRole("link", { name: /Do a coping exercise/ })).toHaveAttribute("href", "/coping");
 
     fireEvent.click(screen.getByRole("button", { name: /: 🙂 Good$/ }));
     expect(screen.getByText(/Urge 3\/10/)).toBeInTheDocument();

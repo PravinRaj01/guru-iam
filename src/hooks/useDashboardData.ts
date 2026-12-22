@@ -5,8 +5,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { addDays, isAfter, startOfDay, startOfWeek, subDays } from "date-fns";
 import { getMoodPatterns } from "@/services/aiService";
 import { listGoalCompletions, listGoals } from "@/services/goalsService";
-import { listJournalEntries } from "@/services/journalService";
-import { listCheckIns, type CheckIn } from "@/services/recoveryService";
+import { copingTodayKey } from "@/hooks/useCopingToday";
+import { listCheckIns, listCopingUses, type CheckIn } from "@/services/recoveryService";
 import { listBiometricLogs } from "@/services/wearablesService";
 import { dayKey } from "@/lib/dates";
 import { moodScore } from "@/lib/mood";
@@ -36,9 +36,10 @@ export function useDashboardData(userId: string | undefined, weekStart: Date, no
   });
   const goals = useQuery({ queryKey: ["dashboard", userId, "goals"], queryFn: listGoals, enabled });
   const completions = useQuery({ queryKey: ["goal-completions", userId], queryFn: listGoalCompletions, enabled });
-  const journalToday = useQuery({
-    queryKey: ["dashboard", userId, "journal-today", todayKey],
-    queryFn: () => listJournalEntries({ since: today.toISOString(), limit: 1 }),
+  // Shares its cache with the coping page, which records a finished exercise (#148).
+  const copingToday = useQuery({
+    queryKey: copingTodayKey(userId, now),
+    queryFn: () => listCopingUses({ since: today.toISOString() }),
     enabled,
   });
   const patterns = useQuery({ queryKey: ["mood-patterns", userId], queryFn: getMoodPatterns, enabled, retry: false });
@@ -94,7 +95,7 @@ export function useDashboardData(userId: string | undefined, weekStart: Date, no
     sleep: sleep.length ? { average: sleep.reduce((a, b) => a + b, 0) / sleep.length, points: sleep } : null,
     heart: heart.length ? { latest: heart[heart.length - 1], points: heart } : null,
     goals: goals.isSuccess ? { active: active.length, doneToday: activeDoneToday, next: nextGoal } : null,
-    wroteToday: (journalToday.data?.length ?? 0) > 0,
+    copedToday: (copingToday.data?.length ?? 0) > 0,
     patterns: patterns.data && patterns.data.totalCheckIns ? patterns.data : null,
   };
 }

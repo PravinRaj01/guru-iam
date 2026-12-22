@@ -44,12 +44,22 @@ async def _seed_rows(engine: AsyncEngine, user_id: uuid.UUID) -> None:
             ),
             {"g": goal_id, "u": user_id},
         )
+        await conn.execute(
+            text("INSERT INTO coping_uses (user_id, tool) VALUES (:u, 'breathing')"), params
+        )
 
 
 async def _count_rows(engine: AsyncEngine, user_id: uuid.UUID) -> dict[str, int]:
     counts = {}
     async with engine.connect() as conn:
-        for table in ("check_ins", "journal_entries", "chat_messages", "goals", "goal_completions"):
+        for table in (
+            "check_ins",
+            "journal_entries",
+            "chat_messages",
+            "goals",
+            "goal_completions",
+            "coping_uses",
+        ):
             counts[table] = (
                 await conn.execute(
                     text(f"SELECT count(*) FROM {table} WHERE user_id = :u"),  # noqa: S608

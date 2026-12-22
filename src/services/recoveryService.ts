@@ -64,3 +64,21 @@ export const createRelapse = (
 /** Most used first. */
 export const listCopingActivities = (options: { limit?: number } = {}): Promise<CopingActivity[]> =>
   apiClient.get<CopingActivity[]>("/coping-activities", { params: options });
+
+export type CopingTool = "breathing" | "meditation" | "strategy";
+
+export interface CopingUse {
+  id: string;
+  tool: CopingTool;
+  /** Which meditation or strategy, where there's a choice. */
+  name: string | null;
+  created_at: string;
+}
+
+/** A finished breathing exercise, meditation or strategy (#148). */
+export const recordCopingUse = (use: { tool: CopingTool; name?: string | null }): Promise<CopingUse> =>
+  apiClient.post<CopingUse>("/coping-uses", use);
+
+/** Newest first. `since` is an inclusive ISO time: local midnight for today's uses. */
+export const listCopingUses = (options: { since?: string; limit?: number } = {}): Promise<CopingUse[]> =>
+  apiClient.get<CopingUse[]>("/coping-uses", { params: options });

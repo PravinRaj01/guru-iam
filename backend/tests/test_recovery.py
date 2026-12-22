@@ -1,5 +1,5 @@
-"""/check-ins, /relapses and /coping-activities: each user sees and writes
-only their own rows."""
+"""/check-ins, /relapses, /coping-activities and /coping-uses: each user sees
+and writes only their own rows."""
 
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -22,6 +22,8 @@ API = "/api/v1"
         ("GET", "/relapses"),
         ("POST", "/relapses"),
         ("GET", "/coping-activities"),
+        ("GET", "/coping-uses"),
+        ("POST", "/coping-uses"),
     ],
 )
 async def test_requires_sign_in(client: httpx.AsyncClient, method: str, path: str) -> None:
@@ -152,3 +154,45 @@ async def test_coping_activities_are_private_and_most_used_first(
 
     assert [r["activity_name"] for r in top.json()] == ["breathe", "call"]
     assert (await client.get(f"{API}/coping-activities", headers=bearer(bob))).json() == []
+
+
+async def test_coping_uses_are_private_and_dated(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    alice, bob = await signup(client), await signup(client)
+    async with engine.begin() as conn:  # one from yesterday
+        await conn.execute(
+            text(
+                "INSERT INTO coping_uses (user_id, tool, created_at) "
+                "VALUES (:u, 'breathing', now() - interval '1 day')"
+            ),
+            {"u": uuid.UUID(alice["user"]["id"])},
+        )
+
+    done = await client.post(
+        f"{API}/coping-uses",
+        headers=bearer(alice),
+        json={"tool": "meditation", "name": "Body scan", "user_id": bob["user"]["id"]},
+    )
+    assert done.status_code == 422  # no user_id from the body
+    done = await client.post(
+        f"{API}/coping-uses",
+        headers=bearer(alice),
+        json={"tool": "meditation", "name": "Body scan"},
+    )
+    assert done.status_code == 201, done.text
+    assert (done.json()["tool"], done.json()["name"]) == ("meditation", "Body scan")
+
+    since = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    today = await client.get(f"{API}/coping-uses", headers=bearer(alice), params={"since": since})
+    every = await client.get(f"{API}/coping-uses", headers=bearer(alice))
+    assert [u["tool"] for u in today.json()] == ["meditation"]
+    assert [u["tool"] for u in every.json()] == ["meditation", "breathing"]
+    assert (await client.get(f"{API}/coping-uses", headers=bearer(bob))).json() == []
+
+
+@pytest.mark.parametrize("body", [{"tool": "nap"}, {}, {"tool": "strategy", "name": "x" * 201}])
+async def test_coping_use_rejects_bad_input(client: httpx.AsyncClient, body: dict) -> None:
+    alice = await signup(client)
+    response = await client.post(f"{API}/coping-uses", headers=bearer(alice), json=body)
+    assert response.status_code == 422
