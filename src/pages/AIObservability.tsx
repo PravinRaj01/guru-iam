@@ -56,8 +56,8 @@ const TOOL_CATEGORIES = {
     title: "Read Tools",
     description: "Access and analyze user data",
     icon: Eye,
-    color: "text-blue-500",
-    bgColor: "bg-blue-500/10",
+    color: "text-chart-1",
+    bgColor: "bg-chart-1/10",
     tools: [
       { name: "get_user_progress", description: "Sobriety stats, streaks, level, XP" },
       { name: "get_recent_moods", description: "Check-in history and mood patterns" },
@@ -71,8 +71,8 @@ const TOOL_CATEGORIES = {
     title: "Write Tools",
     description: "Take actions on behalf of users",
     icon: Wrench,
-    color: "text-green-500",
-    bgColor: "bg-green-500/10",
+    color: "text-chart-2",
+    bgColor: "bg-chart-2/10",
     tools: [
       { name: "create_goal", description: "Create recovery goals with confirmation" },
       { name: "create_check_in", description: "Log mood and urge check-ins" },
@@ -85,8 +85,8 @@ const TOOL_CATEGORIES = {
     title: "Action Tools",
     description: "Proactive support and planning",
     icon: Zap,
-    color: "text-amber-500",
-    bgColor: "bg-amber-500/10",
+    color: "text-chart-3",
+    bgColor: "bg-chart-3/10",
     tools: [
       { name: "suggest_coping_activity", description: "Context-aware coping suggestions" },
       { name: "create_action_plan", description: "Multi-step recovery planning" },
@@ -97,8 +97,8 @@ const TOOL_CATEGORIES = {
     title: "Proactive Tools",
     description: "Background risk detection & outreach",
     icon: Heart,
-    color: "text-rose-500",
-    bgColor: "bg-rose-500/10",
+    color: "text-chart-4",
+    bgColor: "bg-chart-4/10",
     tools: [
       { name: "proactive_check_scheduled", description: "Background risk signal scanning (every 4h)" },
       { name: "detect_relapse_patterns", description: "30/90-day relapse history analysis" },
@@ -111,8 +111,8 @@ const TOOL_CATEGORIES = {
     title: "Meta Tools",
     description: "Observability and tracking",
     icon: Activity,
-    color: "text-purple-500",
-    bgColor: "bg-purple-500/10",
+    color: "text-chart-5",
+    bgColor: "bg-chart-5/10",
     tools: [
       { name: "log_intervention", description: "Track AI interventions for analytics" },
     ]
@@ -121,12 +121,12 @@ const TOOL_CATEGORIES = {
 
 // Model roster for the router architecture
 const MODEL_ROSTER = [
-  { name: "Groq Llama 3.1 8B", role: "Intent Router", languages: "All", speed: "~100-200ms", color: "text-orange-500" },
-  { name: "SEA-LION v4 27B", role: "Regional Primary (tools + chat)", languages: "Malay, Tamil, Tanglish", speed: "~800ms", color: "text-teal-500" },
-  { name: "Sarvam-M 24B", role: "Tamil Deep Reasoning", languages: "Tamil, Tanglish", speed: "~1.2s", color: "text-pink-500" },
-  { name: "Groq Llama 3.3 70B", role: "English Primary (tools) + Fallback", languages: "All", speed: "~400ms", color: "text-orange-500" },
-  { name: "Cerebras Llama 3.3 70B", role: "English Primary (chat)", languages: "English", speed: "~300ms", color: "text-blue-500" },
-  { name: "Gemini 2.5 Flash Lite", role: "Last-resort Fallback", languages: "All", speed: "~600ms", color: "text-yellow-500" },
+  { name: "Groq Llama 3.1 8B", role: "Intent Router", languages: "All", speed: "~100-200ms", color: "text-chart-1" },
+  { name: "SEA-LION v4 27B", role: "Regional Primary (tools + chat)", languages: "Malay, Tamil, Tanglish", speed: "~800ms", color: "text-chart-2" },
+  { name: "Sarvam-M 24B", role: "Tamil Deep Reasoning", languages: "Tamil, Tanglish", speed: "~1.2s", color: "text-chart-3" },
+  { name: "Groq Llama 3.3 70B", role: "English Primary (tools) + Fallback", languages: "All", speed: "~400ms", color: "text-chart-1" },
+  { name: "Cerebras Llama 3.3 70B", role: "English Primary (chat)", languages: "English", speed: "~300ms", color: "text-chart-4" },
+  { name: "Gemini 2.5 Flash Lite", role: "Last-resort Fallback", languages: "All", speed: "~600ms", color: "text-chart-5" },
 ];
 
 const FALLBACK_CHAINS = [
@@ -188,7 +188,7 @@ interface AIActivity {
 const toolName = (tool: ToolCall) =>
   typeof tool === "string" ? tool : tool?.name ?? tool?.tool ?? "unknown";
 
-const COLORS = ['hsl(var(--primary))', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#06b6d4'];
+const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
 
 const AIObservability = () => {
   const { t } = useLanguage();
@@ -369,7 +369,7 @@ const AIObservability = () => {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-1">
                               <h3 className="font-medium text-sm">{feature.title}</h3>
-                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-green-600 border-green-600/30">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-success border-success/30">
                                 Active
                               </Badge>
                             </div>
@@ -593,10 +593,10 @@ const AIObservability = () => {
               </Card>
 
               {/* Safety Features */}
-              <Card className="border-amber-500/30 bg-amber-500/5">
+              <Card className="border-warning/40 bg-warning/5">
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2">
-                    <Shield className="h-4 w-4 text-amber-500" />
+                    <Shield className="h-4 w-4 text-warning-strong" />
                     Safety Features
                   </CardTitle>
                 </CardHeader>
@@ -609,7 +609,7 @@ const AIObservability = () => {
                       { title: "Medical Boundaries", desc: "Clear disclaimers; always recommends professional help" },
                     ].map((item) => (
                       <div key={item.title} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-success mt-0.5 shrink-0" />
                         <div>
                           <p className="font-medium text-sm">{item.title}</p>
                           <p className="text-xs text-muted-foreground">{item.desc}</p>
@@ -631,7 +631,7 @@ const AIObservability = () => {
           )}
 
           {/* Recovery Summary */}
-          <Card className="bg-linear-to-r from-primary/10 to-green-500/10 border-primary/20">
+          <Card className="bg-linear-to-r from-primary/10 to-success/10 border-primary/20">
             <CardContent className="pt-6">
               <div className="flex items-start gap-3 mb-4">
                 <Sparkles className="h-5 w-5 text-primary mt-0.5" />
@@ -654,7 +654,7 @@ const AIObservability = () => {
               
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3 rounded-lg bg-card/50 text-center">
-                  <p className="text-2xl font-bold text-green-600">{daysSober}</p>
+                  <p className="text-2xl font-bold text-success">{daysSober}</p>
                   <p className="text-xs text-muted-foreground">Days Sober</p>
                 </div>
                 <div className="p-3 rounded-lg bg-card/50 text-center">
@@ -662,11 +662,11 @@ const AIObservability = () => {
                   <p className="text-xs text-muted-foreground">AI Calls</p>
                 </div>
                 <div className="p-3 rounded-lg bg-card/50 text-center">
-                  <p className="text-2xl font-bold text-amber-600">{aiStats?.chatCount || 0}</p>
+                  <p className="text-2xl font-bold text-warning-strong">{aiStats?.chatCount || 0}</p>
                   <p className="text-xs text-muted-foreground">Chats</p>
                 </div>
                 <div className="p-3 rounded-lg bg-card/50 text-center">
-                  <p className="text-2xl font-bold text-purple-600">{interventions?.length || 0}</p>
+                  <p className="text-2xl font-bold text-brand">{interventions?.length || 0}</p>
                   <p className="text-xs text-muted-foreground">Check-ins</p>
                 </div>
               </div>
@@ -695,20 +695,20 @@ const AIObservability = () => {
               </CardContent>
             </Card>
 
-            <Card className="bg-linear-to-br from-green-500/10 to-green-500/5 border-green-500/20">
+            <Card className="bg-linear-to-br from-success/10 to-success/5 border-success/20">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <CheckCircle2 className="h-4 w-4 text-success" />
                   <span className="text-xs text-muted-foreground">Success</span>
                 </div>
                 <p className="text-2xl font-bold">{successRate}%</p>
               </CardContent>
             </Card>
 
-            <Card className="bg-linear-to-br from-amber-500/10 to-amber-500/5 border-amber-500/20">
+            <Card className="bg-linear-to-br from-warning/10 to-warning/5 border-warning/30">
               <CardContent className="p-4">
                 <div className="flex items-center gap-2 mb-1">
-                  <Heart className="h-4 w-4 text-amber-500" />
+                  <Heart className="h-4 w-4 text-warning-strong" />
                   <span className="text-xs text-muted-foreground">Autonomy</span>
                 </div>
                 <p className="text-2xl font-bold">{autonomyRate}%</p>
@@ -862,7 +862,7 @@ const AIObservability = () => {
                   {logs?.slice(0, 5).map((log) => (
                     <div key={log.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className={`h-2 w-2 rounded-full shrink-0 ${log.error_message ? 'bg-destructive' : 'bg-green-500'}`} />
+                        <div className={`h-2 w-2 rounded-full shrink-0 ${log.error_message ? 'bg-destructive' : 'bg-success'}`} />
                         <span className="text-sm font-medium truncate">
                           {log.function_name.replace(/-/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                         </span>
@@ -885,7 +885,7 @@ const AIObservability = () => {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  <Sparkles className="h-4 w-4 text-warning-strong" />
                   AI Proactive Check-ins
                 </CardTitle>
                 <CardDescription className="text-xs">Times your AI coach reached out</CardDescription>
@@ -893,7 +893,7 @@ const AIObservability = () => {
               <CardContent>
                 <div className="space-y-2">
                   {interventions.slice(0, 3).map((intervention) => (
-                    <div key={intervention.id} className="p-3 rounded-lg bg-amber-500/5 border border-amber-500/20">
+                    <div key={intervention.id} className="p-3 rounded-lg bg-warning/5 border border-warning/30">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm line-clamp-2">{intervention.message}</p>
                         <Badge variant="outline" className="shrink-0 text-xs">

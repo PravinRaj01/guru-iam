@@ -100,7 +100,7 @@ export default function Interventions() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-green-500 animate-pulse" />
+            <Radio className="h-3 w-3 text-success animate-pulse" />
             <span className="text-xs">Live</span>
           </Badge>
           <Badge variant="outline" className="flex items-center gap-1">
@@ -123,7 +123,7 @@ export default function Interventions() {
           value={`${metrics?.acknowledgementRate || 0}%`}
           icon={CheckCircle2}
           loading={isLoading}
-          color="text-green-500"
+          color="text-success"
         />
         <MetricCard
           title="Helpful Rate"
@@ -143,7 +143,7 @@ export default function Interventions() {
           value={metrics?.avgRiskScore?.toFixed(1) || '0'}
           icon={AlertTriangle}
           loading={isLoading}
-          color="text-orange-500"
+          color="text-warning-strong"
         />
       </div>
 
@@ -164,7 +164,7 @@ export default function Interventions() {
               <div className="flex items-center gap-4">
                 <div className="flex-1">
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm text-green-500 flex items-center gap-1">
+                    <span className="text-sm text-success flex items-center gap-1">
                       <ThumbsUp className="h-3 w-3" /> Helpful
                     </span>
                     <span className="text-sm font-medium">{metrics?.helpfulCount || 0}</span>
@@ -175,7 +175,7 @@ export default function Interventions() {
               <div className="flex items-center gap-4">
                 <div className="flex-1">
                   <div className="flex justify-between mb-1">
-                    <span className="text-sm text-red-500 flex items-center gap-1">
+                    <span className="text-sm text-destructive flex items-center gap-1">
                       <ThumbsDown className="h-3 w-3" /> Not Helpful
                     </span>
                     <span className="text-sm font-medium">{metrics?.notHelpfulCount || 0}</span>
@@ -216,7 +216,7 @@ export default function Interventions() {
                       <span className="text-xs w-16">{bucket.label}</span>
                       <div className="flex-1 h-4 bg-muted rounded overflow-hidden">
                         <div 
-                          className="h-full bg-linear-to-r from-green-500 via-yellow-500 to-red-500"
+                          className="h-full bg-linear-to-r from-success via-warning to-destructive"
                           style={{ width: `${bucket.percentage}%` }}
                         />
                       </div>
@@ -371,13 +371,13 @@ export default function Interventions() {
                             </Badge>
                           )}
                           {intervention.was_acknowledged && (
-                            <CheckCircle2 className="h-3 w-3 text-green-500" />
+                            <CheckCircle2 className="h-3 w-3 text-success" />
                           )}
                           {intervention.was_helpful === true && (
                             <ThumbsUp className="h-3 w-3 text-primary" />
                           )}
                           {intervention.was_helpful === false && (
-                            <ThumbsDown className="h-3 w-3 text-red-500" />
+                            <ThumbsDown className="h-3 w-3 text-destructive" />
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground">

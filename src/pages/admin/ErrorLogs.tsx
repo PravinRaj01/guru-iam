@@ -61,10 +61,11 @@ import {
  */
 
 const SEVERITY_CONFIG = {
-  critical: { color: 'bg-red-500', icon: XCircle, label: 'Critical' },
-  error: { color: 'bg-orange-500', icon: AlertCircle, label: 'Error' },
-  warning: { color: 'bg-yellow-500', icon: AlertTriangle, label: 'Warning' },
-  info: { color: 'bg-blue-500', icon: Info, label: 'Info' },
+  // Whole class names, so Tailwind sees them; each level also has its own icon and label.
+  critical: { tint: 'bg-destructive/15', text: 'text-destructive', icon: XCircle, label: 'Critical' },
+  error: { tint: 'bg-warning-strong/15', text: 'text-warning-strong', icon: AlertCircle, label: 'Error' },
+  warning: { tint: 'bg-warning/20', text: 'text-warning-strong', icon: AlertTriangle, label: 'Warning' },
+  info: { tint: 'bg-primary/10', text: 'text-primary', icon: Info, label: 'Info' },
 };
 
 const COLORS = ['hsl(var(--destructive))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
@@ -124,7 +125,7 @@ export default function ErrorLogs() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-green-500 animate-pulse" />
+            <Radio className="h-3 w-3 text-success animate-pulse" />
             <span className="text-xs">Live</span>
           </Badge>
           <Button variant="outline" size="sm" onClick={() => refetch()}>
@@ -334,8 +335,8 @@ export default function ErrorLogs() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-start gap-3 flex-1 min-w-0">
-                          <div className={`p-1.5 rounded ${config.color}/10`}>
-                            <config.icon className={`h-4 w-4 text-${severity === 'critical' ? 'red' : severity === 'warning' ? 'yellow' : 'orange'}-500`} />
+                          <div className={`p-1.5 rounded ${config.tint}`}>
+                            <config.icon className={`h-4 w-4 ${config.text}`} aria-hidden />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-1">
