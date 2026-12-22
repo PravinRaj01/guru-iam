@@ -1,499 +1,242 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, AlertTriangle, Clock, RefreshCw, Search, Wrench, XCircle } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiClient } from "@/services/apiClient";
-
-interface AdminErrorLog {
-  id: string;
-  function_name: string;
-  error_message: string;
-  model_used: string | null;
-  response_time_ms: number | null;
-  created_at: string;
-}
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { useErrorLogsRealtime } from "@/hooks/useAdminRealtime";
-import { 
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { 
-  AlertTriangle, 
-  Search,
-  Filter,
-  TrendingUp,
-  Clock,
-  AlertCircle,
-  XCircle,
-  Info,
-  RefreshCw,
-  ChevronDown,
-  ChevronUp,
-  Radio
-} from "lucide-react";
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell
-} from "recharts";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { RangeFilter } from "@/components/admin/RangeFilter";
+import { rangeStart, rangeText, type Range } from "@/lib/adminRange";
+import { getSeverity, summarise, type AdminErrorLog, type Severity } from "@/lib/errorLogs";
+import { MetricCard } from "@/components/blocks/MetricCard";
+import { RankedBars } from "@/components/blocks/RankedBars";
+import { Section } from "@/components/blocks/Section";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 
 /**
- * Error Logs Page - Opik-style Error Tracking
- * 
- * FEATURES:
- * - Real-time WebSocket updates with toast notifications
- * - Error trend analysis over time
- * - Mobile/tablet responsive layout
+ * Error logs (#133): the latest 500 failed AI calls, technical columns only.
+ * One row of filters (date range, search, severity, feature) scopes every
+ * figure, chart and the table under it. The table becomes cards on a phone.
  */
 
-const SEVERITY_CONFIG = {
-  // Whole class names, so Tailwind sees them; each level also has its own icon and label.
-  critical: { tint: 'bg-destructive/15', text: 'text-destructive', icon: XCircle, label: 'Critical' },
-  error: { tint: 'bg-warning-strong/15', text: 'text-warning-strong', icon: AlertCircle, label: 'Error' },
-  warning: { tint: 'bg-warning/20', text: 'text-warning-strong', icon: AlertTriangle, label: 'Warning' },
-  info: { tint: 'bg-primary/10', text: 'text-primary', icon: Info, label: 'Info' },
+// Whole class names, so Tailwind sees them; each level also has its own icon and label.
+const SEVERITY: Record<Severity, { tint: string; text: string; icon: typeof XCircle; label: string }> = {
+  critical: { tint: "bg-destructive/15", text: "text-destructive", icon: XCircle, label: "Critical" },
+  error: { tint: "bg-warning-strong/15", text: "text-warning-strong", icon: AlertCircle, label: "Error" },
+  warning: { tint: "bg-warning/20", text: "text-warning-strong", icon: AlertTriangle, label: "Warning" },
 };
 
-const COLORS = ['hsl(var(--destructive))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function ErrorLogs() {
-  // Enable real-time updates
   useErrorLogsRealtime();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [severityFilter, setSeverityFilter] = useState<string>("all");
-  const [functionFilter, setFunctionFilter] = useState<string>("all");
-  const [expandedError, setExpandedError] = useState<string | null>(null);
+  const [range, setRange] = useState<Range>(30);
+  const [search, setSearch] = useState("");
+  const [severity, setSeverity] = useState<Severity | "all">("all");
+  const [feature, setFeature] = useState("all");
 
-  // Fetch all error logs
-  const { data: errorLogs, isLoading, refetch } = useQuery({
+  const { data: logs, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["admin-error-logs"],
-    // The latest 500 errors: technical columns only, no user
     queryFn: () => apiClient.get<AdminErrorLog[]>("/admin/errors/recent?limit=500"),
   });
 
-  // The share of all AI calls that failed (the page only loads the errors)
-  const { data: aiStats } = useQuery({
-    queryKey: ["admin-ai-metrics-error-rate"],
-    queryFn: () => apiClient.get<{ error_rate: number }>("/admin/stats/ai"),
-  });
+  const features = useMemo(() => [...new Set((logs ?? []).map((e) => e.function_name))].sort(), [logs]);
 
-  // Calculate metrics
-  const metrics = errorLogs ? calculateErrorMetrics(errorLogs, aiStats?.error_rate ?? 0) : null;
+  const shown = useMemo(() => {
+    const start = rangeStart(range);
+    const query = search.trim().toLowerCase();
+    return (logs ?? []).filter(
+      (e) =>
+        (!start || new Date(e.created_at) > start) &&
+        (!query || e.error_message?.toLowerCase().includes(query) || e.function_name?.toLowerCase().includes(query)) &&
+        (severity === "all" || getSeverity(e.error_message) === severity) &&
+        (feature === "all" || e.function_name === feature),
+    );
+  }, [logs, range, search, severity, feature]);
 
-  // Filter errors
-  const filteredErrors = errorLogs?.filter(error => {
-    const matchesSearch = !searchQuery || 
-      error.error_message?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      error.function_name?.toLowerCase().includes(searchQuery.toLowerCase());
-    
-    const matchesSeverity = severityFilter === "all" || getSeverity(error.error_message) === severityFilter;
-    const matchesFunction = functionFilter === "all" || error.function_name === functionFilter;
-    
-    return matchesSearch && matchesSeverity && matchesFunction;
-  }) || [];
-
-  // Get unique functions for filter
-  const uniqueFunctions = [...new Set(errorLogs?.map(e => e.function_name) || [])];
+  const stats = useMemo(() => summarise(shown, range), [shown, range]);
+  const period = rangeText(range);
 
   return (
-    <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-destructive/10">
-            <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6 text-destructive" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold">Error Logs</h1>
-            <p className="text-muted-foreground text-xs sm:text-sm">Technical error tracking & analysis</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="flex items-center gap-1">
-            <Radio className="h-3 w-3 text-success animate-pulse" />
-            <span className="text-xs">Live</span>
-          </Badge>
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">Refresh</span>
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <AdminPageHeader
+        icon={AlertTriangle}
+        title="Error logs"
+        description="The latest 500 failed AI calls: the feature, the model and the technical message, never what the member wrote."
+        actions={
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "motion-safe:animate-spin" : ""}`} aria-hidden />
+            Refresh
           </Button>
+        }
+      />
+
+      {/* One row of filters; everything under it follows them. */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <RangeFilter value={range} onChange={setRange} className="lg:max-w-sm" />
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            aria-label="Search messages and features"
+            placeholder="Search messages and features"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="min-h-11 pl-9"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:flex">
+          <Select value={severity} onValueChange={(v) => setSeverity(v as Severity | "all")}>
+            <SelectTrigger aria-label="Severity" className="min-h-11 lg:w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Every severity</SelectItem>
+              {(Object.keys(SEVERITY) as Severity[]).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {SEVERITY[s].label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={feature} onValueChange={setFeature}>
+            <SelectTrigger aria-label="Feature" className="min-h-11 lg:w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Every feature</SelectItem>
+              {features.map((fn) => (
+                <SelectItem key={fn} value={fn}>
+                  {fn}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
-      {/* Stats Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        <StatCard
-          title="Total Errors"
-          value={metrics?.totalErrors || 0}
-          icon={AlertTriangle}
-          loading={isLoading}
-          variant="destructive"
-        />
-        <StatCard
-          title="Last 24h"
-          value={metrics?.errorsLast24h || 0}
-          icon={Clock}
-          loading={isLoading}
-        />
-        <StatCard
-          title="Error Rate"
-          value={`${metrics?.errorRate || 0}%`}
-          icon={TrendingUp}
-          loading={isLoading}
-        />
-        <StatCard
-          title="Most Affected"
-          value={metrics?.mostAffectedFunction || 'N/A'}
-          icon={AlertCircle}
-          loading={isLoading}
-          isText
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard icon={AlertTriangle} label="Errors" value={shown.length.toLocaleString()} caption={`Over ${period}`} loading={isLoading} tone="rose" />
+        <MetricCard icon={Clock} label="In the last 24 hours" value={stats.lastDay.toLocaleString()} loading={isLoading} tone="amber" />
+        <MetricCard icon={XCircle} label="Critical" value={stats.critical.toLocaleString()} caption="Fatal errors and crashes" loading={isLoading} tone="coral" />
+        <MetricCard icon={Wrench} label="Most affected feature" value={stats.byFeature[0]?.name ?? "None"} loading={isLoading} tone="violet" />
       </div>
 
-      {/* Error Trends Chart */}
-      <Card>
-        <CardHeader className="pb-2 sm:pb-6">
-          <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5" />
-            Error Trend (Last 7 Days)
-          </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">Daily error count over time</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section title="Errors per day" description={`Each bar is one day over ${range === null ? "the last 90 days" : period}.`} className="lg:col-span-2">
           {isLoading ? (
-            <Skeleton className="h-[160px] sm:h-[200px] w-full" />
+            <Skeleton className="h-48 w-full" />
           ) : (
-            <ResponsiveContainer width="100%" height={160}>
-              <AreaChart data={metrics?.errorTrend || []}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis dataKey="date" className="text-xs" tick={{ fontSize: 10 }} />
-                <YAxis className="text-xs" tick={{ fontSize: 10 }} width={30} />
-                <Tooltip 
-                  contentStyle={{ 
-                    backgroundColor: 'hsl(var(--card))', 
-                    border: '1px solid hsl(var(--border))',
-                    fontSize: '12px'
-                  }} 
+            <ResponsiveContainer width="100%" height={192}>
+              <BarChart data={stats.perDay} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+                <CartesianGrid vertical={false} className="stroke-border" strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} className="text-muted-foreground" interval="preserveStartEnd" minTickGap={24} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} className="text-muted-foreground" width={40} />
+                <Tooltip
+                  cursor={{ fill: "hsl(var(--muted))" }}
+                  contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+                  formatter={(value: number) => [value.toLocaleString(), "Errors"]}
                 />
-                <Area 
-                  type="monotone" 
-                  dataKey="errors" 
-                  stroke="hsl(var(--destructive))" 
-                  fill="hsl(var(--destructive)/0.2)" 
-                />
-              </AreaChart>
+                <Bar dataKey="errors" fill="hsl(var(--destructive))" radius={[4, 4, 0, 0]} maxBarSize={24} />
+              </BarChart>
             </ResponsiveContainer>
           )}
-        </CardContent>
-      </Card>
+        </Section>
 
-      {/* Breakdown Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Errors by Function */}
-        <Card>
-          <CardHeader className="pb-2 sm:pb-6">
-            <CardTitle className="text-base sm:text-lg">Errors by Function</CardTitle>
-            <CardDescription className="text-xs sm:text-sm">Which functions are failing most</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[160px] sm:h-[200px] w-full" />
-            ) : (
-              <ResponsiveContainer width="100%" height={160}>
-                <BarChart data={metrics?.errorsByFunction || []} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis type="number" className="text-xs" tick={{ fontSize: 10 }} />
-                  <YAxis dataKey="function" type="category" width={80} className="text-xs" tick={{ fontSize: 9 }} />
-                  <Tooltip
-                    contentStyle={{ 
-                      backgroundColor: 'hsl(var(--card))', 
-                      border: '1px solid hsl(var(--border))',
-                      fontSize: '12px'
-                    }}
-                  />
-                  <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                    {(metrics?.errorsByFunction || []).map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
+        <Section title="Errors by feature" description="Which features fail most, under the filters above.">
+          <RankedBars items={stats.byFeature.slice(0, 7)} shares emptyText="No errors under these filters." />
+        </Section>
 
-        {/* Error Categories */}
-        <Card>
-          <CardHeader className="pb-2 sm:pb-6">
-            <CardTitle className="text-base sm:text-lg">Error Categories</CardTitle>
-            <CardDescription className="text-xs sm:text-sm">Common error patterns</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[160px] sm:h-[200px]">
-              {isLoading ? (
-                <div className="space-y-2">
-                  {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-10 w-full" />)}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {(metrics?.errorCategories || []).map((cat, i) => (
-                    <div key={i} className="flex items-center justify-between p-2 rounded bg-muted/30">
-                      <span className="text-xs sm:text-sm truncate flex-1">{cat.category}</span>
-                      <Badge variant="outline" className="text-xs">{cat.count}</Badge>
-                    </div>
-                  ))}
-                  {(!metrics?.errorCategories || metrics.errorCategories.length === 0) && (
-                    <p className="text-center text-muted-foreground py-4 text-sm">No error categories</p>
-                  )}
-                </div>
-              )}
-            </ScrollArea>
-          </CardContent>
-        </Card>
+        <Section title="Common messages" description="Errors grouped by how their message starts.">
+          <RankedBars items={stats.messages} emptyText="No errors under these filters." />
+        </Section>
       </div>
 
-      {/* Error List with Filters */}
-      <Card>
-        <CardHeader className="pb-2 sm:pb-6">
-          <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <Search className="h-4 w-4 sm:h-5 sm:w-5" />
-            Error Log Browser
-          </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">Search and filter through all errors</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 sm:space-y-4">
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-            <div className="flex-1">
-              <Input
-                placeholder="Search errors..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-sm"
-              />
-            </div>
-            <div className="flex gap-2">
-              <Select value={severityFilter} onValueChange={setSeverityFilter}>
-                <SelectTrigger className="w-full sm:w-[130px]">
-                  <Filter className="h-4 w-4 mr-1 sm:mr-2" />
-                  <SelectValue placeholder="Severity" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Severity</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
-                  <SelectItem value="error">Error</SelectItem>
-                  <SelectItem value="warning">Warning</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={functionFilter} onValueChange={setFunctionFilter}>
-                <SelectTrigger className="w-full sm:w-[140px]">
-                  <SelectValue placeholder="Function" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Functions</SelectItem>
-                  {uniqueFunctions.map(fn => (
-                    <SelectItem key={fn} value={fn}>{fn}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+      <Section title="Error log" description={`${shown.length.toLocaleString()} of ${(logs?.length ?? 0).toLocaleString()} errors, newest first.`}>
+        {isLoading ? (
+          <div className="space-y-2">
+            {[1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
           </div>
+        ) : shown.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">No errors under these filters.</p>
+        ) : (
+          <>
+            {/* From md up: a table to scan and compare. */}
+            <div className="hidden max-h-[32rem] overflow-auto md:block">
+              <table className="w-full text-sm">
+                <thead className="sticky top-0 bg-card">
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th scope="col" className="py-2 pr-3 font-medium">Severity</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">When</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Feature</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Model</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Took</th>
+                    <th scope="col" className="py-2 font-medium">Message</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {shown.map((e) => (
+                    <tr key={e.id} className="align-top">
+                      <td className="py-2.5 pr-3">
+                        <SeverityLabel message={e.error_message} />
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-muted-foreground">
+                        <time dateTime={e.created_at}>{when(e.created_at)}</time>
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono text-xs">{e.function_name}</td>
+                      <td className="max-w-[10rem] truncate py-2.5 pr-3 font-mono text-xs text-muted-foreground" title={e.model_used ?? undefined}>
+                        {e.model_used ?? "—"}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 pr-3 text-right tabular-nums text-muted-foreground">
+                        {e.response_time_ms ? `${e.response_time_ms.toLocaleString()} ms` : "—"}
+                      </td>
+                      <td className="py-2.5 font-mono text-xs [overflow-wrap:anywhere]">{e.error_message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          {/* Error List */}
-          <ScrollArea className="h-[400px]">
-            {isLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-16 w-full" />)}
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {filteredErrors.map((error) => {
-                  const severity = getSeverity(error.error_message);
-                  const config = SEVERITY_CONFIG[severity as keyof typeof SEVERITY_CONFIG] || SEVERITY_CONFIG.error;
-                  const isExpanded = expandedError === error.id;
-                  
-                  return (
-                    <div 
-                      key={error.id} 
-                      className="p-3 rounded-lg border bg-card hover:bg-muted/30 transition-colors cursor-pointer"
-                      onClick={() => setExpandedError(isExpanded ? null : error.id)}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 flex-1 min-w-0">
-                          <div className={`p-1.5 rounded ${config.tint}`}>
-                            <config.icon className={`h-4 w-4 ${config.text}`} aria-hidden />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <Badge variant="outline" className="text-xs">{error.function_name}</Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {new Date(error.created_at).toLocaleString()}
-                              </span>
-                            </div>
-                            <p className={`text-sm font-mono ${isExpanded ? '' : 'truncate'}`}>
-                              {error.error_message}
-                            </p>
-                            {isExpanded && (
-                              <div className="mt-2 p-2 rounded bg-muted/50 text-xs space-y-1">
-                                <p><strong>Response Time:</strong> {error.response_time_ms || 'N/A'}ms</p>
-                                <p><strong>Model:</strong> {error.model_used || 'N/A'}</p>
-                                <p><strong>Timestamp:</strong> {error.created_at}</p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="shrink-0">
-                          {isExpanded ? (
-                            <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-                {filteredErrors.length === 0 && (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <AlertTriangle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                    <p>No errors found matching your filters</p>
+            {/* On a phone: one card per error. */}
+            <ul className="max-h-[32rem] space-y-2 overflow-auto md:hidden">
+              {shown.map((e) => (
+                <li key={e.id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <SeverityLabel message={e.error_message} />
+                    <time className="text-xs text-muted-foreground" dateTime={e.created_at}>
+                      {when(e.created_at)}
+                    </time>
                   </div>
-                )}
-              </div>
-            )}
-          </ScrollArea>
-
-          <p className="text-xs text-muted-foreground text-center">
-            Showing {filteredErrors.length} of {errorLogs?.length || 0} errors
-          </p>
-        </CardContent>
-      </Card>
+                  <p className="mt-2 font-mono text-xs [overflow-wrap:anywhere]">{e.error_message}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    <span className="font-mono">{e.function_name}</span>
+                    {e.model_used && <> · <span className="font-mono">{e.model_used}</span></>}
+                    {e.response_time_ms ? <> · {e.response_time_ms.toLocaleString()} ms</> : null}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Section>
     </div>
   );
 }
 
-// Helper to determine severity from error message
-function getSeverity(message: string | null): string {
-  if (!message) return 'error';
-  const lower = message.toLowerCase();
-  if (lower.includes('critical') || lower.includes('fatal') || lower.includes('crash')) return 'critical';
-  if (lower.includes('warning') || lower.includes('deprecat')) return 'warning';
-  return 'error';
-}
-
-// Calculate error metrics
-function calculateErrorMetrics(logs: AdminErrorLog[], errorRateAll: number) {
-  const totalErrors = logs.length;
-  const now = new Date();
-  const last24h = logs.filter(l => new Date(l.created_at) > new Date(now.getTime() - 24 * 60 * 60 * 1000)).length;
-
-  // Error trend (last 7 days)
-  const errorTrend = [];
-  for (let i = 6; i >= 0; i--) {
-    const dayStart = new Date(now);
-    dayStart.setDate(dayStart.getDate() - i);
-    dayStart.setHours(0, 0, 0, 0);
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
-    
-    const errors = logs.filter(l => {
-      const t = new Date(l.created_at);
-      return t >= dayStart && t < dayEnd;
-    }).length;
-    
-    errorTrend.push({
-      date: dayStart.toLocaleDateString('en-US', { weekday: 'short' }),
-      errors,
-    });
-  }
-
-  // Errors by function
-  const functionCounts: Record<string, number> = {};
-  logs.forEach(l => {
-    const fn = l.function_name || 'unknown';
-    functionCounts[fn] = (functionCounts[fn] || 0) + 1;
-  });
-  const errorsByFunction = Object.entries(functionCounts)
-    .map(([fn, count]) => ({ function: fn.replace(/-/g, ' '), count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
-
-  const mostAffectedFunction = errorsByFunction[0]?.function || 'N/A';
-
-  // Error categories (group by first few words)
-  const categoryCounts: Record<string, number> = {};
-  logs.forEach(l => {
-    if (l.error_message) {
-      // Extract first 5 words or key phrase
-      const category = l.error_message.split(/[\s:]/g).slice(0, 4).join(' ').substring(0, 40);
-      categoryCounts[category] = (categoryCounts[category] || 0) + 1;
-    }
-  });
-  const errorCategories = Object.entries(categoryCounts)
-    .map(([category, count]) => ({ category, count }))
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  // Error rate (need total calls for this)
-  const errorRate = errorRateAll.toFixed(2);
-
-  return {
-    totalErrors,
-    errorsLast24h: last24h,
-    errorRate,
-    mostAffectedFunction,
-    errorTrend,
-    errorsByFunction,
-    errorCategories,
-  };
-}
-
-// Stat Card Component
-function StatCard({ 
-  title, 
-  value, 
-  icon: Icon, 
-  loading,
-  variant,
-  isText
-}: { 
-  title: string; 
-  value: string | number; 
-  icon: React.ComponentType<{ className?: string }>; 
-  loading: boolean;
-  variant?: 'destructive';
-  isText?: boolean;
-}) {
+function SeverityLabel({ message }: { message: string }) {
+  const s = SEVERITY[getSeverity(message)];
   return (
-    <Card className={variant === 'destructive' ? 'border-destructive/30' : ''}>
-      <CardContent className="pt-4">
-        <div className="flex items-center gap-2 text-muted-foreground mb-2">
-          <Icon className={`h-4 w-4 ${variant === 'destructive' ? 'text-destructive' : ''}`} />
-          <span className="text-sm">{title}</span>
-        </div>
-        {loading ? (
-          <Skeleton className="h-8 w-24" />
-        ) : (
-          <p className={`${isText ? 'text-lg' : 'text-2xl'} font-bold ${variant === 'destructive' ? 'text-destructive' : ''}`}>
-            {typeof value === 'number' ? value.toLocaleString() : value}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
+      <span className={`flex h-6 w-6 items-center justify-center rounded ${s.tint}`}>
+        <s.icon className={`h-3.5 w-3.5 ${s.text}`} aria-hidden />
+      </span>
+      {s.label}
+    </span>
   );
 }
