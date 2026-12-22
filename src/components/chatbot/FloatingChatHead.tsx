@@ -4,6 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useChatHead } from "@/contexts/ChatHeadContext";
 
+/**
+ * Keeps the 56 px head between the top bar and, on phones, the bottom bar, with
+ * 16 px to spare, so a position saved on a bigger screen can't hide it.
+ */
+const clampY = (y: number) => {
+  const bottomReserve = window.innerWidth < 768 ? 56 + 56 + 16 : 56 + 16;
+  return Math.max(72, Math.min(window.innerHeight - bottomReserve, y));
+};
+
 const FloatingChatHead = memo(() => {
   const { 
     isEnabled, 
@@ -60,7 +69,7 @@ const FloatingChatHead = memo(() => {
     const newSide = touch.clientX < screenWidth / 2 ? "left" : "right";
     
     // Clamp Y to screen bounds
-    const clampedY = Math.max(50, Math.min(window.innerHeight - 100, newY));
+    const clampedY = clampY(newY);
     
     setCurrentY(clampedY);
     setCurrentSide(newSide);
@@ -109,7 +118,7 @@ const FloatingChatHead = memo(() => {
         currentSide === "right" ? "right-4" : "left-4"
       )}
       style={{
-        top: `${currentY}px`,
+        top: `${clampY(currentY)}px`,
         transition: isDragging ? "none" : "top 0.2s ease-out, transform 0.2s ease-out"
       }}
       aria-label="Open AI Coach chat"

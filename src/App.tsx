@@ -2,10 +2,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router";
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
-import { AppBackground } from "@/components/AppBackground";
-import { lazy, Suspense, useState, useEffect } from "react";
+import { AppShell } from "@/components/layout/AppShell";
+import { useDevUnlocked } from "@/hooks/useDevUnlocked";
+import { lazy, Suspense, useEffect } from "react";
 import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import CheckIn from "./pages/CheckIn";
@@ -50,42 +49,25 @@ const AdminLoader = () => (
   </div>
 );
 
-// Chat head overlay component that shows the floating button and drawer
+// The one way into the coach from every page (#124): the floating chat head and
+// its drawer. The coach page has the full chat already. The drawer can open even
+// when a member has hidden the head, for example from a proactive check-in.
 const ChatHeadOverlay = () => {
   const location = useLocation();
-  const { isEnabled, isOpen, closeChat } = useChatHead();
-  
-  // Don't show chat head on AI Agent page (already has full chat) or Dashboard (has chatbot button)
-  const isExcludedPage = location.pathname === "/ai-agent" || location.pathname === "/";
-  
-  if (!isEnabled || isExcludedPage) return null;
-  
+  const { isEnabled, chatState, setChatState } = useChatHead();
+
+  if (location.pathname === "/ai-agent") return null;
+
   return (
     <>
-      <FloatingChatHead />
-      <ChatbotDrawer 
-        state={isOpen ? "mini" : "closed"} 
-        onStateChange={(state) => {
-          if (state === "closed") closeChat();
-        }} 
-      />
+      {isEnabled && <FloatingChatHead />}
+      <ChatbotDrawer state={chatState} onStateChange={setChatState} />
     </>
   );
 };
 
 const AppContent = () => {
-  // Track dev tools unlock state reactively
-  const [isDevUnlocked, setIsDevUnlocked] = useState(() => 
-    localStorage.getItem('devToolsUnlocked') === 'true'
-  );
-
-  useEffect(() => {
-    const checkUnlock = () => {
-      setIsDevUnlocked(localStorage.getItem('devToolsUnlocked') === 'true');
-    };
-    window.addEventListener('storage', checkUnlock);
-    return () => window.removeEventListener('storage', checkUnlock);
-  }, []);
+  const isDevUnlocked = useDevUnlocked();
 
   // Handle service worker navigation messages from push notifications
   useEffect(() => {
@@ -118,33 +100,27 @@ const AppContent = () => {
 
       <Route path="/*" element={
         <RequireAuth>
-        <ChatHeadProvider>
-          <SidebarProvider>
-            <div className="min-h-screen flex w-full min-w-0 bg-gradient-calm relative overflow-x-hidden">
-              <AppBackground />
-              <AppSidebar />
-              <main className="flex-1 min-w-0 overflow-auto overflow-x-hidden relative z-10 h-screen">
-                <Routes>
-                  <Route path="/" element={<Dashboard />} />
-                  <Route path="/check-in" element={<CheckIn />} />
-                  <Route path="/journal" element={<Journal />} />
-                  <Route path="/goals" element={<Goals />} />
-                  <Route path="/coping" element={<CopingTools />} />
-                  <Route path="/progress" element={<Progress />} />
-                  <Route path="/achievements" element={<Achievements />} />
-                  <Route path="/community" element={<Community />} />
-                  <Route path="/wearables" element={<WearableData />} />
-                  <Route path="/ai-observability" element={isDevUnlocked ? <AIObservability /> : <Navigate to="/settings" replace />} />
-                  <Route path="/ai-agent" element={<AIAgent />} />
-                  {/* AICapabilities merged into AIObservability */}
-                  <Route path="/settings" element={<Settings />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </main>
-              <ChatHeadOverlay />
-            </div>
-          </SidebarProvider>
-        </ChatHeadProvider>
+          <ChatHeadProvider>
+            <AppShell>
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/check-in" element={<CheckIn />} />
+                <Route path="/journal" element={<Journal />} />
+                <Route path="/goals" element={<Goals />} />
+                <Route path="/coping" element={<CopingTools />} />
+                <Route path="/progress" element={<Progress />} />
+                <Route path="/achievements" element={<Achievements />} />
+                <Route path="/community" element={<Community />} />
+                <Route path="/wearables" element={<WearableData />} />
+                <Route path="/ai-observability" element={isDevUnlocked ? <AIObservability /> : <Navigate to="/settings" replace />} />
+                <Route path="/ai-agent" element={<AIAgent />} />
+                {/* AICapabilities merged into AIObservability */}
+                <Route path="/settings" element={<Settings />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </AppShell>
+            <ChatHeadOverlay />
+          </ChatHeadProvider>
         </RequireAuth>
       } />
     </Routes>

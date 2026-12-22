@@ -241,9 +241,10 @@ const Goals = () => {
   };
 
   return (
-    <div className="flex-1 min-h-screen">
+    <div className="flex-1 min-h-full">
       <PageHeader 
-        title={t("goals.title")} 
+        title={t("goals.title")}
+        subtitle={t("hint.goals")}
         actions={
           <>
             <Button 
@@ -284,7 +285,7 @@ const Goals = () => {
         onGoalCreated={refetch}
       />
 
-      <main className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
+      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         {/* Goal Dialog Content */}
         <Dialog
           open={dialogOpen}
@@ -522,7 +523,7 @@ const Goals = () => {
             })}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

@@ -181,9 +181,10 @@ const Journal = () => {
   };
 
   return (
-    <div className="flex-1 min-h-screen">
+    <div className="flex-1 min-h-full">
       <PageHeader 
-        title={t("journal.title")} 
+        title={t("journal.title")}
+        subtitle={t("hint.journal")}
         actions={
           <Dialog
             open={dialogOpen}
@@ -252,7 +253,7 @@ const Journal = () => {
         }
       />
 
-      <main className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
+      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         {entries && entries.length > 0 && (
           <div className="mb-6">
             <div className="relative">
@@ -375,7 +376,7 @@ const Journal = () => {
             ))}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

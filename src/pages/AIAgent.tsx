@@ -366,6 +366,7 @@ const AIAgent = () => {
             <div className="w-full h-full">
               <ChatView
                 isMobile={isMobile}
+                onShowConversations={() => setShowConversationList(true)}
                 currentConversationId={currentConversationId}
                 conversations={conversations}
                 messages={messages}

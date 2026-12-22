@@ -1,0 +1,78 @@
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { LanguageProvider } from "@/contexts/LanguageContext";
+import { AppShell } from "./AppShell";
+import { PageHeader } from "./PageHeader";
+
+vi.mock("@/components/AppBackground", () => ({ AppBackground: () => null }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" }, signOut: vi.fn() }) }));
+
+beforeAll(() => {
+  // next-themes (in the account menu) reads the device setting; jsdom has none.
+  const noop = () => {};
+  window.matchMedia = (query: string) =>
+    ({ matches: false, media: query, addEventListener: noop, removeEventListener: noop, addListener: noop, removeListener: noop }) as unknown as MediaQueryList;
+});
+
+const show = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <LanguageProvider>
+        <TooltipProvider>
+          <AppShell>
+            <PageHeader title="Page" subtitle="What to do here." />
+          </AppShell>
+        </TooltipProvider>
+      </LanguageProvider>
+    </MemoryRouter>,
+  );
+
+describe("AppShell", () => {
+  it("shows the five sections in the top bar and the bottom bar", () => {
+    show("/");
+    const bars = screen.getAllByRole("navigation", { name: "Main sections" });
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(within(bar).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
+        "/",
+        "/check-in",
+        "/progress",
+        "/ai-agent",
+        "/community",
+      ]);
+    }
+  });
+
+  it("marks the current section in both bars", () => {
+    show("/goals");
+    const current = screen.getAllByRole("link", { current: "page" });
+    // Recovery in the top bar, Recovery in the bottom bar, Goals in the tabs
+    expect(current.map((a) => a.getAttribute("href"))).toEqual(["/check-in", "/goals", "/check-in"]);
+  });
+
+  it("shows the section's pages as tabs in the page header", () => {
+    show("/journal");
+    const tabs = screen.getByRole("navigation", { name: "Pages in this section" });
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Check In",
+      "Journal",
+      "Goals",
+      "Coping Tools",
+    ]);
+  });
+
+  it("shows no tabs for a one-page section or for Settings", () => {
+    show("/community");
+    expect(screen.queryByRole("navigation", { name: "Pages in this section" })).toBeNull();
+    screen.getByRole("heading", { name: "Page" });
+    screen.getByText("What to do here.");
+  });
+
+  it("offers the account menu", () => {
+    show("/settings");
+    expect(screen.getByRole("button", { name: "Account menu" })).toBeInTheDocument();
+    expect(screen.queryAllByRole("link", { current: "page" })).toHaveLength(0);
+  });
+});

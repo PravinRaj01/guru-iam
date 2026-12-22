@@ -126,15 +126,10 @@ const Progress = () => {
     }).length || 0;
 
   return (
-    <div className="flex-1 min-h-screen">
-      <PageHeader title={t("progress.title")} />
+    <div className="flex-1 min-h-full">
+      <PageHeader title={t("progress.title")} subtitle={t("hint.progress")} />
 
-      <main className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
-        <div className="hidden md:block">
-          <h1 className="text-3xl font-bold mb-2">{t("progress.fullTitle")}</h1>
-          <p className="text-muted-foreground">{t("progress.subtitle")}</p>
-        </div>
-
+      <div className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
         <ProgressCharts />
         <BiometricTrendsChart />
 
@@ -318,7 +313,7 @@ const Progress = () => {
             </CardContent>
           </Card>
         )}
-      </main>
+      </div>
 
       {/* Day Details Dialog */}
       <Dialog open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>

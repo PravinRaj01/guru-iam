@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useState } from "react";
 import { createBiometricLog, listBiometricLogs, type BiometricReading } from "@/services/wearablesService";
 import { analyzeBiometrics, type BiometricsAnalysis } from "@/services/aiService";
@@ -15,6 +16,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { GoogleHealthCard } from "@/components/wearables/GoogleHealthCard";
 
 export default function WearableData() {
+  const { t } = useLanguage();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -109,10 +111,10 @@ export default function WearableData() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-screen">
-      <PageHeader title="Wearable" />
+    <div className="flex-1 flex flex-col min-h-full">
+      <PageHeader title={t("nav.wearables")} subtitle={t("hint.wearables")} />
 
-      <main className="flex-1 p-4 lg:p-6 overflow-auto">
+      <div className="flex-1 p-4 lg:p-6 overflow-auto">
         <div className="max-w-6xl mx-auto space-y-6">
           <GoogleHealthCard />
 
@@ -309,7 +311,7 @@ export default function WearableData() {
             </TabsContent>
           </Tabs>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

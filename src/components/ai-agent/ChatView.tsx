@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import { 
   Loader2, 
   Send, 
@@ -11,7 +10,8 @@ import {
   Trash2, 
   Bot,
   Mic,
-  MicOff
+  MicOff,
+  ArrowLeft
 } from "lucide-react";
 import ChatMessage from "@/components/chatbot/ChatMessage";
 import QuickActions from "@/components/chatbot/QuickActions";
@@ -31,6 +31,8 @@ interface Conversation {
 
 interface ChatViewProps {
   isMobile: boolean;
+  /** On a phone, goes back from the chat to the list of conversations. */
+  onShowConversations?: () => void;
   currentConversationId: string | null;
   conversations: Conversation[] | undefined;
   messages: ChatMessage[] | undefined;
@@ -76,6 +78,7 @@ const TypingIndicator = () => (
 
 const ChatView = memo(({
   isMobile,
+  onShowConversations,
   currentConversationId,
   conversations,
   messages,
@@ -98,8 +101,17 @@ const ChatView = memo(({
     <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40 shrink-0">
       <div className="px-4 py-4 flex items-center justify-between gap-4 max-w-full overflow-hidden">
         <div className="flex items-center gap-3 min-w-0">
-          {isMobile && <SidebarTrigger className="h-8 w-8 shrink-0" />}
-          {!isMobile && <SidebarTrigger className="lg:hidden shrink-0" />}
+          {isMobile && onShowConversations && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-11 w-11 shrink-0"
+              onClick={onShowConversations}
+              aria-label="Show chats"
+            >
+              <ArrowLeft className="h-5 w-5" aria-hidden />
+            </Button>
+          )}
           <Avatar className="h-10 w-10 border-2 border-primary/20 bg-card">
             <StorageImage
               bucket="logos"

@@ -44,10 +44,10 @@ const Achievements = () => {
   const xpProgress = Math.min((xpInCurrentLevel / xpNeededForNextLevel) * 100, 100);
 
   return (
-    <div className="min-h-screen text-foreground">
-      <PageHeader title={t("achievements.title")} />
+    <div className="min-h-full text-foreground">
+      <PageHeader title={t("achievements.title")} subtitle={t("hint.achievements")} />
 
-      <main className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8">
         {/* Level Progress */}
         <div className="mb-8">
           <div className="flex items-end gap-2 mb-2">
@@ -66,7 +66,7 @@ const Achievements = () => {
 
         {/* Achievement Grid */}
         <AchievementsGrid />
-      </main>
+      </div>
       
       {/* Level Up Dialog */}
       <LevelUpDialog
