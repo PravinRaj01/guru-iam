@@ -48,7 +48,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 const TOOL_CATEGORIES = {
   records: {
     title: "Your records",
-    description: "Reads what the member has logged",
+    description: "Reads what you've logged",
     icon: Eye,
     tools: [
       { name: "get_user_progress", description: "Days sober, streaks, level and XP" },
@@ -72,13 +72,13 @@ const TOOL_CATEGORIES = {
   },
   goals: {
     title: "Goals",
-    description: "Changes goals and reminders, after the member says what",
+    description: "Changes goals and reminders, once you've said what",
     icon: Target,
     tools: [
       { name: "create_goal", description: "Create a recovery goal" },
       { name: "update_goal", description: "Change a goal's title, description or target" },
       { name: "complete_goal", description: "Mark a goal as achieved" },
-      { name: "delete_goal", description: "Delete a goal, once the member confirms" },
+      { name: "delete_goal", description: "Delete a goal, once you confirm" },
       { name: "schedule_reminder", description: "Set a reminder" },
     ],
   },
@@ -88,9 +88,9 @@ const TOOL_CATEGORIES = {
     icon: NotebookPen,
     tools: [
       { name: "create_check_in", description: "Log a mood check-in" },
-      { name: "create_journal_entry", description: "Save a journal entry in the member's words" },
+      { name: "create_journal_entry", description: "Save a journal entry in your words" },
       { name: "edit_journal_entry", description: "Change an entry's title or text" },
-      { name: "delete_journal_entry", description: "Delete an entry, once the member confirms" },
+      { name: "delete_journal_entry", description: "Delete an entry, once you confirm" },
       { name: "log_coping_activity", description: "Log a coping activity and whether it helped" },
     ],
   },
@@ -102,7 +102,7 @@ const TOOL_CATEGORIES = {
       { name: "suggest_coping_activity", description: "Coping ideas for the current stress level" },
       { name: "create_action_plan", description: "A step-by-step plan for a goal" },
       { name: "escalate_crisis", description: "Crisis lines and resources, straight away" },
-      { name: "log_intervention", description: "Notes that the coach helped through a hard moment" },
+      { name: "log_intervention", description: "Notes that the coach helped you through a hard moment" },
       { name: "get_community_support_matches", description: "Members on a similar journey, by pseudonym" },
     ],
   },
@@ -134,13 +134,13 @@ const AGENT_FEATURES = [
   { title: "Several steps", description: "Up to 4 rounds of tool calls before it answers", icon: TrendingUp },
   { title: "Spots patterns", description: "Mood trends, risky weekdays and milestones coming up", icon: Sparkles },
   { title: "Crisis detection", description: "Checks every message and adds crisis lines straight away", icon: Shield },
-  { title: "Asks before changing", description: "Confirms before deleting anything the member wrote", icon: CheckCircle2 },
+  { title: "Asks before changing", description: "Confirms before deleting anything you wrote", icon: CheckCircle2 },
   { title: "Reaches out", description: "A scheduled check looks for risk signals and sends a check-in", icon: Heart },
 ];
 
 const SAFETY = [
   { title: "Crisis detection", desc: "English, Malay and Tamil phrases, with crisis lines under the reply" },
-  { title: "Confirmation", desc: "Deleting a goal or entry waits for the member's yes" },
+  { title: "Confirmation", desc: "Deleting a goal or entry waits for your yes" },
   { title: "Every call logged", desc: "Model, tools and timing are recorded for this page and the admin" },
   { title: "Medical boundaries", desc: "Never diagnoses; points to professional help" },
 ];
@@ -334,7 +334,7 @@ const AIObservability = () => {
                 description="Pick a group to see its tools and how often the coach used each in your last calls."
               >
                 <Tabs value={toolTab} onValueChange={(v) => setToolTab(v as ToolCategory)} className="space-y-4">
-                  <TabsList className={cn(segmentedList, "h-auto grid-cols-3 sm:grid-cols-5")}>
+                  <TabsList className={cn(segmentedList, "h-auto grid-cols-5")}>
                     <SegmentedIndicator active={toolTab} />
                     {(Object.entries(TOOL_CATEGORIES) as [ToolCategory, (typeof TOOL_CATEGORIES)[ToolCategory]][]).map(
                       ([key, category]) => (
@@ -520,7 +520,7 @@ const AIObservability = () => {
                   <LineChart data={responseTimeData} margin={{ top: 4, right: 8, bottom: 0, left: -8 }}>
                     <CartesianGrid vertical={false} className="stroke-border" strokeDasharray="3 3" />
                     <XAxis dataKey="call" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-                    <YAxis tick={{ fontSize: 11 }} className="text-muted-foreground" width={48} tickFormatter={(v: number) => duration(v)} />
+                    <YAxis tick={{ fontSize: 11 }} className="text-muted-foreground" width={44} tickFormatter={(v: number) => `${(v / 1000).toFixed(1)} s`} />
                     <Tooltip
                       cursor={{ stroke: "hsl(var(--border))" }}
                       contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
