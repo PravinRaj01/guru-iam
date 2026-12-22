@@ -18,18 +18,24 @@ from app.api.deps import CurrentUser, DbSession
 from app.models.profile import Profile
 from app.models.wearables import BiometricLog, HealthConnection
 from app.schemas.wearables import (
+    AiConsentUpdate,
     BiometricLogCreate,
     BiometricLogRead,
+    GoogleAuthorize,
     GoogleAuthorizeRead,
     GoogleCallback,
     HealthConnectionRead,
     SyncRead,
 )
 from app.services import google_health as gh
+from app.services.health_sharing import GOOGLE_SOURCE as SOURCE
+from app.services.health_sharing import has_own_model
 from app.services.recovery import user_zone
 
-SOURCE = "google_health"
 NOT_CONNECTED = "Connect Google Health first."
+NEEDS_AI_CHOICE = (
+    "Agree that the shared AI models may receive your readings, or use your own AI model first."
+)
 
 router = APIRouter(tags=["wearables"])
 
@@ -75,10 +81,13 @@ def _http(error: gh.HealthError) -> HTTPException:
     return HTTPException(status_code=error.status_code, detail=error.detail)
 
 
-def _read(connection: HealthConnection | None) -> HealthConnectionRead:
+async def _read(
+    db: AsyncSession, user_id: uuid.UUID, connection: HealthConnection | None
+) -> HealthConnectionRead:
     if connection is None:
         return HealthConnectionRead(available=gh.configured(), connected=False)
     scopes = list(connection.granted_scopes or [])
+    consent = connection.ai_consent_at
     return HealthConnectionRead(
         available=gh.configured(),
         connected=True,
@@ -87,6 +96,8 @@ def _read(connection: HealthConnection | None) -> HealthConnectionRead:
         readings=[name for name, scope in gh.READING_SCOPES.items() if scope in scopes],
         connected_at=connection.connected_at,
         last_synced_at=connection.last_synced_at,
+        ai_consent_at=consent,
+        ai_uses_readings=consent is not None or await has_own_model(db, user_id),
     )
 
 
@@ -117,15 +128,25 @@ async def _access_token(
 
 @router.get("/wearables/connection", response_model=HealthConnectionRead)
 async def get_connection(current_user: CurrentUser, db: DbSession) -> HealthConnectionRead:
-    return _read(await _connection(db, current_user.id))
+    return await _read(db, current_user.id, await _connection(db, current_user.id))
 
 
 @router.post("/wearables/google/authorize", response_model=GoogleAuthorizeRead)
-async def google_authorize(current_user: CurrentUser) -> GoogleAuthorizeRead:
+async def google_authorize(
+    current_user: CurrentUser, db: DbSession, payload: GoogleAuthorize | None = None
+) -> GoogleAuthorizeRead:
     """Google's consent page for this user. The browser goes there, and Google
-    sends it back to /wearables with `code` and `state`."""
+    sends it back to /wearables with `code` and `state`.
+
+    The user first chooses where the readings may go (#106): they agree that
+    the shared AI models may receive them (`ai_consent`), or they use their own
+    model. Without either, there's no connection."""
+    ai_consent = payload.ai_consent if payload else False
     try:
-        return GoogleAuthorizeRead(url=gh.consent_url(current_user.id))
+        gh.require_configured()
+        if not ai_consent and not await has_own_model(db, current_user.id):
+            raise gh.HealthError(NEEDS_AI_CHOICE, 400)
+        return GoogleAuthorizeRead(url=gh.consent_url(current_user.id, ai_consent=ai_consent))
     except gh.HealthError as error:
         raise _http(error) from error
 
@@ -137,7 +158,7 @@ async def google_callback(
     now = datetime.now(UTC)
     try:
         gh.require_configured()
-        gh.check_state(payload.state, current_user.id)
+        ai_consent = gh.check_state(payload.state, current_user.id)
         tokens = await gh.exchange_code(payload.code, now)
         try:
             health_user_id = await gh.health_user_id(tokens.access_token)
@@ -161,6 +182,8 @@ async def google_callback(
     connection.granted_scopes = tokens.scopes
     connection.status = "active"
     connection.connected_at = now
+    # The choice made before this connection; a reconnect asks again.
+    connection.ai_consent_at = now if ai_consent else None
     try:
         await db.commit()
     except IntegrityError as exc:  # the same user connecting twice at once
@@ -168,7 +191,24 @@ async def google_callback(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Already connecting. Refresh the page."
         ) from exc
-    return _read(connection)
+    return await _read(db, current_user.id, connection)
+
+
+@router.put("/wearables/connection/ai-consent", response_model=HealthConnectionRead)
+async def set_ai_consent(
+    payload: AiConsentUpdate, current_user: CurrentUser, db: DbSession
+) -> HealthConnectionRead:
+    """Lets the shared AI models receive the readings (`consent: true`), or
+    stops it. Readings already synced follow the new choice straight away."""
+    connection = await _connection(db, current_user.id, lock=True)
+    if connection is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_CONNECTED)
+    if payload.consent:
+        connection.ai_consent_at = connection.ai_consent_at or datetime.now(UTC)
+    else:
+        connection.ai_consent_at = None
+    await db.commit()
+    return await _read(db, current_user.id, connection)
 
 
 async def _mark_reconnect(db: AsyncSession, connection: HealthConnection) -> HTTPException:

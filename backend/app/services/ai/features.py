@@ -18,14 +18,14 @@ from statistics import mean
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.goals import Goal
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
 from app.models.wearables import BiometricLog
-from app.services import llm_gateway
+from app.services import health_sharing, llm_gateway
 from app.services.ai import prompts
 from app.services.ai.safety import sanitize_input
 from app.services.llm_gateway import AIError, Completion
@@ -433,23 +433,36 @@ def biometrics_request(
     return "\n".join(lines)
 
 
+class ReadingsNotShared(Exception):
+    """The reading came from Google Health, and the user hasn't agreed that the
+    shared models may receive those (#106)."""
+
+
 async def biometrics_analysis(
     db: AsyncSession, user_id: uuid.UUID, log_id: uuid.UUID | None
 ) -> Outcome[dict[str, Any]] | None:
-    """None when the user has no such reading (or none at all)."""
+    """None when the user has no such reading (or none at all). Google Health
+    readings count only when the AI may use them (app/services/health_sharing.py);
+    ReadingsNotShared when those are all the user has asked about."""
+    allowed = await health_sharing.ai_may_use_google(db, user_id)
+    shared = (
+        true() if allowed else BiometricLog.source.is_distinct_from(health_sharing.GOOGLE_SOURCE)
+    )
     query = select(BiometricLog).where(BiometricLog.user_id == user_id)
     if log_id is not None:
         query = query.where(BiometricLog.id == log_id)
     else:
         query = query.order_by(BiometricLog.logged_at.desc().nulls_last()).limit(1)
-    reading = await db.scalar(query)
+    reading = await db.scalar(query.where(shared))
     if reading is None:
+        if not allowed and await db.scalar(query) is not None:
+            raise ReadingsNotShared
         return None
     since = datetime.now(UTC) - timedelta(days=7)
     week = list(
         await db.scalars(
             select(BiometricLog).where(
-                BiometricLog.user_id == user_id, BiometricLog.logged_at >= since
+                BiometricLog.user_id == user_id, BiometricLog.logged_at >= since, shared
             )
         )
     )

@@ -15,6 +15,7 @@ from app.models.goals import Goal, GoalCompletion
 from app.models.journal import JournalEntry
 from app.models.recovery import CheckIn, CopingActivity, Relapse, Trigger
 from app.models.wearables import BiometricLog
+from app.services import health_sharing
 from app.services.ai.features import days_sober
 from app.services.ai.safety import CRISIS_LINES_NAMED
 from app.services.ai.tools.base import Args, ToolContext, clip, day, params, tool
@@ -64,7 +65,11 @@ async def _check_ins(ctx: ToolContext, days: int) -> list[CheckIn]:
 async def _biometrics(ctx: ToolContext, days: int) -> list[BiometricLog]:
     query = (
         select(BiometricLog)
-        .where(BiometricLog.user_id == ctx.user_id, BiometricLog.logged_at >= _since(days))
+        .where(
+            BiometricLog.user_id == ctx.user_id,
+            BiometricLog.logged_at >= _since(days),
+            await health_sharing.readings_for_ai(ctx.db, ctx.user_id),
+        )
         .order_by(BiometricLog.logged_at.desc())
         .limit(500)
     )
