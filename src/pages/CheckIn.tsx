@@ -7,6 +7,7 @@ import { differenceInCalendarDays } from "date-fns";
 import { Flame, Loader2 } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
 import { Stepper } from "@/components/blocks/Stepper";
+import { ErrorState } from "@/components/blocks/ErrorState";
 import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { dateLocales, fill, type TranslationKey } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
+import { refreshEarnings } from "@/lib/refreshAfterSave";
 import { MOODS, moodFor } from "@/lib/mood";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/services/profileService";
@@ -57,7 +59,16 @@ function StreakPanel({ userId }: { userId: string | undefined }) {
 
   return (
     <Section title={t("checkIn.sideTitle")} description={t("checkIn.sideHint")}>
-      {profile.isPending || latest.isPending ? (
+      {profile.isError || latest.isError ? (
+        // Without this a failed load read as "streak broken" (#13).
+        <ErrorState
+          onRetry={() => {
+            void profile.refetch();
+            void latest.refetch();
+          }}
+          retrying={profile.isFetching || latest.isFetching}
+        />
+      ) : profile.isPending || latest.isPending ? (
         <ListSkeleton rows={1} />
       ) : (
         <div className="space-y-3">
@@ -120,9 +131,10 @@ const CheckIn = () => {
       });
       // The Dashboard, its mood pattern and the streak all read from these.
       // Not awaited: the Dashboard refetches its stale queries when it mounts.
-      for (const key of ["profile", "dashboard", "mood-patterns", "check-ins"]) {
+      for (const key of ["dashboard", "mood-patterns", "check-ins"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
+      refreshEarnings(queryClient);
       navigate("/");
     } catch (error) {
       toast({ title: t("checkIn.saveFailed"), description: errorMessage(error), variant: "destructive" });

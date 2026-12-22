@@ -1,6 +1,7 @@
 // The coach's conversations (#129): the left pane on desktop, the first screen
 // on phones. Each row is a button; its menu renames or deletes it.
 import { memo, type RefObject } from "react";
+import { ErrorState } from "@/components/blocks/ErrorState";
 import { MessageSquare, MoreVertical, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -31,6 +32,9 @@ interface ConversationListProps {
   setConversationToDelete: (convId: string | null) => void;
   setShowDeleteDialog: (show: boolean) => void;
   conversationsCount: number;
+  /** The list couldn't be loaded: shows the error with Retry instead (#13). */
+  loadError?: boolean;
+  onRetry?: () => void;
 }
 
 const ConversationList = memo(function ConversationList({
@@ -45,6 +49,8 @@ const ConversationList = memo(function ConversationList({
   setConversationToDelete,
   setShowDeleteDialog,
   conversationsCount,
+  loadError = false,
+  onRetry,
 }: ConversationListProps) {
   const { t, language } = useLanguage();
   const locale = dateLocales[language];
@@ -131,7 +137,9 @@ const ConversationList = memo(function ConversationList({
           })}
         </ul>
 
-        {(!filteredConversations || filteredConversations.length === 0) && (
+        {loadError && <ErrorState onRetry={onRetry} />}
+
+        {!loadError && (!filteredConversations || filteredConversations.length === 0) && (
           <div className="flex flex-col items-center gap-2 px-4 py-8 text-center text-sm text-muted-foreground">
             <MessageSquare className="h-8 w-8 opacity-40" aria-hidden />
             <p>{t(searchQuery ? "chatbot.noMatches" : "chatbot.noChats")}</p>

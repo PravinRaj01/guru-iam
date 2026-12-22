@@ -80,4 +80,13 @@ describe("ChatView", () => {
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Clear chat" })).toBeInTheDocument();
   });
+
+  it("says when a conversation can't be loaded, with a retry", () => {
+    model("shared");
+    const onRetryMessages = vi.fn();
+    show({ messagesError: true, onRetryMessages, messages: undefined });
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetryMessages).toHaveBeenCalled();
+  });
 });
