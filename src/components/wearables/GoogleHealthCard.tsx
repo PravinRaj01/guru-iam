@@ -11,6 +11,7 @@ import {
   Loader2,
   Moon,
   RefreshCw,
+  Sparkles,
   TrendingUp,
   Watch,
   type LucideIcon,
@@ -20,11 +21,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { useAiModel } from "@/hooks/useAiModel";
 import { ApiError } from "@/services/apiClient";
+import { HealthAiConsentDialog } from "@/components/wearables/HealthAiConsentDialog";
 import {
   disconnectGoogleHealth,
   finishGoogleHealthConnect,
   getHealthConnection,
+  setHealthAiConsent,
   startGoogleHealthConnect,
   syncGoogleHealth,
   type HealthConnection,
@@ -108,10 +112,15 @@ export function GoogleHealthCard() {
     if (code && state) finish.mutate({ code, state });
   }, [finish, toast]);
 
-  const connect = async () => {
+  // Where the readings may go is asked first (#106), unless the user's own model answers.
+  const { data: aiModel } = useAiModel();
+  const ownModel = aiModel?.mode === "own";
+  const [consentFor, setConsentFor] = useState<"connect" | "allow" | null>(null);
+
+  const goToGoogle = async (aiConsent: boolean) => {
     setRedirecting(true);
     try {
-      window.location.href = await startGoogleHealthConnect();
+      window.location.href = await startGoogleHealthConnect(aiConsent);
     } catch (error) {
       setRedirecting(false);
       toast({
@@ -121,6 +130,24 @@ export function GoogleHealthCard() {
       });
     }
   };
+
+  const connect = () => (ownModel ? goToGoogle(false) : setConsentFor("connect"));
+
+  const aiConsent = useMutation({
+    mutationFn: setHealthAiConsent,
+    onSuccess: (value, consent) => {
+      setConnection(value);
+      setConsentFor(null);
+      toast({
+        title: consent ? "The AI can use your readings" : "The AI no longer uses your readings",
+        description: consent
+          ? "Your coach and insights can now take them into account."
+          : "Your readings stay here and in your history, but no AI model receives them.",
+      });
+    },
+    onError: (error: Error) =>
+      toast({ title: "It couldn't be changed", description: error.message, variant: "destructive" }),
+  });
 
   const sync = useMutation({
     mutationFn: syncGoogleHealth,
@@ -268,6 +295,56 @@ export function GoogleHealthCard() {
               </div>
             )}
 
+            {connected && connection && (
+              <section
+                aria-labelledby="health-ai-use"
+                className="flex flex-col gap-3 rounded-lg border border-border bg-background/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex gap-3">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <div className="space-y-0.5">
+                    <p id="health-ai-use" className="text-sm font-medium">
+                      {connection.ai_consent_at
+                        ? "Shared AI models may receive these readings"
+                        : connection.ai_uses_readings
+                          ? "Only your own AI model receives these readings"
+                          : "The AI doesn't use these readings"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {connection.ai_consent_at
+                        ? "Groq, Google Gemini and SEA-LION, on their free tiers. You agreed to this when connecting."
+                        : connection.ai_uses_readings
+                          ? "They go to your model and nowhere else."
+                          : "Your coach and insights leave them out. Allow it, or use your own AI model."}
+                    </p>
+                  </div>
+                </div>
+                {connection.ai_consent_at ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={aiConsent.isPending}
+                    onClick={() => aiConsent.mutate(false)}
+                  >
+                    {aiConsent.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                    Stop sharing with AI
+                  </Button>
+                ) : (
+                  !connection.ai_uses_readings && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => setConsentFor("allow")}
+                    >
+                      Allow the AI to use them
+                    </Button>
+                  )
+                )}
+              </section>
+            )}
+
             <div className="flex flex-col gap-2 sm:flex-row">
               {!connected || needsReconnect ? (
                 <Button onClick={connect} disabled={busy} className="sm:w-auto">
@@ -305,11 +382,20 @@ export function GoogleHealthCard() {
             </div>
             {!connected && (
               <p className="text-xs text-muted-foreground">
-                Google opens next. Choose what to share there, then you come back here.
+                {ownModel
+                  ? "Google opens next. Choose what to share there, then you come back here."
+                  : "First choose where your readings may go. Then Google opens: choose what to share there, and you come back here."}
               </p>
             )}
           </>
         )}
+        <HealthAiConsentDialog
+          open={consentFor !== null}
+          onOpenChange={(open) => !open && setConsentFor(null)}
+          mode={consentFor ?? "connect"}
+          busy={redirecting || aiConsent.isPending}
+          onAgree={() => (consentFor === "allow" ? aiConsent.mutate(true) : goToGoogle(true))}
+        />
         <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">Apple Health: coming soon.</p>
       </CardContent>
     </Card>

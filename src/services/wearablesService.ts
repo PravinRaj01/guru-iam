@@ -51,6 +51,10 @@ export interface HealthConnection {
   readings: HealthReading[];
   connected_at: string | null;
   last_synced_at: string | null;
+  /** When the user agreed that the shared AI models may receive the readings (#106). */
+  ai_consent_at: string | null;
+  /** Whether the AI uses the readings now: after that agreement, or through the user's own model. */
+  ai_uses_readings: boolean;
 }
 
 export interface HealthSync {
@@ -65,9 +69,16 @@ export interface HealthSync {
 export const getHealthConnection = (): Promise<HealthConnection> =>
   apiClient.get<HealthConnection>("/wearables/connection");
 
-/** Google's consent page for this user; the browser goes there next. */
-export const startGoogleHealthConnect = async (): Promise<string> =>
-  (await apiClient.post<{ url: string }>("/wearables/google/authorize")).url;
+/**
+ * Google's consent page for this user; the browser goes there next. Without
+ * `aiConsent` the server connects only users on their own AI model (#106).
+ */
+export const startGoogleHealthConnect = async (aiConsent: boolean): Promise<string> =>
+  (await apiClient.post<{ url: string }>("/wearables/google/authorize", { ai_consent: aiConsent })).url;
+
+/** Lets the shared AI models receive the readings, or stops it. */
+export const setHealthAiConsent = (consent: boolean): Promise<HealthConnection> =>
+  apiClient.put<HealthConnection>("/wearables/connection/ai-consent", { consent });
 
 /** Finishes the connection with the `code` and `state` Google sent back to /wearables. */
 export const finishGoogleHealthConnect = (code: string, state: string): Promise<HealthConnection> =>
