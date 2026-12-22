@@ -88,6 +88,20 @@ describe("Dashboard", () => {
     expect(screen.getByText("Walked it off.")).toBeInTheDocument();
   });
 
+  it("keeps the cards and the plan while an older week loads", async () => {
+    api.checkIns = [
+      { id: "c1", user_id: "user-a", mood: "Good", urge_intensity: 3, notes: null, created_at: new Date().toISOString() },
+    ];
+    show();
+    await screen.findByRole("region", { name: "Today's plan" });
+    // Two weeks back is older than the 14 days already loaded, so the range widens.
+    fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous week" }));
+    // Still there straight after the click, before the wider range arrives.
+    expect(screen.getByRole("region", { name: "Today's plan" })).toBeInTheDocument();
+    expect(within(card("Mood")).getByText("🙂 Good")).toBeInTheDocument();
+  });
+
   it("with no data, every card says how to fill it", async () => {
     show();
     expect(await screen.findByText("Day 10 sober · no check-in yet today")).toBeInTheDocument();

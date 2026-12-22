@@ -1,7 +1,7 @@
 // Everything the Dashboard shows besides the profile (#126), loaded in parallel
 // and worked out from real rows only: a card with no data gets null, never a
 // made-up number.
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { addDays, isAfter, startOfDay, startOfWeek, subDays } from "date-fns";
 import { getMoodPatterns } from "@/services/aiService";
 import { listGoalCompletions, listGoals } from "@/services/goalsService";
@@ -25,6 +25,9 @@ export function useDashboardData(userId: string | undefined, weekStart: Date, no
     queryKey: ["dashboard", userId, "check-ins", dayKey(since)],
     queryFn: () => listCheckIns({ since: since.toISOString(), order: "desc" }),
     enabled,
+    // Going back a week widens the range: keep showing what's loaded meanwhile,
+    // so the cards and the plan don't drop to skeletons.
+    placeholderData: keepPreviousData,
   });
   const biometrics = useQuery({
     queryKey: ["dashboard", userId, "biometrics"],
