@@ -183,7 +183,9 @@ const CopingTools = () => {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
-  const featured = Math.floor(Date.now() / 86_400_000) % affirmations.length;
+  // Changes at local midnight: the local calendar date counted as whole days.
+  const today = new Date();
+  const featured = Math.floor(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86_400_000) % affirmations.length;
 
   const breathing = (
     <Section title={t("coping.boxBreathing")} description={t("coping.breatheHint")}>
