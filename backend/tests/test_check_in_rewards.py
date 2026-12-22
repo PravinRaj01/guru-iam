@@ -201,7 +201,9 @@ async def test_profile_update_refuses_reward_fields(client: httpx.AsyncClient, b
 async def test_coach_check_in_earns_the_same(client: httpx.AsyncClient, db: AsyncSession) -> None:
     me = _id(await signup(client))
     profile = await db.get(Profile, me)
-    ctx = ToolContext(db=db, user_id=me, profile=profile, language="en")
+    ctx = ToolContext(
+        db=db, user_id=me, profile=profile, language="en", user_texts=["Feeling good today"]
+    )
 
     result = await actions.create_check_in.handler(ctx, actions.CheckInArgs(mood="good"))
     await db.commit()

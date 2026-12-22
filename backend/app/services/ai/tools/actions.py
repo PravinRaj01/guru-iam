@@ -5,7 +5,9 @@ the same achievements.
 Finding an item by title asks instead of guessing. Deletes never run on the
 first turn: the tool saves a pending action on the reply and the next
 message confirms it (`apply_pending`, called from confirm.py). An edit whose
-new text the user didn't write themselves waits for confirmation the same way.
+new text the user didn't write themselves waits for confirmation the same way,
+and so does a create whose content is only close to the user's words; one
+that is mostly the model's isn't saved at all (#172).
 If the coach already asked about exactly that change in its own words and the
 user said yes, it runs instead of asking twice (`confirm.asked_about`).
 """
@@ -14,7 +16,7 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationError, field_validator
 from sqlalchemy import func, or_, select
 
 from app.models.goals import Goal
@@ -33,6 +35,7 @@ from app.services.ai.tools.base import (
     ToolError,
     clip,
     day,
+    grounding,
     match_title,
     params,
     said_by_user,
@@ -98,6 +101,20 @@ async def _entries(ctx: ToolContext, on: date | None) -> list[JournalEntry]:
 # --- create -------------------------------------------------------------------
 
 
+# Creates (#172): the server, not the prompt, decides whether to save. The
+# member's own words save straight away; words close to theirs (reworded, or
+# with a detail they didn't give) wait for a yes, showing what would be saved;
+# words that are mostly the model's aren't saved, and the model is told to ask.
+
+# The share of a text's content words that must come from the user's messages
+# for it to be offered for a yes rather than refused.
+CLOSE_ENOUGH = 0.5
+
+
+def _refused(note: str) -> dict[str, Any]:
+    return {"created": False, "needs_input": True, "note": f"{note} Nothing has been saved."}
+
+
 class CreateGoalArgs(Args):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=2000)
@@ -106,22 +123,52 @@ class CreateGoalArgs(Args):
 
 @tool(
     "create_goal",
-    "Create a new recovery goal. Only call this once the user has told you the goal; ask "
-    "for it first if they haven't.",
+    "Create a new recovery goal from what the user said they want. If they haven't said "
+    "which goal (for example they only asked to set one), ask them first and don't call "
+    "this. Use their words for the title; add target_days only if they gave a number.",
     kind="write",
     routes=ACTION,
     args=CreateGoalArgs,
     parameters=params(
         {
-            "title": {"type": "string", "description": "The goal's title"},
-            "description": {"type": "string", "description": "Optional description"},
-            "target_days": {"type": "integer", "description": "Days to reach the goal"},
+            "title": {"type": "string", "description": "The goal, in the user's words"},
+            "description": {"type": "string", "description": "Optional, in the user's words"},
+            "target_days": {"type": "integer", "description": "Days, only if the user said"},
         },
         ["title"],
     ),
 )
 async def create_goal(ctx: ToolContext, args: CreateGoalArgs) -> dict[str, Any]:
-    if any(g.title.strip().lower() == args.title.lower() for g in await _active_goals(ctx)):
+    if await _goal_exists(ctx, args.title):
+        return {"created": False, "note": f'An active goal "{args.title}" already exists.'}
+    # A description the user didn't give is the model's, so it isn't kept.
+    if args.description and not said_by_user(args.description, ctx.user_texts):
+        args = args.model_copy(update={"description": None})
+    days_theirs = args.target_days is None or said_by_user(args.target_days, ctx.user_texts)
+    if said_by_user(args.title, ctx.user_texts) and days_theirs:
+        return await _save_goal(ctx, args)
+    if grounding(args.title, ctx.user_texts) < CLOSE_ENOUGH:
+        return _refused(
+            "The user hasn't said which goal they want. Ask what they'd like to work towards, "
+            "and for how many days if they want a target. Don't present a goal as set."
+        )
+    label = f"{args.title} ({args.target_days} days)" if args.target_days else args.title
+    action: dict[str, Any] = {
+        "tool": "create_goal",
+        "args": args.model_dump(exclude_none=True),
+        "target_title": label,
+    }
+    if args.target_days:
+        action["changes"] = {"target_days": args.target_days}
+    return await _hold(ctx, action, args.title, f'create the goal "{label}"')
+
+
+async def _goal_exists(ctx: ToolContext, title: str) -> bool:
+    return any(g.title.strip().lower() == title.strip().lower() for g in await _active_goals(ctx))
+
+
+async def _save_goal(ctx: ToolContext, args: CreateGoalArgs) -> dict[str, Any]:
+    if await _goal_exists(ctx, args.title):
         return {"created": False, "note": f'An active goal "{args.title}" already exists.'}
     now = datetime.now(UTC)
     goal = await goal_service.create_goal(
@@ -155,9 +202,17 @@ class CheckInArgs(Args):
         raise ValueError(f"mood must be one of {', '.join(MOODS)}")
 
 
+_CHECK_IN_LABEL = {
+    "en": ("mood {mood}", "urges {urge}/10"),
+    "ms": ("mood {mood}", "desakan {urge}/10"),
+    "ta": ("மனநிலை {mood}", "தூண்டல் {urge}/10"),
+}
+
+
 @tool(
     "create_check_in",
-    "Log a mood check-in. Ask the user how they feel and about any urges first.",
+    "Log a mood check-in. Ask the user how they feel and about any urges first; use the "
+    "mood and urge number they gave.",
     kind="write",
     routes=ACTION,
     args=CheckInArgs,
@@ -171,6 +226,32 @@ class CheckInArgs(Args):
     ),
 )
 async def create_check_in(ctx: ToolContext, args: CheckInArgs) -> dict[str, Any]:
+    theirs = (
+        said_by_user(args.mood, ctx.user_texts)
+        and (args.urge_intensity is None or said_by_user(args.urge_intensity, ctx.user_texts))
+        and (not args.notes or said_by_user(args.notes, ctx.user_texts))
+    )
+    if theirs:
+        return await _save_check_in(ctx, args)
+    # Not refused: "feeling down" is theirs even when the model maps it to a mood.
+    mood_text, urge_text = _CHECK_IN_LABEL[ctx.language]
+    parts = [mood_text.format(mood=args.mood)]
+    if args.urge_intensity is not None:
+        parts.append(urge_text.format(urge=args.urge_intensity))
+    if args.notes:
+        parts.append(f'"{clip(args.notes, 80)}"')
+    label = ", ".join(parts)
+    action: dict[str, Any] = {
+        "tool": "create_check_in",
+        "args": args.model_dump(exclude_none=True),
+        "target_title": label,
+    }
+    if args.urge_intensity is not None:
+        action["changes"] = {"urge_intensity": args.urge_intensity}
+    return await _hold(ctx, action, args.mood, f"log a check-in with {label}")
+
+
+async def _save_check_in(ctx: ToolContext, args: CheckInArgs) -> dict[str, Any]:
     result = await recovery_service.create_check_in(
         ctx.db,
         ctx.user_id,
@@ -192,33 +273,82 @@ class JournalArgs(Args):
 
 @tool(
     "create_journal_entry",
-    "Save a journal entry with the user's own words. Ask what they want to write first.",
+    "Save a journal entry in the user's own words. If they haven't written what it should "
+    "say yet (for example they only asked to log something), ask them to write it and "
+    "don't call this. Never write the entry for them.",
     kind="write",
     routes=ACTION,
     args=JournalArgs,
     parameters=params(
         {
             "title": {"type": "string", "description": "A short title"},
-            "content": {"type": "string", "description": "The entry, in the user's words"},
+            "content": {"type": "string", "description": "The entry, as the user wrote it"},
         },
         ["content"],
     ),
 )
 async def create_journal_entry(ctx: ToolContext, args: JournalArgs) -> dict[str, Any]:
+    if await _saved_today(ctx, args.content):
+        return {"created": False, "note": "This entry was already saved today."}
+    if said_by_user(args.content, ctx.user_texts):
+        return await _save_entry(ctx, args)
+    if grounding(args.content, ctx.user_texts) < CLOSE_ENOUGH:
+        return _refused(
+            "The user hasn't written what the entry should say. Ask them to write it in their "
+            "own words; don't write it for them."
+        )
+    preview = clip(args.content, 120) or ""
+    return await _hold(
+        ctx,
+        {"tool": "create_journal_entry", "args": args.model_dump(exclude_none=True),
+         "target_title": preview},
+        args.content,
+        f'save a journal entry saying "{preview}"',
+    )  # fmt: skip
+
+
+async def _saved_today(ctx: ToolContext, content: str) -> bool:
     recent = await ctx.db.scalar(
         select(JournalEntry.id).where(
             JournalEntry.user_id == ctx.user_id,
-            JournalEntry.content == args.content,
+            JournalEntry.content == content,
             JournalEntry.created_at >= datetime.now(UTC) - timedelta(days=1),
         )
     )
-    if recent is not None:
+    return recent is not None
+
+
+async def _save_entry(ctx: ToolContext, args: JournalArgs) -> dict[str, Any]:
+    if await _saved_today(ctx, args.content):
         return {"created": False, "note": "This entry was already saved today."}
     title = args.title or f"Journal - {datetime.now(UTC):%d %b %Y}"
     await journal_service.create_journal_entry(
         ctx.db, ctx.user_id, JournalEntryCreate(title=title, content=args.content)
     )
     return {"created": True, "title": title}
+
+
+async def _apply_create(ctx: ToolContext, tool_name: str, raw: dict[str, Any]) -> dict[str, Any]:
+    """Runs a confirmed create. The arguments are checked again, as they come
+    back from the message's metadata."""
+    try:
+        if tool_name == "create_goal":
+            goal = CreateGoalArgs.model_validate(raw)
+            result = await _save_goal(ctx, goal)
+            done = f'Created the goal "{goal.title}".'
+        elif tool_name == "create_journal_entry":
+            entry = JournalArgs.model_validate(raw)
+            result = await _save_entry(ctx, entry)
+            done = f'Saved the journal entry "{result.get("title", "")}".'
+        else:
+            check_in = CheckInArgs.model_validate(raw)
+            result = await _save_check_in(ctx, check_in)
+            done = f"Logged the check-in ({check_in.mood}); +{result['xp_awarded']} XP."
+    except ValidationError:
+        return {"done": False, "note": "That couldn't be saved."}
+    if result.get("created") is False:
+        return {"done": False, "note": result["note"]}
+    return {"done": True, "note": done}
 
 
 # --- change an existing goal ----------------------------------------------------
@@ -517,6 +647,8 @@ async def apply_pending(ctx: ToolContext, pending: dict[str, Any]) -> dict[str, 
     """Runs a confirmed pending action, checking again that the item exists
     and is the user's. Returns what happened, for the reply."""
     tool_name = pending.get("tool")
+    if tool_name in confirm.CREATING_TOOLS:
+        return await _apply_create(ctx, str(tool_name), pending.get("args") or {})
     try:
         target = uuid.UUID(str(pending.get("target_id")))
     except ValueError:

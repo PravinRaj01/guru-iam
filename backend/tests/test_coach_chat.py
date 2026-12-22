@@ -462,8 +462,8 @@ async def test_asking_which_item_gets_no_hold_note(
 async def test_a_yes_asked_for_before_creating_gets_no_hold_note(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:
-    """Creating isn't held: a note saying the tool changes nothing until the
-    yes would make the model create before the user answered."""
+    """A create asked about in the coach's own words needs no hold step: the
+    yes runs it (`confirm.asked_about`, see the test after the creates)."""
     ask = 'Should I add the goal "Run 5k" for 30 days? Reply yes to confirm.'
     fake_ai.reply(GROQ120, tools(call("get_active_goals")), chat(ask))
     me, conversation = await start(client)
@@ -553,6 +553,157 @@ async def test_an_edit_the_user_didnt_word_waits_for_a_yes(
 
     await say(client, me, conversation, "Rename Run 5k to Walk daily")
     assert "Walk daily" in await goals(client, me)
+
+
+# --- creates (#172) ----------------------------------------------------------------
+
+
+async def entries(client: httpx.AsyncClient, me: dict) -> list[dict]:
+    return (await client.get(f"{API}/journal-entries", headers=bearer(me))).json()
+
+
+async def test_an_entry_the_user_didnt_write_isnt_saved(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """Seen live: "can I type it here and you log it for me" saved an entry
+    the coach wrote itself."""
+    made_up = "Took a long walk when the urge hit and felt calmer afterwards."
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_journal_entry", {"content": made_up})),
+        chat("Sure, what would you like it to say?"),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "can I type it here and you log it for me")).json()
+
+    assert await entries(client, me) == []
+    assert "pending_action" not in body["message"]["metadata"]
+    note = bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"]
+    assert "hasn't written what the entry should say" in note
+
+
+async def test_a_reworded_entry_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    reworded = "I walked to the park when the urge hit, and it really helped."
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_journal_entry", {"title": "Park", "content": reworded})),
+        chat("Here's your entry."),
+    )
+    me, conversation = await start(client)
+
+    first = (
+        await say(
+            client, me, conversation, "Log this: walked to the park when the urge hit, it helped"
+        )
+    ).json()
+
+    assert await entries(client, me) == []
+    pending = first["message"]["metadata"]["pending_action"]
+    assert pending["tool"] == "create_journal_entry" and pending["args"]["content"] == reworded
+    assert "Reply yes" in first["response"]  # the app's question, as the model didn't ask
+
+    await say(client, me, conversation, "yes")
+    assert [(e["title"], e["content"]) for e in await entries(client, me)] == [("Park", reworded)]
+
+
+async def test_a_goal_the_user_didnt_describe_isnt_created(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_goal", {"title": "Maintain 7 days of no porn", "target_days": 7})),
+        chat("What goal would you like to set?"),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "can we set a goal")).json()
+
+    assert await goals(client, me) == {}
+    assert "pending_action" not in body["message"]["metadata"]
+
+
+async def test_a_goal_in_the_users_words_is_created_straight_away(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_goal", {"title": "Run 5k", "target_days": 30})),
+        chat("Goal set."),
+    )
+    me, conversation = await start(client)
+
+    await say(client, me, conversation, "Add a goal: run 5k in 30 days")
+
+    assert (await goals(client, me))["Run 5k"]["target_days"] == 30
+
+
+async def test_a_goal_with_a_target_the_user_didnt_give_waits_for_a_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_goal", {"title": "Run 5k", "target_days": 30})),
+        chat('Should I create the goal "Run 5k (30 days)"? Reply yes to confirm.'),
+    )
+    me, conversation = await start(client)
+
+    first = (await say(client, me, conversation, "I want a goal to run 5k")).json()
+
+    assert await goals(client, me) == {}
+    assert first["message"]["metadata"]["pending_action"]["target_title"] == "Run 5k (30 days)"
+
+    await say(client, me, conversation, "no, make it two weeks")  # anything but yes drops it
+    assert await goals(client, me) == {}
+
+
+async def test_a_create_the_coach_asked_about_runs_on_the_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    ask = 'Should I add the goal "Run 5k" for 30 days? Reply yes to confirm.'
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        chat(ask),
+        tools(call("create_goal", {"title": "Run 5k", "target_days": 30})),
+        chat("Done, it's set."),
+    )
+    me, conversation = await start(client)
+
+    await say(client, me, conversation, "Add a goal to run 5k")
+    second = (await say(client, me, conversation, "yes")).json()
+
+    assert (await goals(client, me))["Run 5k"]["target_days"] == 30
+    assert "pending_action" not in second["message"]["metadata"]
+
+
+async def test_a_check_in_with_a_mood_the_user_didnt_name_waits_for_a_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_check_in", {"mood": "Struggling", "urge_intensity": 6})),
+        chat("Logged."),
+    )
+    me, conversation = await start(client)
+
+    first = (await say(client, me, conversation, "log a check-in, I'm feeling a bit down")).json()
+
+    check_ins = f"{API}/check-ins"
+    assert (await client.get(check_ins, headers=bearer(me))).json() == []
+    assert first["message"]["metadata"]["pending_action"]["target_title"] == (
+        "mood Struggling, urges 6/10"
+    )
+
+    await say(client, me, conversation, "yes")
+    [saved] = (await client.get(check_ins, headers=bearer(me))).json()
+    assert (saved["mood"], saved["urge_intensity"]) == ("Struggling", 6)
 
 
 async def test_chat_cannot_reach_another_users_rows(
