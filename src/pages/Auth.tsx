@@ -79,6 +79,7 @@ const Auth = () => {
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [confirmError, setConfirmError] = useState("");
   const [rememberMe, setRememberMe] = useState(true);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -113,6 +114,7 @@ const Auth = () => {
     setIsLogin(!isLogin);
     setEmailError("");
     setPasswordError("");
+    setConfirmError("");
   };
 
   const handleAuth = async (e: React.FormEvent) => {
@@ -122,9 +124,10 @@ const Auth = () => {
     if (!emailOk || !passwordOk) return;
 
     if (!isLogin && password !== confirmPassword) {
-      setPasswordError(t("auth.passwordMismatch"));
+      setConfirmError(t("auth.passwordMismatch"));
       return;
     }
+    setConfirmError("");
 
     setLoading(true);
     try {
@@ -230,9 +233,19 @@ const Auth = () => {
                       <PasswordInput
                         id="confirmPassword"
                         value={confirmPassword}
-                        onChange={setConfirmPassword}
+                        onChange={(v) => {
+                          setConfirmPassword(v);
+                          if (confirmError && v === password) setConfirmError("");
+                        }}
+                        invalid={!!confirmError}
+                        describedBy={confirmError ? "confirm-error" : undefined}
                         autoComplete="new-password"
                       />
+                      {confirmError && (
+                        <p id="confirm-error" className="text-sm text-destructive">
+                          {confirmError}
+                        </p>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="pseudonym">{t("auth.displayName")}</Label>

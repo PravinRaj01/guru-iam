@@ -51,8 +51,11 @@ describe("Auth", () => {
     fill("Password", "a-long-password");
     fill("Confirm password", "something-else");
     fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
-    expect(screen.getByText("The passwords don't match.")).toBeInTheDocument();
+    // The error belongs to the confirm field, and goes once the two match.
+    expect(screen.getByLabelText("Confirm password")).toHaveAccessibleDescription("The passwords don't match.");
     expect(signUp).not.toHaveBeenCalled();
+    fill("Confirm password", "a-long-password");
+    expect(screen.queryByText("The passwords don't match.")).not.toBeInTheDocument();
   });
 
   it("lets a visitor read it in Tamil before they have an account", () => {
