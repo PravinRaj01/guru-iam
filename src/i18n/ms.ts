@@ -69,7 +69,6 @@ export const ms: Record<TranslationKey, string> = {
   "dashboard.status.day": "Hari ke-{days} bebas",
   "dashboard.status.checkedIn": "sudah daftar masuk hari ini",
   "dashboard.status.notYet": "belum daftar masuk hari ini",
-  "dashboard.hero.clock": "{hours} j {minutes} min",
   "dashboard.hero.since": "Sejak {date}",
   "dashboard.hero.next": "Seterusnya: {label}",
   "dashboard.hero.toGo": "{days} hari lagi",

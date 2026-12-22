@@ -1,9 +1,10 @@
-// The Dashboard's hero (#126): days sober, the climb to the next milestone, a
-// line of motivation, sharing, and a quiet way to record a relapse.
+// The Dashboard's hero: the big days-sober counter members know from the old
+// Dashboard (#151), with the climb to the next milestone, a line of
+// motivation, sharing, and recording a relapse.
 import { useEffect, useState } from "react";
-import { differenceInDays, differenceInMinutes } from "date-fns";
+import { differenceInDays, differenceInSeconds } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
-import { Lightbulb, RefreshCw, Share2 } from "lucide-react";
+import { AlertCircle, Lightbulb, RefreshCw, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
 import { ProgressBar } from "@/components/blocks/ProgressBar";
 import {
@@ -38,16 +39,21 @@ interface RecoveryHeroProps {
   onRelapseRecorded: () => void;
 }
 
-/** Days and minutes since the start, refreshed once a minute. */
+/** Days, hours, minutes and seconds since the start, ticking every second. */
 function useSoberTime(startDate: string) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 60_000);
+    const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
   const start = new Date(startDate);
-  const minutes = Math.max(0, differenceInMinutes(now, start));
-  return { days: Math.max(0, differenceInDays(now, start)), hours: Math.floor(minutes / 60) % 24, minutes: minutes % 60 };
+  const seconds = Math.max(0, differenceInSeconds(now, start));
+  return {
+    days: Math.max(0, differenceInDays(now, start)),
+    hours: Math.floor(seconds / 3600) % 24,
+    minutes: Math.floor(seconds / 60) % 60,
+    seconds: seconds % 60,
+  };
 }
 
 /**
@@ -81,8 +87,8 @@ function Motivation({ addictionType }: { addictionType: string | null }) {
     retry: 1,
   });
   return (
-    <div className="flex items-start gap-3 rounded-md bg-accent/60 p-3 text-left">
-      <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
+    <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left">
+      <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-warning-strong" aria-hidden />
       <p className="min-w-0 flex-1 text-sm italic text-foreground">
         {data ?? <span className="text-muted-foreground">{t("motivation.generating")}</span>}
       </p>
@@ -103,7 +109,7 @@ function Motivation({ addictionType }: { addictionType: string | null }) {
 export function RecoveryHero({ userId, startDate, addictionType, shareAnonymously, onRelapseRecorded }: RecoveryHeroProps) {
   const { t, language } = useLanguage();
   const { toast } = useToast();
-  const { days, hours, minutes } = useSoberTime(startDate);
+  const { days, hours, minutes, seconds } = useSoberTime(startDate);
   const [shareOpen, setShareOpen] = useState(false);
   const [recording, setRecording] = useState(false);
   useMilestoneAutoShare(userId, days, shareAnonymously);
@@ -129,19 +135,42 @@ export function RecoveryHero({ userId, startDate, addictionType, shareAnonymousl
     }
   };
 
+  const clock = [
+    { value: hours, label: t("sobriety.hours") },
+    { value: minutes, label: t("sobriety.minutes") },
+    { value: seconds, label: t("sobriety.seconds") },
+  ];
+
   return (
-    <section aria-labelledby="hero-title" className="rounded-lg border bg-card p-4 shadow-soft sm:p-6">
-      <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
-        <div className="text-center md:w-56 md:shrink-0">
-          <h2 id="hero-title" className="text-sm font-medium text-muted-foreground">
+    <section
+      aria-labelledby="hero-title"
+      className="relative overflow-hidden rounded-2xl border border-warning/30 bg-card p-5 shadow-raised sm:p-8"
+    >
+      {/* The warm amber-to-green wash of the old counter. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-br from-warning/15 via-transparent to-success/15" />
+      <div className="relative grid gap-6 lg:grid-cols-2 lg:items-center lg:gap-10">
+        <div className="space-y-5 text-center">
+          <h2 id="hero-title" className="text-base font-semibold sm:text-lg">
             {t("sobriety.title")}
           </h2>
-          <p className="text-display font-bold tabular-nums tracking-tight text-brand">{days}</p>
-          <p className="text-sm text-muted-foreground">{fill(t("dashboard.hero.clock"), { hours, minutes })}</p>
-          <p className="mt-1 text-caption text-muted-foreground">{fill(t("dashboard.hero.since"), { date: since })}</p>
+          <div>
+            <p className="bg-linear-to-b from-warning to-warning-strong bg-clip-text pb-1 text-7xl font-bold leading-none tracking-tight tabular-nums text-transparent sm:text-8xl lg:text-9xl">
+              {days}
+            </p>
+            <p className="mt-3 text-sm text-muted-foreground">{t("sobriety.keepGoing")}</p>
+            <p className="mt-1 text-caption text-muted-foreground">{fill(t("dashboard.hero.since"), { date: since })}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 border-t border-border/60 pt-4 sm:gap-4">
+            {clock.map(({ value, label }) => (
+              <div key={label} className="min-w-0 space-y-1">
+                <p className="text-2xl font-bold tabular-nums sm:text-3xl">{value}</p>
+                <p className="truncate text-xs text-muted-foreground">{label}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-4">
+        <div className="min-w-0 space-y-5">
           {next ? (
             <div className="space-y-2">
               <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
@@ -152,6 +181,9 @@ export function RecoveryHero({ userId, startDate, addictionType, shareAnonymousl
                 value={days - next.from}
                 max={next.days - next.from}
                 label={toGo}
+                className="h-2.5"
+                trackClassName="bg-background/70"
+                fillClassName="bg-linear-to-r from-warning to-success"
               />
             </div>
           ) : (
@@ -160,14 +192,19 @@ export function RecoveryHero({ userId, startDate, addictionType, shareAnonymousl
 
           <Motivation addictionType={addictionType} />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button className="min-h-11" onClick={() => setShareOpen(true)}>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button className="min-h-11 bg-success text-success-foreground hover:bg-success/90" onClick={() => setShareOpen(true)}>
               <Share2 className="mr-2 h-4 w-4" aria-hidden />
               {t("sobriety.shareMilestone")}
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="ghost" className="min-h-11 text-muted-foreground" disabled={recording}>
+                <Button
+                  variant="outline"
+                  className="min-h-11 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  disabled={recording}
+                >
+                  <AlertCircle className="mr-2 h-4 w-4" aria-hidden />
                   {t("sobriety.iRelapsed")}
                 </Button>
               </AlertDialogTrigger>

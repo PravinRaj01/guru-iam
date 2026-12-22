@@ -69,7 +69,6 @@ export const ta: Record<TranslationKey, string> = {
   "dashboard.status.day": "நிதானமாக {days}ஆம் நாள்",
   "dashboard.status.checkedIn": "இன்று பதிவு செய்துவிட்டீர்கள்",
   "dashboard.status.notYet": "இன்று இன்னும் பதிவு இல்லை",
-  "dashboard.hero.clock": "{hours} மணி {minutes} நிமி",
   "dashboard.hero.since": "{date} முதல்",
   "dashboard.hero.next": "அடுத்தது: {label}",
   "dashboard.hero.toGo": "இன்னும் {days} நாட்கள்",

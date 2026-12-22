@@ -67,7 +67,6 @@ export const en = {
   "dashboard.status.day": "Day {days} sober",
   "dashboard.status.checkedIn": "checked in today",
   "dashboard.status.notYet": "no check-in yet today",
-  "dashboard.hero.clock": "{hours} h {minutes} min",
   "dashboard.hero.since": "Since {date}",
   "dashboard.hero.next": "Next: {label}",
   "dashboard.hero.toGo": "{days} days to go",

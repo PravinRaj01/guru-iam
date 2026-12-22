@@ -109,6 +109,15 @@ const Dashboard = () => {
       <PageHeader title={`${greeting}, ${profile.pseudonym}`} subtitle={status || t("hint.dashboard")} className="max-w-7xl" />
 
       <div className="mx-auto w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:space-y-6">
+        {/* The days count leads, as on the old Dashboard (#151). */}
+        <RecoveryHero
+          userId={profile.id}
+          startDate={profile.sobriety_start_date}
+          addictionType={profile.addiction_type ?? null}
+          shareAnonymously={!(profile.privacy_settings as PrivacySettings | null | undefined)?.share_milestones}
+          onRelapseRecorded={() => refetchProfile()}
+        />
+
         <WeekStrip
           checkIns={data.weekDays}
           onSelectDay={setSelectedDay}
@@ -142,14 +151,6 @@ const Dashboard = () => {
           )}
         </WeekStrip>
 
-        <RecoveryHero
-          userId={profile.id}
-          startDate={profile.sobriety_start_date}
-          addictionType={profile.addiction_type ?? null}
-          shareAnonymously={!(profile.privacy_settings as PrivacySettings | null | undefined)?.share_milestones}
-          onRelapseRecorded={() => refetchProfile()}
-        />
-
         <section aria-labelledby="metrics-title">
           <h2 id="metrics-title" className="sr-only">
             {t("dashboard.metrics")}
@@ -157,6 +158,7 @@ const Dashboard = () => {
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             <MetricCard
               icon={Flame}
+              tone="amber"
               label={t("dashboard.metric.streak")}
               loading={data.loading.checkIns}
               value={data.streakAlive && profile.current_streak ? profile.current_streak : null}
@@ -177,6 +179,7 @@ const Dashboard = () => {
             />
             <MetricCard
               icon={Smile}
+              tone="rose"
               label={t("dashboard.metric.mood")}
               loading={data.loading.checkIns}
               value={lastMood ? `${lastMood.emoji} ${t(lastMood.labelKey)}` : null}
@@ -187,6 +190,7 @@ const Dashboard = () => {
             />
             <MetricCard
               icon={Moon}
+              tone="violet"
               label={t("dashboard.metric.sleep")}
               loading={data.loading.biometrics}
               value={data.sleep ? data.sleep.average.toFixed(1) : null}
@@ -198,6 +202,7 @@ const Dashboard = () => {
             />
             <MetricCard
               icon={HeartPulse}
+              tone="coral"
               label={t("dashboard.metric.heart")}
               loading={data.loading.biometrics}
               value={data.heart ? data.heart.latest : null}
@@ -209,6 +214,7 @@ const Dashboard = () => {
             />
             <MetricCard
               icon={Target}
+              tone="green"
               label={t("dashboard.metric.goals")}
               loading={data.loading.goals}
               value={data.goals && data.goals.active > 0 ? `${data.goals.doneToday} / ${data.goals.active}` : null}
@@ -218,6 +224,7 @@ const Dashboard = () => {
             />
             <MetricCard
               icon={BarChart2}
+              tone="blue"
               label={t("dashboard.metric.pattern")}
               loading={data.loading.patterns}
               value={data.patterns ? t(TRENDS[data.patterns.trend] ?? "dashboard.trend.stable") : null}
