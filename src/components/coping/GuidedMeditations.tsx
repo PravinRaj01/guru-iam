@@ -12,14 +12,20 @@ import { Section } from "@/components/blocks/Section";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCopingToday } from "@/hooks/useCopingToday";
 import { DoneToday } from "@/components/coping/DoneToday";
+import { fill, type TranslationKey } from "@/i18n";
 
+// title and description stay in English: they are what the script is
+// written from, and the spoken voice is English (#181). The card shows the
+// translated keys.
 interface Meditation {
   id: string;
   title: string;
   duration: number;
   description: string;
   audioUrl: string;
-  category: string;
+  titleKey: TranslationKey;
+  descKey: TranslationKey;
+  categoryKey: TranslationKey;
 }
 
 const meditations: Meditation[] = [
@@ -29,7 +35,9 @@ const meditations: Meditation[] = [
     duration: 300,
     description: "Learn to observe and let go of cravings without acting on them.",
     audioUrl: "/meditations/urge-surfing.mp3",
-    category: "Cravings",
+    titleKey: "coping.med.urge",
+    descKey: "coping.med.urgeDesc",
+    categoryKey: "coping.med.cravings",
   },
   {
     id: "2",
@@ -37,7 +45,9 @@ const meditations: Meditation[] = [
     duration: 600,
     description: "Release tension and find calm through progressive relaxation.",
     audioUrl: "/meditations/body-scan.mp3",
-    category: "Relaxation",
+    titleKey: "coping.med.body",
+    descKey: "coping.med.bodyDesc",
+    categoryKey: "coping.med.relaxation",
   },
   {
     id: "3",
@@ -45,12 +55,14 @@ const meditations: Meditation[] = [
     duration: 480,
     description: "Cultivate kindness towards yourself in moments of difficulty.",
     audioUrl: "/meditations/self-compassion.mp3",
-    category: "Emotional Support",
+    titleKey: "coping.med.compassion",
+    descKey: "coping.med.compassionDesc",
+    categoryKey: "coping.med.support",
   },
 ];
 
 export function GuidedMeditations() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const coping = useCopingToday();
   const [currentMeditation, setCurrentMeditation] = useState<Meditation | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -146,8 +158,8 @@ export function GuidedMeditations() {
       speakMeditation(data.script, meditation.id);
     } catch (error) {
       toast({
-        title: "Error",
-        description: "Failed to generate meditation. Please try again.",
+        title: t("coping.meditationFailed"),
+        description: t("coping.tryAgain"),
         variant: "destructive",
       });
       setCurrentMeditation(null);
@@ -221,8 +233,8 @@ export function GuidedMeditations() {
     utterance.onerror = (e) => {
       if (e.error !== 'canceled') {
         toast({
-          title: "Audio Error",
-          description: "Failed to play audio. Your browser might not support it.",
+          title: t("coping.audioFailed"),
+          description: t("coping.audioFailedDesc"),
           variant: "destructive",
         });
         stopPlayback();
@@ -247,15 +259,13 @@ export function GuidedMeditations() {
     const newTime = Math.floor(percentage * currentMeditation.duration);
     
     setElapsedTime(newTime);
-    toast({ 
-      title: "Seeking is not fully supported for AI-generated audio.", 
-      description: "Playback will continue from its current position." 
-    });
+    toast({ title: t("coping.noSeek"), description: t("coping.noSeekDesc") });
   };
 
   return (
     <>
       <Section title={t("coping.meditationsTitle")} description={t("coping.meditationsHint")}>
+        {language !== "en" && <p className="mb-3 text-xs text-muted-foreground">{t("coping.audioEnglish")}</p>}
         <ScrollArea className="h-[400px] pr-4">
           <div className="space-y-4">
             {meditations.map((meditation) => (
@@ -272,21 +282,28 @@ export function GuidedMeditations() {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1">
-                      <h4 className="font-semibold mb-1">{meditation.title}</h4>
+                      <h4 className="font-semibold mb-1">{t(meditation.titleKey)}</h4>
                       <p className="text-sm text-muted-foreground mb-2">
-                        {meditation.description}
+                        {t(meditation.descKey)}
                       </p>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="bg-brand/10 text-brand px-2 py-1 rounded">
-                          {meditation.category}
+                          {t(meditation.categoryKey)}
                         </span>
                         <span className="text-muted-foreground">
-                          {Math.floor(meditation.duration / 60)} min
+                          {fill(t("coping.takes"), { minutes: Math.floor(meditation.duration / 60) })}
                         </span>
                         {coping.doneToday("meditation", meditation.id) && <DoneToday />}
                       </div>
                     </div>
                     <div className="flex items-center justify-center h-10 w-10">
+                      <span className="sr-only">
+                        {isLoading && currentMeditation?.id === meditation.id
+                          ? t("common.loading")
+                          : currentMeditation?.id === meditation.id && isSpeaking
+                            ? t("coping.pause")
+                            : t("coping.play")}
+                      </span>
                       {isLoading && currentMeditation?.id === meditation.id ? (
                         <Loader2 className="h-6 w-6 animate-spin text-brand" />
                       ) : currentMeditation?.id === meditation.id && isPlaying ? (
@@ -325,7 +342,7 @@ export function GuidedMeditations() {
                           }}
                         >
                           <Info className="h-4 w-4 mr-2" />
-                          View Script
+                          {t("coping.viewScript")}
                         </Button>
                       </div>
                     </div>
@@ -340,10 +357,8 @@ export function GuidedMeditations() {
       <Dialog open={showScriptDialog} onOpenChange={setShowScriptDialog}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto bg-card/95 backdrop-blur-xl">
           <DialogHeader>
-            <DialogTitle>{currentMeditation?.title}</DialogTitle>
-            <DialogDescription>
-              Read the meditation script below.
-            </DialogDescription>
+            <DialogTitle>{currentMeditation && t(currentMeditation.titleKey)}</DialogTitle>
+            <DialogDescription>{t("coping.scriptHint")}</DialogDescription>
           </DialogHeader>
           <ScrollArea className="h-[50vh] mt-4 bg-muted/30 rounded-lg p-4">
             <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
