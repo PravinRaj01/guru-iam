@@ -252,84 +252,84 @@ export function GuidedMeditations() {
   return (
     <>
       <Section title={t("coping.meditationsTitle")} description={t("coping.meditationsHint")}>
-          <ScrollArea className="h-[400px] pr-4">
-            <div className="space-y-4">
-              {meditations.map((meditation) => (
-                <Card
-                  key={meditation.id}
-                  className={cn(
-                    "relative overflow-hidden transition-all duration-300 cursor-pointer",
-                    currentMeditation?.id === meditation.id
-                      ? "bg-brand/10 border-brand"
-                      : "hover:bg-muted/50"
-                  )}
-                  onClick={() => handleSelectMeditation(meditation)}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1">
-                        <h4 className="font-semibold mb-1">{meditation.title}</h4>
-                        <p className="text-sm text-muted-foreground mb-2">
-                          {meditation.description}
-                        </p>
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="bg-brand/10 text-brand px-2 py-1 rounded">
-                            {meditation.category}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {Math.floor(meditation.duration / 60)} min
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-center h-10 w-10">
-                        {isLoading && currentMeditation?.id === meditation.id ? (
-                          <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                        ) : currentMeditation?.id === meditation.id && isPlaying ? (
-                          isSpeaking ? (
-                            <PauseCircle className="h-6 w-6 text-brand" />
-                          ) : isPaused ? (
-                            <PlayCircle className="h-6 w-6 text-brand" />
-                          ) : (
-                            <PlayCircle className="h-6 w-6 text-brand" />
-                          )
-                        ) : (
-                          <PlayCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary/70" />
-                        )}
+        <ScrollArea className="h-[400px] pr-4">
+          <div className="space-y-4">
+            {meditations.map((meditation) => (
+              <Card
+                key={meditation.id}
+                className={cn(
+                  "relative overflow-hidden transition-all duration-300 cursor-pointer",
+                  currentMeditation?.id === meditation.id
+                    ? "bg-brand/10 border-brand"
+                    : "hover:bg-muted/50"
+                )}
+                onClick={() => handleSelectMeditation(meditation)}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1">
+                      <h4 className="font-semibold mb-1">{meditation.title}</h4>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {meditation.description}
+                      </p>
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="bg-brand/10 text-brand px-2 py-1 rounded">
+                          {meditation.category}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {Math.floor(meditation.duration / 60)} min
+                        </span>
                       </div>
                     </div>
-                    {currentMeditation?.id === meditation.id && (
-                      <div className="mt-4 space-y-3 animate-fade-in">
-                        <div className="space-y-2">
-                          <Progress 
-                            value={(elapsedTime / (currentMeditation.duration || 1)) * 100} 
-                            className="h-2 cursor-pointer" 
-                            onClick={handleSeek} 
-                          />
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>{formatDuration(elapsedTime)}</span>
-                            <span>{formatDuration(currentMeditation.duration)}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-end gap-2">
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={(e) => { 
-                              e.stopPropagation(); 
-                              setShowScriptDialog(true); 
-                            }}
-                          >
-                            <Info className="h-4 w-4 mr-2" />
-                            View Script
-                          </Button>
+                    <div className="flex items-center justify-center h-10 w-10">
+                      {isLoading && currentMeditation?.id === meditation.id ? (
+                        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+                      ) : currentMeditation?.id === meditation.id && isPlaying ? (
+                        isSpeaking ? (
+                          <PauseCircle className="h-6 w-6 text-brand" />
+                        ) : isPaused ? (
+                          <PlayCircle className="h-6 w-6 text-brand" />
+                        ) : (
+                          <PlayCircle className="h-6 w-6 text-brand" />
+                        )
+                      ) : (
+                        <PlayCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary/70" />
+                      )}
+                    </div>
+                  </div>
+                  {currentMeditation?.id === meditation.id && (
+                    <div className="mt-4 space-y-3 animate-fade-in">
+                      <div className="space-y-2">
+                        <Progress 
+                          value={(elapsedTime / (currentMeditation.duration || 1)) * 100} 
+                          className="h-2 cursor-pointer" 
+                          onClick={handleSeek} 
+                        />
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span>{formatDuration(elapsedTime)}</span>
+                          <span>{formatDuration(currentMeditation.duration)}</span>
                         </div>
                       </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </ScrollArea>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={(e) => { 
+                            e.stopPropagation(); 
+                            setShowScriptDialog(true); 
+                          }}
+                        >
+                          <Info className="h-4 w-4 mr-2" />
+                          View Script
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </ScrollArea>
       </Section>
 
       <Dialog open={showScriptDialog} onOpenChange={setShowScriptDialog}>
