@@ -1,14 +1,14 @@
 // Settings → AI model (AI_PLAN.md §6a): the shared models, or the user's own
 // OpenAI-compatible endpoint, set up in three steps (where it runs → which models
 // → test and switch). Ported from Synapsed's AiModelsCard, per user.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { CheckCircle2, Cpu, ExternalLink, KeyRound, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, ExternalLink, KeyRound, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { Section } from "@/components/blocks/Section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -532,27 +532,15 @@ export function AiModelCard() {
   const model = useAiModel();
   const [settingUp, setSettingUp] = useState(false);
 
-  // Other pages link to /settings#ai-model (the Google Health consent, #106);
-  // the router doesn't scroll to an anchor by itself.
-  useEffect(() => {
-    if (window.location.hash !== "#ai-model") return;
-    const timer = window.setTimeout(
-      () => document.getElementById("ai-model")?.scrollIntoView({ behavior: "smooth" }),
-      100,
-    );
-    return () => window.clearTimeout(timer);
-  }, []);
-
   return (
-    <Card id="ai-model" className="bg-card/50 backdrop-blur-lg border-border/50 scroll-mt-20">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Cpu className="h-5 w-5" />
-          AI model
-        </CardTitle>
-        <CardDescription>Choose which models answer your coach, insights and voice notes.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    // Other pages link to /settings#ai-model (the Google Health consent, #106,
+    // and the coach's model chip); Settings opens this section and scrolls here.
+    <Section
+      id="ai-model"
+      title="AI model"
+      description="Choose which models answer your coach, insights and voice notes."
+    >
+      <div className="space-y-4">
         {model.isLoading ? (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading…
@@ -578,7 +566,7 @@ export function AiModelCard() {
             )}
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }

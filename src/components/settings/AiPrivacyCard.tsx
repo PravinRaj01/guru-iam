@@ -2,8 +2,8 @@
 // what is removed first and what isn't, and what each provider's terms say.
 // Keep it in step with §9a when a chain, a feature or a provider's terms change.
 import { useState } from "react";
-import { ChevronDown, ExternalLink, ShieldCheck } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChevronDown, ExternalLink } from "lucide-react";
+import { Section } from "@/components/blocks/Section";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 // What each part puts in its prompt (backend/app/services/ai/features.py,
@@ -49,15 +49,8 @@ function Region({ title, children }: { title: string; children: React.ReactNode 
 export function AiPrivacyCard() {
   const [termsOpen, setTermsOpen] = useState(false);
   return (
-    <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5" />
-          AI and privacy
-        </CardTitle>
-        <CardDescription>What the AI receives, and where it goes.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <Section id="ai-privacy" title="AI and privacy" description="What the AI receives, and where it goes.">
+      <div className="space-y-5">
         <Region title="Who answers">
           <p className="text-sm text-muted-foreground">
             Groq and Google Gemini answer most requests, each standing in when the other is busy. Chats in Malay or
@@ -124,7 +117,7 @@ export function AiPrivacyCard() {
           </a>{" "}
           in "AI model" below.
         </p>
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }
