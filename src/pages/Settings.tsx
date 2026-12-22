@@ -16,7 +16,6 @@ import { Separator } from "@/components/ui/separator";
 import AppearanceCard from "@/components/settings/AppearanceCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/PageHeader";
-import SidebarOrderEditor from "@/components/SidebarOrderEditor";
 import { AiModelCard } from "@/components/settings/AiModelCard";
 import { AiPrivacyCard } from "@/components/settings/AiPrivacyCard";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
@@ -70,7 +69,7 @@ const Settings = () => {
   const [quietHoursEnabled, setQuietHoursEnabled] = useState(false);
   const [quietHoursStart, setQuietHoursStart] = useState("22:00");
   const [quietHoursEnd, setQuietHoursEnd] = useState("08:00");
-  const [chatHeadEnabled, setChatHeadEnabled] = useState(false);
+  const [chatHeadEnabled, setChatHeadEnabled] = useState(true);
   // On unless turned off: no recovery words on the lock screen by default (#76).
   const [discreetNotifications, setDiscreetNotifications] = useState(true);
 
@@ -231,7 +230,7 @@ const Settings = () => {
           setQuietHoursEnabled(notifPrefs.quiet_hours_enabled ?? false);
           setQuietHoursStart(notifPrefs.quiet_hours_start || "22:00");
           setQuietHoursEnd(notifPrefs.quiet_hours_end || "08:00");
-          setChatHeadEnabled(notifPrefs.chat_head_enabled ?? false);
+          setChatHeadEnabled(notifPrefs.chat_head_enabled ?? true);
           setDiscreetNotifications(notifPrefs.discreet_notifications ?? true);
         }
       }
@@ -408,8 +407,8 @@ const Settings = () => {
   }, [tapCount, lastTapTime, toast, navigate]);
 
   return (
-    <div className="min-h-screen">
-      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
+    <div className="min-h-full">
+      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} className="max-w-3xl" />
 
       <main className="container mx-auto px-4 py-8 max-w-3xl animate-fade-in space-y-6">
 
@@ -841,9 +840,6 @@ const Settings = () => {
             </Button>
           </CardContent>
         </Card>
-
-        {/* Sidebar Order */}
-        <SidebarOrderEditor />
 
         {/* AI Features Info */}
         <Card className="bg-card/50 backdrop-blur-lg border-border/50">
