@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   entries: [] as unknown[],
   fail: false,
   created: [] as unknown[],
+  checkIns: [] as unknown[],
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
@@ -18,6 +19,7 @@ vi.mock("@/services/aiService", () => ({
   analyzeJournalSentiment: async () => ({ sentiment: { label: "positive" } }),
   detectTriggers: async () => ({ trigger: null }),
 }));
+vi.mock("@/services/recoveryService", () => ({ listCheckIns: async () => api.checkIns }));
 vi.mock("@/services/journalService", () => ({
   listJournalEntries: async () => {
     if (api.fail) throw new Error("offline");
@@ -55,6 +57,27 @@ describe("Journal", () => {
     api.entries = [];
     api.fail = false;
     api.created = [];
+    api.checkIns = [];
+  });
+
+  it("shows the mood from that day's check-in on an entry", async () => {
+    api.entries = [entry("e1", "Calm day", "Walked a lot.")];
+    // Newest first, as the server returns them: the evening one is that day's latest.
+    api.checkIns = [
+      { id: "c2", mood: "Great", created_at: "2026-12-20T11:00:00Z" },
+      { id: "c1", mood: "Struggling", created_at: "2026-12-20T08:00:00Z" },
+    ];
+    show();
+    const entries = region("Your entries");
+    expect(await within(entries).findByText(/Check-in: 😊 Great/)).toBeInTheDocument();
+  });
+
+  it("shows no mood on a day without a check-in", async () => {
+    api.entries = [entry("e1", "Quiet", "Nothing much.")];
+    show();
+    const entries = region("Your entries");
+    expect(await within(entries).findByText("Quiet")).toBeInTheDocument();
+    expect(within(entries).queryByText(/Check-in:/)).not.toBeInTheDocument();
   });
 
   it("with no entries, offers to write the first one", async () => {

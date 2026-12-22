@@ -233,6 +233,7 @@ export const en = {
   "journal.emptyHint": "Writing about your day helps you notice what lifts you up and what pulls you down.",
   "journal.noMatches": "No entries match \"{query}\".",
   "journal.untitled": "Untitled entry",
+  "journal.dayMood": "Check-in: {mood}",
   "journal.analyse": "Analyse tone",
   "journal.analyseHint": "Sends this entry to the AI to rate its tone",
   "journal.analysing": "Reading the tone…",
