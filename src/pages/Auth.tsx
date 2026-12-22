@@ -286,6 +286,18 @@ const Auth = () => {
               </div>
             </section>
 
+            {/* Without the calm panel, what the app does sits under the form. */}
+            <ul className="grid w-full max-w-md gap-3 sm:grid-cols-3 lg:hidden">
+              {POINTS.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3 text-sm text-foreground/80 sm:flex-col sm:text-center">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-brand shadow-soft">
+                    <Icon className="h-4 w-4" aria-hidden />
+                  </span>
+                  {t(text)}
+                </li>
+              ))}
+            </ul>
+
             <p className="max-w-md text-center text-xs text-muted-foreground">
               {t("auth.agreePrefix")}{" "}
               <Link to="/terms" className="text-primary hover:underline">
@@ -307,7 +319,7 @@ const Auth = () => {
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: "url(/backgrounds/mist.svg)" }}
           />
-          <div aria-hidden className="absolute inset-0 bg-background/30 dark:bg-background/80" />
+          <div aria-hidden className="absolute inset-0 bg-background/10 dark:bg-background/80" />
           <div className="relative mt-auto space-y-8 p-10">
             <img src="/illustrations/8.webp" alt="" className="h-28 w-28 rounded-full shadow-soft" decoding="async" />
             <p className="max-w-md font-alfa-slab text-display leading-tight text-foreground">{t("auth.tagline")}</p>
