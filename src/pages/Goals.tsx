@@ -49,6 +49,14 @@ import {
 /** The day tracker shows at most this many days. */
 const MAX_DAYS = 30;
 
+/** Each active goal gets its own accent, so the list doesn't read as one block. */
+const GOAL_TONES = [
+  { arc: "stroke-chart-3", chip: "bg-chart-3/15 text-chart-3" },
+  { arc: "stroke-chart-5", chip: "bg-chart-5/15 text-chart-5" },
+  { arc: "stroke-warning", chip: "bg-warning/20 text-warning-strong" },
+  { arc: "stroke-chart-2", chip: "bg-chart-2/15 text-chart-2" },
+];
+
 /** The calendar date of day n (from 1) of a goal, in local time (#21). */
 const dayDate = (startDate: string, n: number) => {
   const d = new Date(startDate);
@@ -240,7 +248,8 @@ const Goals = () => {
   } else {
     activeList = (
       <ul className="divide-y">
-        {active.map((goal) => {
+        {active.map((goal, index) => {
+          const tone = GOAL_TONES[index % GOAL_TONES.length];
           const done = doneDays.get(goal.id)?.size ?? 0;
           const target = goal.target_days ?? 0;
           const percent = target ? Math.min((done / target) * 100, 100) : 0;
@@ -249,9 +258,9 @@ const Goals = () => {
             <li key={goal.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
               <div className="flex items-start gap-3">
                 {target ? (
-                  <ProgressRing percent={percent} label={fill(t("goals.percent"), { percent: Math.round(percent) })} />
+                  <ProgressRing percent={percent} arcClassName={tone.arc} label={fill(t("goals.percent"), { percent: Math.round(percent) })} />
                 ) : (
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+                  <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full", tone.chip)}>
                     <Target className="h-6 w-6" aria-hidden />
                   </span>
                 )}
@@ -320,121 +329,123 @@ const Goals = () => {
         <Section
           title={t("goals.activeTitle")}
           description={t("goals.activeHint")}
-          className="lg:col-start-1 lg:row-span-2 lg:row-start-1"
         >
           {activeList}
         </Section>
 
-        <div ref={formRef} className="scroll-mt-4 lg:col-start-2 lg:row-start-1">
-          <Section title={editingId ? t("goals.editGoal") : t("goals.addTitle")} description={editingId ? t("goals.editHint") : t("goals.addHint")}>
-            {formOpen ? (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="goal-title">{t("goals.goalTitle")}</Label>
-                  <Input
-                    id="goal-title"
-                    ref={titleRef}
-                    placeholder={t("goals.goalTitlePlaceholder")}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    required
-                    disabled={saving}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="goal-description">{t("goals.description")}</Label>
-                  <Textarea
-                    id="goal-description"
-                    placeholder={t("goals.descriptionPlaceholder")}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    rows={3}
-                    disabled={saving}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t("goals.timeframe")}</Label>
-                  <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
-                </div>
-                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={() => {
-                      resetForm();
-                      setFormOpen(false);
-                    }}
-                    disabled={saving}
-                  >
-                    {t("common.cancel")}
+        {/* The right column stacks on its own, so Completed sits right under the form. */}
+        <div className="grid grid-cols-1 gap-4 sm:gap-6">
+          <div ref={formRef} className="scroll-mt-4">
+            <Section title={editingId ? t("goals.editGoal") : t("goals.addTitle")} description={editingId ? t("goals.editHint") : t("goals.addHint")}>
+              {formOpen ? (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="goal-title">{t("goals.goalTitle")}</Label>
+                    <Input
+                      id="goal-title"
+                      ref={titleRef}
+                      placeholder={t("goals.goalTitlePlaceholder")}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      required
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="goal-description">{t("goals.description")}</Label>
+                    <Textarea
+                      id="goal-description"
+                      placeholder={t("goals.descriptionPlaceholder")}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      rows={3}
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("goals.timeframe")}</Label>
+                    <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+                  </div>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => {
+                        resetForm();
+                        setFormOpen(false);
+                      }}
+                      disabled={saving}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                    <Button type="submit" className="min-h-11" disabled={saving || !title.trim()}>
+                      {saving ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                          {editingId ? t("goals.updating") : t("goals.creating")}
+                        </>
+                      ) : editingId ? (
+                        t("goals.saveChanges")
+                      ) : (
+                        t("goals.saveGoal")
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button className="min-h-11" onClick={openForm}>
+                    <Plus className="mr-2 h-4 w-4" aria-hidden />
+                    {t("goals.showForm")}
                   </Button>
-                  <Button type="submit" className="min-h-11" disabled={saving || !title.trim()}>
-                    {saving ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-                        {editingId ? t("goals.updating") : t("goals.creating")}
-                      </>
-                    ) : editingId ? (
-                      t("goals.saveChanges")
-                    ) : (
-                      t("goals.saveGoal")
-                    )}
+                  <Button variant="outline" className="min-h-11" onClick={() => setAiSuggestOpen(true)}>
+                    <Sparkles className="mr-2 h-4 w-4 text-brand" aria-hidden />
+                    {t("goals.aiSuggestLong")}
                   </Button>
                 </div>
-              </form>
-            ) : (
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button className="min-h-11" onClick={openForm}>
-                  <Plus className="mr-2 h-4 w-4" aria-hidden />
-                  {t("goals.showForm")}
-                </Button>
-                <Button variant="outline" className="min-h-11" onClick={() => setAiSuggestOpen(true)}>
-                  <Sparkles className="mr-2 h-4 w-4 text-brand" aria-hidden />
-                  {t("goals.aiSuggestLong")}
-                </Button>
-              </div>
-            )}
-          </Section>
-        </div>
-
-        {completed.length > 0 && (
-          <div className="lg:col-start-2 lg:row-start-2">
-            <Section title={t("goals.completed")} description={t("goals.completedHint")}>
-              <div className="space-y-3">
-                {showCompleted && (
-                  <ul id="completed-goals" className="divide-y">
-                    {completed.map((goal) => (
-                      <li key={goal.id} className="flex items-start gap-3 py-3 first:pt-0">
-                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
-                          <Check className="h-4 w-4" aria-hidden />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="break-words text-sm font-medium">{goal.title}</h3>
-                          <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => setDone(goal, false)}>
-                            <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
-                            {t("goals.reopen")}
-                          </Button>
-                        </div>
-                        {goalActions(goal)}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <Button
-                  variant="outline"
-                  className="min-h-11 w-full"
-                  aria-expanded={showCompleted}
-                  aria-controls="completed-goals"
-                  onClick={() => setShowCompleted(!showCompleted)}
-                >
-                  {showCompleted ? t("goals.hideCompleted") : fill(t("goals.showCompleted"), { count: completed.length })}
-                  <ChevronDown className={cn("ml-1 h-4 w-4 transition-transform", showCompleted && "rotate-180")} aria-hidden />
-                </Button>
-              </div>
+              )}
             </Section>
           </div>
-        )}
+
+          {completed.length > 0 && (
+            <div>
+              <Section title={t("goals.completed")} description={t("goals.completedHint")}>
+                <div className="space-y-3">
+                  {showCompleted && (
+                    <ul id="completed-goals" className="divide-y">
+                      {completed.map((goal) => (
+                        <li key={goal.id} className="flex items-start gap-3 py-3 first:pt-0">
+                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                            <Check className="h-4 w-4" aria-hidden />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="break-words text-sm font-medium">{goal.title}</h3>
+                            <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => setDone(goal, false)}>
+                              <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
+                              {t("goals.reopen")}
+                            </Button>
+                          </div>
+                          {goalActions(goal)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="min-h-11 w-full"
+                    aria-expanded={showCompleted}
+                    aria-controls="completed-goals"
+                    onClick={() => setShowCompleted(!showCompleted)}
+                  >
+                    {showCompleted ? t("goals.hideCompleted") : fill(t("goals.showCompleted"), { count: completed.length })}
+                    <ChevronDown className={cn("ml-1 h-4 w-4 transition-transform", showCompleted && "rotate-180")} aria-hidden />
+                  </Button>
+                </div>
+              </Section>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
