@@ -10,6 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field
 AddictionType = Literal["alcohol", "drugs", "smoking", "pornography", "gambling", "gaming", "other"]
 Language = Literal["en", "ms", "ta"]
 
+# A built-in background shipped in public/backgrounds/ (#120). Uploads are gone,
+# so an outside address is refused: the page would otherwise load whatever the
+# profile names.
+BACKGROUND_PATTERN = r"^/backgrounds/[a-z]+\.svg$"
+
 
 class ProfileRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -45,7 +50,9 @@ class ProfileUpdate(BaseModel):
     notification_preferences: dict[str, Any] | None = None
     preferred_language: Language | None = None
     onboarding_completed: bool | None = None
-    background_image_url: str | None = Field(default=None, max_length=2048)
+    background_image_url: str | None = Field(
+        default=None, max_length=64, pattern=BACKGROUND_PATTERN
+    )
 
     # XP, streaks and last_check_in are set only by POST /check-ins (#35), so
     # they aren't accepted here. The browser still raises the level from XP

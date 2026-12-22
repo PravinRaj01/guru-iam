@@ -139,6 +139,25 @@ async def test_update_can_clear_nullable_fields(client: httpx.AsyncClient) -> No
     assert response.json()["addiction_type"] is None
 
 
+async def test_update_sets_and_clears_a_built_in_background(client: httpx.AsyncClient) -> None:
+    session, other = await signup(client), await signup(client)
+
+    response = await client.patch(
+        PROFILE, headers=bearer(session), json={"background_image_url": "/backgrounds/mist.svg"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["background_image_url"] == "/backgrounds/mist.svg"
+    other_profile = (await client.get(PROFILE, headers=bearer(other))).json()
+    assert other_profile["background_image_url"] is None
+
+    cleared = await client.patch(
+        PROFILE, headers=bearer(session), json={"background_image_url": None}
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["background_image_url"] is None
+
+
 @pytest.mark.parametrize(
     "body",
     [
@@ -150,6 +169,9 @@ async def test_update_can_clear_nullable_fields(client: httpx.AsyncClient) -> No
         {"level": 0},
         {"sobriety_start_date": None},
         {"onboarding_completed": None},
+        {"background_image_url": "https://example.com/tracker.png"},  # outside address (#120)
+        {"background_image_url": "/backgrounds/../secret.svg"},
+        {"background_image_url": "/illustrations/8.webp"},  # not a background
     ],
 )
 async def test_update_rejects_bad_input(client: httpx.AsyncClient, body: dict) -> None:
