@@ -13,7 +13,7 @@ interface LevelUpDialogProps {
 const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps) => {
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="bg-gradient-to-br from-primary/20 via-card/90 to-accent/20 backdrop-blur-2xl border-2 border-primary/40 max-w-md">
+      <DialogContent className="bg-linear-to-br from-primary/20 via-card/90 to-accent/20 backdrop-blur-2xl border-2 border-primary/40 max-w-md">
         <div className="text-center space-y-6 py-4">
           <div className="flex justify-center">
             <StorageImage

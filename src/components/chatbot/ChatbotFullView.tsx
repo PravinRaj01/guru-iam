@@ -142,7 +142,7 @@ const ChatbotFullView = ({
                   <ChevronDown className="h-4 w-4 shrink-0" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-[300px] max-h-[400px] overflow-y-auto bg-card/95 backdrop-blur-lg border-primary/20 z-[110]">
+              <DropdownMenuContent align="start" className="w-[300px] max-h-[400px] overflow-y-auto bg-card/95 backdrop-blur-lg border-primary/20 z-110">
                 <DropdownMenuLabel>{t("chatbot.conversations")}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {conversations.map((conv) => (
@@ -177,7 +177,7 @@ const ChatbotFullView = ({
                             }
                         }}
                         onClick={(e) => e.stopPropagation()}
-                        className="bg-transparent border-none outline-none flex-1 text-sm w-full"
+                        className="bg-transparent border-none outline-hidden flex-1 text-sm w-full"
                       />
                     </DropdownMenuItem>
                     {conversations.length > 1 && (
@@ -389,7 +389,7 @@ const ChatbotFullView = ({
                 placeholder={isRecording ? t("chatbot.listening") : isProcessing ? t("chatbot.processing") : t("chatbot.placeholder")}
                 disabled={streaming || isRecording || isProcessing}
                 rows={1}
-                className="flex w-full rounded-md border border-primary/20 bg-background/50 px-3 py-2.5 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
+                className="flex w-full rounded-md border border-primary/20 bg-background/50 px-3 py-2.5 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 transition-colors resize-none overflow-hidden"
                 style={{ minHeight: '44px', maxHeight: '120px' }}
               />
             </div>

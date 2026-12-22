@@ -27,7 +27,7 @@ The look comes from the Lovable template and grew one screen at a time. The surv
 |---|---|---|---|
 | 1 | **White text on the brand teal is 2.43:1** in light mode and 1.97:1 in dark mode. AA needs 4.5:1 for normal text and 3:1 for large text, so every primary button fails. White on `warning` is 1.92 and on `success` 2.08 | `src/index.css`, `ui/button.tsx` | Aesthetic-usability (readability) |
 | 2 | Cards and dialogs are 5–10 % white glass with `backdrop-blur`. On a plain background, grey text has little to sit on (#115) | `ui/card.tsx`, `ui/dialog.tsx` | Aesthetic-usability |
-| 3 | **There is no way to switch to dark mode.** The dark tokens exist, and `next-themes` is installed, but nothing sets the `dark` class (#119) | `tailwind.config.ts`, `ui/sonner.tsx` | — |
+| 3 | **There is no way to switch to dark mode.** The dark tokens exist, and `next-themes` is installed, but nothing sets the `dark` class (#119) | `src/index.css` (`@custom-variant dark`) | — |
 | 4 | **The background image code can't show anything any more.** There's no upload since Part 5, and Part 9 set the one saved `background_image_url` to NULL. The code still draws it on the Dashboard only (#120) | `BackgroundContext.tsx`, `Dashboard.tsx` | — |
 | 5 | The sidebar has 12 items | `AppSidebar.tsx` | Miller's law |
 | 6 | Settings is one page of about 1,100 lines with 7 cards. The Notifications card alone holds about 14 controls | `Settings.tsx` | Common region, Miller's law |

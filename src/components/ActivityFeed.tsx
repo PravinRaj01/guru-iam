@@ -162,7 +162,7 @@ const ActivityFeed = () => {
             const Icon = activity.icon;
             return (
               <div key={index} className="flex items-start gap-3 animate-fade-in">
-                <div className={`p-2 rounded-lg bg-muted/30 backdrop-blur-sm ${activity.color}`}>
+                <div className={`p-2 rounded-lg bg-muted/30 backdrop-blur-xs ${activity.color}`}>
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">

@@ -895,7 +895,7 @@ const Settings = () => {
                           key={idx}
                           className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${
                             idx < tapCount 
-                              ? 'bg-primary shadow-sm shadow-primary/50' 
+                              ? 'bg-primary shadow-xs shadow-primary/50' 
                               : 'bg-muted-foreground/20'
                           }`}
                         />
@@ -918,7 +918,7 @@ const Settings = () => {
                           key={idx}
                           className={`h-1.5 w-1.5 rounded-full transition-all duration-300 ${
                             idx < konamiIndicator 
-                              ? 'bg-primary shadow-sm shadow-primary/50' 
+                              ? 'bg-primary shadow-xs shadow-primary/50' 
                               : 'bg-muted-foreground/20'
                           }`}
                         />

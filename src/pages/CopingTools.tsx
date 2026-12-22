@@ -214,7 +214,7 @@ const CopingTools = () => {
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="relative aspect-square max-w-md mx-auto bg-gradient-to-br from-primary/10 to-accent/10 rounded-3xl p-12 backdrop-blur-sm">
+                <div className="relative aspect-square max-w-md mx-auto bg-linear-to-br from-primary/10 to-accent/10 rounded-3xl p-12 backdrop-blur-xs">
                   <div className="absolute inset-12 border-4 rounded-2xl transition-colors duration-300"
                        style={{ borderColor: getPhaseColor(breathingPhase) }}>
                     <div 
@@ -284,7 +284,7 @@ const CopingTools = () => {
           <CardContent>
             <div className="grid md:grid-cols-2 gap-3">
               {affirmations.map((affirmation, idx) => (
-                <div key={idx} className="p-3 bg-white/10 backdrop-blur-sm rounded-lg">
+                <div key={idx} className="p-3 bg-white/10 backdrop-blur-xs rounded-lg">
                   <p className="text-sm font-medium">{affirmation}</p>
                 </div>
               ))}

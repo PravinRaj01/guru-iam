@@ -33,10 +33,10 @@ const MilestonesBadges = ({ startDate }: MilestonesBadgesProps) => {
           return (
             <div
               key={milestone.days}
-              className={`flex flex-col items-center space-y-2 p-4 rounded-xl transition-all backdrop-blur-sm ${
+              className={`flex flex-col items-center space-y-2 p-4 rounded-xl transition-all backdrop-blur-xs ${
                 achieved
                   ? "bg-gradient-success text-success-foreground shadow-lg hover:shadow-2xl"
-                  : "bg-muted/20 backdrop-blur-sm text-muted-foreground opacity-50"
+                  : "bg-muted/20 backdrop-blur-xs text-muted-foreground opacity-50"
               }`}
             >
               <Icon className={`h-5 w-5 ${achieved ? "" : "opacity-50"}`} />

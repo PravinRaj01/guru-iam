@@ -32,7 +32,7 @@ export const WeeklyPatternsCard = () => {
   };
 
   return (
-    <Card className="p-6 bg-gradient-to-br from-primary/10 to-accent/10 border-primary/20 backdrop-blur-xl">
+    <Card className="p-6 bg-linear-to-br from-primary/10 to-accent/10 border-primary/20 backdrop-blur-xl">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-2">
           <BarChart2 className="h-5 w-5 text-primary" />

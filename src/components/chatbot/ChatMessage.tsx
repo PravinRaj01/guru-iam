@@ -41,11 +41,11 @@ const ChatMessage = ({ role, content, isStreaming, compact = false, toolsUsed, i
       )}
       <div
         className={cn(
-          "rounded-2xl shadow-sm",
+          "rounded-2xl shadow-xs",
           compact ? "px-3 py-1.5 text-xs max-w-[90%]" : "px-4 py-2.5 max-w-[85%]",
           isUser
             ? "bg-gradient-primary text-primary-foreground"
-            : "bg-card/80 backdrop-blur-sm border border-primary/10"
+            : "bg-card/80 backdrop-blur-xs border border-primary/10"
         )}
       >
         <div

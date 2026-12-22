@@ -134,7 +134,7 @@ function Results({ test }: { test: OwnModelTest }) {
             )}
             <span>
               <span className="text-foreground">{c.label}</span>
-              {c.detail && <span className="block text-xs text-muted-foreground break-words">{c.detail}</span>}
+              {c.detail && <span className="block text-xs text-muted-foreground wrap-break-word">{c.detail}</span>}
             </span>
           </li>
         ))}

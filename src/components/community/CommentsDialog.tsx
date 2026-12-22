@@ -110,7 +110,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
             ) : (
               comments.map((comment) => (
                 <div key={comment.id} className="flex gap-3 p-3 rounded-lg bg-muted/50">
-                  <Avatar className="h-8 w-8 flex-shrink-0">
+                  <Avatar className="h-8 w-8 shrink-0">
                     <AvatarFallback>
                       <User className="h-4 w-4" />
                     </AvatarFallback>
@@ -136,7 +136,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                         )}
                       </div>
                     </div>
-                    <p className="text-sm mt-1 break-words">{comment.content}</p>
+                    <p className="text-sm mt-1 wrap-break-word">{comment.content}</p>
                   </div>
                 </div>
               ))
