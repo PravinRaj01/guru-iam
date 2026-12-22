@@ -256,7 +256,7 @@ export const en = {
   "auth.passwordStrengthLabel": "Password Strength:",
 
   // Onboarding
-  "onboarding.welcome": "Welcome to I Am Sober",
+  "onboarding.welcome": "Welcome to Guru",
   "onboarding.selectType": "Let's personalize your experience. What are you recovering from?",
   "onboarding.continue": "Continue",
   "onboarding.whenStart": "When did you start?",

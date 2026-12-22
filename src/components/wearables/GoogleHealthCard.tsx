@@ -242,7 +242,7 @@ export function GoogleHealthCard() {
 
             {connected && shared.length > 0 && (
               <div className="space-y-2">
-                <p className="text-sm font-medium">Sharing with I Am Sober</p>
+                <p className="text-sm font-medium">Sharing with Guru</p>
                 <div className="flex flex-wrap gap-2">
                   {READINGS.filter((r) => shared.includes(r.key)).map(({ key, label, icon: Icon }) => (
                     <span

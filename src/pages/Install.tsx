@@ -71,7 +71,7 @@ export default function Install() {
             <div className="mx-auto mb-4 h-20 w-20 rounded-2xl bg-gradient-to-br from-primary to-emerald-600 flex items-center justify-center">
               <Smartphone className="h-10 w-10 text-white" />
             </div>
-            <CardTitle className="text-2xl">Install I Am Sober</CardTitle>
+            <CardTitle className="text-2xl">Install Guru</CardTitle>
             <CardDescription>
               Add to your home screen for the best experience
             </CardDescription>

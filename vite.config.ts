@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "app-logo.png", "robots.txt"],
       manifest: {
-        name: "I Am Sober - Recovery Companion",
-        short_name: "I Am Sober",
+        name: "Guru - Recovery Companion",
+        short_name: "Guru",
         description: "Your supportive companion for sobriety tracking, emotional journaling, goal management, coping tools, achievements, and an anonymous community.",
         theme_color: "#10b981",
         background_color: "#0a0a0a",
