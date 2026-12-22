@@ -178,7 +178,12 @@ const Achievements = () => {
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-start justify-between gap-2">
                               <p className={cn("font-medium", !earned && "text-muted-foreground")}>{a.title}</p>
-                              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded-full px-2 py-0.5 text-xs tabular-nums",
+                                  earned ? cn(tone.chip, "font-medium") : "bg-muted text-muted-foreground",
+                                )}
+                              >
                                 {fill(t("achievements.xpReward"), { xp: a.xp_reward })}
                               </span>
                             </div>
