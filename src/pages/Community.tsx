@@ -113,7 +113,7 @@ const Community = () => {
         }
       />
 
-      <main className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
+      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <TabsList className="grid w-full grid-cols-4 bg-card/50 h-auto">
             <TabsTrigger value="latest" className="gap-1 py-2 px-2 text-xs sm:text-sm">
@@ -297,7 +297,7 @@ const Community = () => {
             )}
           </TabsContent>
         </Tabs>
-      </main>
+      </div>
 
       <ShareMilestoneDialog
         open={shareDialogOpen}

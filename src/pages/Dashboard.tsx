@@ -105,7 +105,7 @@ const Dashboard = () => {
         className="max-w-7xl"
       />
 
-      <main className="flex-1 px-4 pb-6 pt-4 relative z-10">
+      <div className="flex-1 px-4 pb-6 pt-4 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 max-w-7xl mx-auto">
           <div className="lg:col-span-2 space-y-4 sm:space-y-6">
             <SobrietyCounter
@@ -162,7 +162,7 @@ const Dashboard = () => {
             <ActivityFeed />
           </div>
         </div>
-      </main>
+      </div>
 
       <ProactiveIntervention onOpenChat={() => openChat("full")} />
       

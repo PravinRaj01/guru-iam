@@ -253,7 +253,7 @@ const Journal = () => {
         }
       />
 
-      <main className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
+      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
         {entries && entries.length > 0 && (
           <div className="mb-6">
             <div className="relative">
@@ -376,7 +376,7 @@ const Journal = () => {
             ))}
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

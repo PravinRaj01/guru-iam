@@ -129,7 +129,7 @@ const Progress = () => {
     <div className="flex-1 min-h-full">
       <PageHeader title={t("progress.title")} subtitle={t("hint.progress")} />
 
-      <main className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
+      <div className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
         <ProgressCharts />
         <BiometricTrendsChart />
 
@@ -313,7 +313,7 @@ const Progress = () => {
             </CardContent>
           </Card>
         )}
-      </main>
+      </div>
 
       {/* Day Details Dialog */}
       <Dialog open={!!selectedDate} onOpenChange={() => setSelectedDate(null)}>

@@ -410,7 +410,7 @@ const Settings = () => {
     <div className="min-h-full">
       <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} className="max-w-3xl" />
 
-      <main className="container mx-auto px-4 py-8 max-w-3xl animate-fade-in space-y-6">
+      <div className="container mx-auto px-4 py-8 max-w-3xl animate-fade-in space-y-6">
 
         {/* Language Selector */}
         <Card className="bg-card/50 backdrop-blur-lg border-border/50">
@@ -1083,7 +1083,7 @@ const Settings = () => {
             </Button>
           </CardContent>
         </Card>
-      </main>
+      </div>
     </div>
   );
 };

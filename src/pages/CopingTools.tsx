@@ -159,7 +159,7 @@ const CopingTools = () => {
     <div className="min-h-full">
       <PageHeader title={t("coping.fullTitle")} subtitle={t("hint.coping")} />
 
-      <main className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
+      <div className="container mx-auto px-4 py-8 max-w-6xl animate-fade-in space-y-6">
         {/* Box Breathing Exercise */}
         <Card className="bg-card/50 backdrop-blur-lg border-border/50">
           <CardHeader>
@@ -286,7 +286,7 @@ const CopingTools = () => {
             </div>
           </CardContent>
         </Card>
-      </main>
+      </div>
     </div>
   );
 };

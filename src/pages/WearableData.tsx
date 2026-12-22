@@ -114,7 +114,7 @@ export default function WearableData() {
     <div className="flex-1 flex flex-col min-h-full">
       <PageHeader title={t("nav.wearables")} subtitle={t("hint.wearables")} />
 
-      <main className="flex-1 p-4 lg:p-6 overflow-auto">
+      <div className="flex-1 p-4 lg:p-6 overflow-auto">
         <div className="max-w-6xl mx-auto space-y-6">
           <GoogleHealthCard />
 
@@ -311,7 +311,7 @@ export default function WearableData() {
             </TabsContent>
           </Tabs>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

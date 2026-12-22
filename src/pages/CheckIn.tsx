@@ -84,7 +84,7 @@ const CheckIn = () => {
     <div className="flex-1 min-h-full">
       <PageHeader title={t("checkIn.title")} subtitle={t("hint.checkIn")} />
 
-      <main className="container mx-auto px-4 py-8 max-w-2xl animate-fade-in space-y-6">
+      <div className="container mx-auto px-4 py-8 max-w-2xl animate-fade-in space-y-6">
         {/* Check-in Streak Card */}
         <Card className="bg-linear-to-br from-primary/10 to-primary/5 border-primary/20">
           <CardContent className="pt-6">
@@ -189,7 +189,7 @@ const CheckIn = () => {
             </form>
           </CardContent>
         </Card>
-      </main>
+      </div>
     </div>
   );
 };

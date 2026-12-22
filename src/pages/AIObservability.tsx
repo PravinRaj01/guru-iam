@@ -299,7 +299,7 @@ const AIObservability = () => {
         }
       />
 
-      <main className="flex-1 p-4 lg:p-6 overflow-auto">
+      <div className="flex-1 p-4 lg:p-6 overflow-auto">
         <div className="max-w-5xl mx-auto space-y-6">
           
           {/* Easter Egg: AI Capabilities Section */}
@@ -917,7 +917,7 @@ const AIObservability = () => {
             </p>
           )}
         </div>
-      </main>
+      </div>
     </div>
   );
 };
