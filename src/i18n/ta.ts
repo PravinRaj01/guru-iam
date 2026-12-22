@@ -195,7 +195,7 @@ export const ta: Record<TranslationKey, string> = {
   "journal.untitled": "தலைப்பில்லா பதிவு",
   "journal.analyse": "தொனியைப் பகுப்பாய்வு செய்",
   "journal.analyseHint": "இந்தப் பதிவின் தொனியை மதிப்பிட AI-க்கு அனுப்பும்",
-  "journal.analysing": "பகுப்பாய்வு செய்கிறது...",
+  "journal.analysing": "தொனியைப் படிக்கிறோம்…",
   "journal.editAria": "{title} திருத்து",
   "journal.deleteAria": "{title} நீக்கு",
   "journal.showOlder": "பழைய பதிவுகளைக் காட்டு",
@@ -258,6 +258,9 @@ export const ta: Record<TranslationKey, string> = {
   "goals.saveGoal": "சேமித்து செயலில் சேர்",
   "goals.saveChanges": "மாற்றங்களைச் சேமி",
   "goals.aiSuggestLong": "AI மூலம் இலக்குகளைப் பரிந்துரை",
+  "goals.suggestLoading": "உங்களுக்கு ஏற்ற இலக்குகளை யோசிக்கிறோம்…",
+  "goals.suggestStart": "இலக்குகளைப் பரிந்துரை",
+  "goals.suggestMore": "மேலும் யோசனைகள்",
   "goals.completedHint": "நீங்கள் அடைந்த இலக்குகள். தொடர்ந்து கண்காணிக்க ஒன்றை மீண்டும் திறக்கவும்.",
   "goals.showCompleted": "முடிந்தவற்றைக் காட்டு ({count})",
   "goals.hideCompleted": "முடிந்தவற்றை மறை",
@@ -607,7 +610,11 @@ export const ta: Record<TranslationKey, string> = {
 
   // Motivation Card
   "motivation.title": "AI ஊக்கம்",
-  "motivation.generating": "ஊக்கத்தை உருவாக்குகிறது...",
+  "motivation.generating": "இன்றைக்கான சரியான வார்த்தைகளைத் தேடுகிறோம்…",
+  "motivation.loading1": "ஒரு மூச்சு இழுத்து…",
+  "motivation.loading2": "சரியான வார்த்தைகளைத் தேடுகிறோம்…",
+  "motivation.loading3": "கிட்டத்தட்ட தயார்…",
+  "motivation.another": "இன்னொரு எண்ணம்",
   "motivation.generateNew": "புதியது உருவாக்கு",
   "motivation.unavailable": "AI கிடைக்கவில்லை",
   "motivation.unavailableDesc": "AI ஊக்கத்தை உருவாக்க முடியவில்லை. பின்னர் மீண்டும் முயற்சிக்கவும்.",
@@ -644,7 +651,7 @@ export const ta: Record<TranslationKey, string> = {
 
   // Weekly Patterns
   "patterns.title": "வாராந்திர வடிவங்கள்",
-  "patterns.analyzing": "உங்கள் வடிவங்களை பகுப்பாய்வு செய்கிறது...",
+  "patterns.analyzing": "உங்கள் வாரத்தைத் திரும்பிப் பார்க்கிறோம்…",
   "patterns.startLogging": "வாராந்திர வடிவங்களை பார்க்க செக் இன் பதிவு தொடங்குங்கள்!",
   "patterns.avgUrge": "சராசரி ஆவல் தீவிரம்",
   "patterns.checkIns7d": "செக் இன்கள் (7 நாட்கள்)",

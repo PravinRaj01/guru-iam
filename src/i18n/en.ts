@@ -193,7 +193,7 @@ export const en = {
   "journal.untitled": "Untitled entry",
   "journal.analyse": "Analyse tone",
   "journal.analyseHint": "Sends this entry to the AI to rate its tone",
-  "journal.analysing": "Analysing...",
+  "journal.analysing": "Reading the tone…",
   "journal.editAria": "Edit {title}",
   "journal.deleteAria": "Delete {title}",
   "journal.showOlder": "Show older entries",
@@ -256,6 +256,9 @@ export const en = {
   "goals.saveGoal": "Save goal and add to Active",
   "goals.saveChanges": "Save changes",
   "goals.aiSuggestLong": "Suggest goals with AI",
+  "goals.suggestLoading": "Thinking of goals that fit you…",
+  "goals.suggestStart": "Suggest goals",
+  "goals.suggestMore": "More ideas",
   "goals.completedHint": "Goals you've reached. Reopen one to keep tracking it.",
   "goals.showCompleted": "Show completed ({count})",
   "goals.hideCompleted": "Hide completed",
@@ -605,7 +608,11 @@ export const en = {
 
   // Motivation Card
   "motivation.title": "AI-Powered Motivation",
-  "motivation.generating": "Generating inspiration...",
+  "motivation.generating": "Finding the right words for today…",
+  "motivation.loading1": "Taking a breath…",
+  "motivation.loading2": "Finding the right words…",
+  "motivation.loading3": "Almost there…",
+  "motivation.another": "Another thought",
   "motivation.generateNew": "Generate New",
   "motivation.unavailable": "AI Unavailable",
   "motivation.unavailableDesc": "Unable to generate AI motivation. Please try again later.",
@@ -642,7 +649,7 @@ export const en = {
 
   // Weekly Patterns
   "patterns.title": "Weekly Patterns",
-  "patterns.analyzing": "Analyzing your patterns...",
+  "patterns.analyzing": "Looking back over your week…",
   "patterns.startLogging": "Start logging check-ins to see your weekly patterns!",
   "patterns.avgUrge": "Avg. Urge Intensity",
   "patterns.checkIns7d": "Check-ins (7 days)",

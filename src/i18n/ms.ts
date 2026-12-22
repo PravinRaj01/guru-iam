@@ -195,7 +195,7 @@ export const ms: Record<TranslationKey, string> = {
   "journal.untitled": "Entri tanpa tajuk",
   "journal.analyse": "Analisis nada",
   "journal.analyseHint": "Menghantar entri ini kepada AI untuk menilai nadanya",
-  "journal.analysing": "Menganalisis...",
+  "journal.analysing": "Membaca nada…",
   "journal.editAria": "Sunting {title}",
   "journal.deleteAria": "Padam {title}",
   "journal.showOlder": "Tunjuk entri lebih lama",
@@ -258,6 +258,9 @@ export const ms: Record<TranslationKey, string> = {
   "goals.saveGoal": "Simpan dan tambah ke Aktif",
   "goals.saveChanges": "Simpan perubahan",
   "goals.aiSuggestLong": "Cadangkan matlamat dengan AI",
+  "goals.suggestLoading": "Memikirkan matlamat yang sesuai untuk anda…",
+  "goals.suggestStart": "Cadangkan matlamat",
+  "goals.suggestMore": "Lebih banyak idea",
   "goals.completedHint": "Matlamat yang telah anda capai. Buka semula untuk terus menjejakinya.",
   "goals.showCompleted": "Tunjuk yang selesai ({count})",
   "goals.hideCompleted": "Sembunyi yang selesai",
@@ -607,7 +610,11 @@ export const ms: Record<TranslationKey, string> = {
 
   // Motivation Card
   "motivation.title": "Motivasi Berkuasa AI",
-  "motivation.generating": "Menjana inspirasi...",
+  "motivation.generating": "Mencari kata-kata yang sesuai untuk hari ini…",
+  "motivation.loading1": "Tarik nafas sebentar…",
+  "motivation.loading2": "Mencari kata-kata yang sesuai…",
+  "motivation.loading3": "Hampir siap…",
+  "motivation.another": "Satu lagi renungan",
   "motivation.generateNew": "Jana Baru",
   "motivation.unavailable": "AI Tidak Tersedia",
   "motivation.unavailableDesc": "Tidak dapat menjana motivasi AI. Sila cuba lagi nanti.",
@@ -644,7 +651,7 @@ export const ms: Record<TranslationKey, string> = {
 
   // Weekly Patterns
   "patterns.title": "Corak Mingguan",
-  "patterns.analyzing": "Menganalisis corak anda...",
+  "patterns.analyzing": "Melihat semula minggu anda…",
   "patterns.startLogging": "Mulakan merekod daftar masuk untuk melihat corak mingguan!",
   "patterns.avgUrge": "Purata Keamatan Keinginan",
   "patterns.checkIns7d": "Daftar Masuk (7 hari)",
