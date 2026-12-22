@@ -7,8 +7,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.models.users import AppRole
 
-# The frontend asks for at least 6 characters (pages/Auth.tsx), as Supabase did.
-PASSWORD_MIN = 6
+# New passwords need at least 8 characters, the usual floor (pages/Auth.tsx asks
+# for the same). Sign-in has no minimum, so older 6-character passwords from
+# Supabase still work.
+PASSWORD_MIN = 8
 # Long enough for any passphrase, short enough that hashing can't be abused.
 PASSWORD_MAX = 256
 

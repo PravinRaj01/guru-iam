@@ -1,0 +1,118 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/services/apiClient";
+import { renderWithApp } from "@/test/renderWithApp";
+import Auth from "./Auth";
+
+const signIn = vi.fn();
+const signUp = vi.fn();
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signIn, signUp }) }));
+vi.mock("@/services/authService", () => ({ auth: { getUser: async () => ({ data: { user: null }, error: null }) } }));
+vi.mock("@/hooks/useSessionManager", () => ({ setSessionInfo: vi.fn() }));
+
+// Radix's checkbox measures itself; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+beforeEach(() => {
+  signIn.mockResolvedValue({ id: "user-a" });
+  signUp.mockResolvedValue({ id: "user-a" });
+});
+
+const fill = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+describe("Auth", () => {
+  it("asks for the missing fields in plain words", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(screen.getByText("Enter your email.")).toBeInTheDocument();
+    expect(screen.getByText("Enter your password.")).toBeInTheDocument();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("signs in with the email and password", async () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fill("Email", "member@example.com");
+    fill("Password", "a-long-password");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("member@example.com", "a-long-password"));
+  });
+
+  it("switches to sign-up and checks the passwords match", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(screen.getByRole("heading", { name: "Create your account" })).toBeInTheDocument();
+
+    fill("Email", "member@example.com");
+    fill("Password", "a-long-password");
+    fill("Confirm password", "something-else");
+    fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
+    // The error belongs to the confirm field, and goes once the two match.
+    expect(screen.getByLabelText("Confirm password")).toHaveAccessibleDescription("The passwords don't match.");
+    expect(signUp).not.toHaveBeenCalled();
+    fill("Confirm password", "a-long-password");
+    expect(screen.queryByText("The passwords don't match.")).not.toBeInTheDocument();
+  });
+
+  it("drops the space a phone keyboard adds after the email", async () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fill("Email", " member@example.com ");
+    fill("Password", "secret");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // Sign-in has no minimum length, so old 6-character passwords still work.
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("member@example.com", "secret"));
+  });
+
+  it("says in the form when the email and password don't match", async () => {
+    signIn.mockRejectedValue(new ApiError(401, "Invalid email or password", "Invalid email or password"));
+    renderWithApp(<Auth />, { path: "/auth" });
+    fill("Email", "member@example.com");
+    fill("Password", "wrong-password");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That email and password don't match.");
+  });
+
+  it("offers to sign in when the email already has an account", async () => {
+    signUp.mockRejectedValue(new ApiError(409, "already registered", "already registered"));
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    fill("Email", "member@example.com");
+    fill("Password", "a-long-password");
+    fill("Confirm password", "a-long-password");
+    fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This email already has an account.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign in instead" }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toHaveValue("member@example.com");
+  });
+
+  it("asks new accounts for 8 characters and doesn't call repeats strong", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(screen.getByText(/At least 8 characters/)).toBeInTheDocument();
+
+    fill("Password", "aaaaaaaaaaaaaaaa");
+    expect(screen.getByText("Weak")).toBeInTheDocument();
+    fill("Password", "a calm river morning");
+    expect(screen.getByText("Strong")).toBeInTheDocument();
+
+    fill("Email", "member@example.com");
+    fill("Password", "seven77");
+    fill("Confirm password", "seven77");
+    fireEvent.click(screen.getByRole("button", { name: "Create account and set up" }));
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
+  it("lets a visitor read it in Tamil before they have an account", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("radio", { name: "தமிழ்" }));
+    expect(screen.getByRole("heading", { name: "உள்நுழைக" })).toBeInTheDocument();
+  });
+});

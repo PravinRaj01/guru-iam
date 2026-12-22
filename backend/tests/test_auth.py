@@ -38,7 +38,7 @@ async def test_signup_returns_a_session_and_creates_the_profile(
 ) -> None:
     email = unique_email()
     response = await client.post(
-        f"{AUTH}/signup", json={"email": email, "password": "secret1", "pseudonym": " Sam "}
+        f"{AUTH}/signup", json={"email": email, "password": "secret-one", "pseudonym": " Sam "}
     )
     assert response.status_code == 201
     body = response.json()
@@ -76,15 +76,17 @@ async def test_signup_twice_with_the_same_email_in_any_case_is_409(
     email = unique_email()
     await signup(client, email)
     response = await client.post(
-        f"{AUTH}/signup", json={"email": email.upper(), "password": "another1"}
+        f"{AUTH}/signup", json={"email": email.upper(), "password": "another-one"}
     )
     assert response.status_code == 409
     assert "already registered" in response.json()["detail"]
 
 
 async def test_signup_rejects_a_short_password_and_a_bad_email(client: httpx.AsyncClient) -> None:
-    short = await client.post(f"{AUTH}/signup", json={"email": unique_email(), "password": "12345"})
-    bad_email = await client.post(f"{AUTH}/signup", json={"email": "nope", "password": "123456"})
+    short = await client.post(
+        f"{AUTH}/signup", json={"email": unique_email(), "password": "1234567"}
+    )
+    bad_email = await client.post(f"{AUTH}/signup", json={"email": "nope", "password": "12345678"})
     assert short.status_code == 422
     assert bad_email.status_code == 422
 

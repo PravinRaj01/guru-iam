@@ -1,155 +1,135 @@
-import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Download, Smartphone, CheckCircle, ArrowLeft } from "lucide-react";
+// Install (#131): add Guru to the home screen. One region that says which way
+// works on this device: the browser's own prompt, the steps on an iPhone, or
+// where to look in other browsers.
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { ArrowLeft, CheckCircle2, Download, Smartphone } from "lucide-react";
+import { PublicHeader } from "@/components/layout/PublicHeader";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/LanguageContext";
+import type { TranslationKey } from "@/i18n";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const BENEFITS: TranslationKey[] = ["install.offline", "install.faster", "install.fullScreen", "install.homeScreen"];
+const IOS_STEPS: TranslationKey[] = ["install.ios1", "install.ios2", "install.ios3"];
+
 export default function Install() {
   const navigate = useNavigate();
+  // Opened from a link or a new tab there is no page to go back to, so go to Today.
+  const goBack = () => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate("/"));
+  const { t } = useLanguage();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const [isInstalled, setIsInstalled] = useState(() => window.matchMedia?.("(display-mode: standalone)").matches ?? false);
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   useEffect(() => {
-    // Check if already installed
-    if (window.matchMedia("(display-mode: standalone)").matches) {
-      setIsInstalled(true);
-    }
-
-    // Check if iOS
-    const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent);
-    setIsIOS(isIOSDevice);
-
-    // Listen for install prompt
-    const handleBeforeInstallPrompt = (e: Event) => {
+    const onPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    // Listen for successful install
-    window.addEventListener("appinstalled", () => {
+    const onInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-    });
-
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
   const handleInstall = async () => {
     if (!deferredPrompt) return;
-
     deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
-    
-    if (outcome === "accepted") {
-      setIsInstalled(true);
-    }
+    if (outcome === "accepted") setIsInstalled(true);
     setDeferredPrompt(null);
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="p-4">
-        <Button variant="ghost" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back
-        </Button>
-      </header>
+    <div className="min-h-dvh w-full bg-gradient-calm">
+      <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 py-5 sm:py-6">
+        <PublicHeader home="/" />
 
-      <main className="flex-1 flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4 h-20 w-20 rounded-2xl bg-linear-to-br from-primary to-emerald-600 flex items-center justify-center">
-              <Smartphone className="h-10 w-10 text-white" />
+        <main className="flex flex-1 flex-col justify-center gap-4 py-8">
+          <Button variant="ghost" className="-ml-3 self-start" onClick={goBack}>
+            <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
+            {t("common.back")}
+          </Button>
+
+          <section aria-labelledby="install-title" className="rounded-xl border bg-card p-6 text-card-foreground shadow-soft sm:p-8">
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent text-brand">
+                <Smartphone className="h-6 w-6" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h1 id="install-title" className="text-title font-semibold tracking-tight">
+                  {t("install.title")}
+                </h1>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t("install.subtitle")}</p>
+              </div>
             </div>
-            <CardTitle className="text-2xl">Install Guru</CardTitle>
-            <CardDescription>
-              Add to your home screen for the best experience
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {isInstalled ? (
-              <div className="text-center space-y-4">
-                <div className="mx-auto h-16 w-16 rounded-full bg-green-500/20 flex items-center justify-center">
-                  <CheckCircle className="h-8 w-8 text-green-500" />
+
+            <div className="mt-6 border-t pt-6">
+              {isInstalled ? (
+                <div className="space-y-4">
+                  <p className="flex items-center gap-2 text-sm">
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-success" aria-hidden />
+                    {t("install.installed")}
+                  </p>
+                  <Button onClick={() => navigate("/")} className="min-h-11 w-full">
+                    {t("install.openApp")}
+                  </Button>
                 </div>
-                <p className="text-muted-foreground">
-                  App is already installed! Open it from your home screen.
-                </p>
-                <Button onClick={() => navigate("/")} className="w-full">
-                  Continue to App
-                </Button>
-              </div>
-            ) : isIOS ? (
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground text-center">
-                  To install on iPhone/iPad:
-                </p>
-                <ol className="space-y-3 text-sm">
-                  <li className="flex items-start gap-3">
-                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">1</span>
-                    <span>Tap the <strong>Share</strong> button in Safari (the square with an arrow)</span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">2</span>
-                    <span>Scroll down and tap <strong>"Add to Home Screen"</strong></span>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="shrink-0 h-6 w-6 rounded-full bg-primary/20 text-primary flex items-center justify-center text-xs font-medium">3</span>
-                    <span>Tap <strong>"Add"</strong> to confirm</span>
-                  </li>
-                </ol>
-                <Button onClick={() => navigate("/")} variant="outline" className="w-full mt-4">
-                  Continue in Browser
-                </Button>
-              </div>
-            ) : deferredPrompt ? (
-              <div className="space-y-4">
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    Works offline
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    Faster loading
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    Full-screen experience
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    Easy access from home screen
-                  </li>
-                </ul>
-                <Button onClick={handleInstall} className="w-full" size="lg">
-                  <Download className="h-4 w-4 mr-2" />
-                  Install App
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-4 text-center">
-                <p className="text-sm text-muted-foreground">
-                  To install, open this page in Chrome or Edge and look for the install option in your browser menu.
-                </p>
-                <Button onClick={() => navigate("/")} variant="outline" className="w-full">
-                  Continue in Browser
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </main>
+              ) : isIOS ? (
+                <div className="space-y-4">
+                  <p className="text-sm font-medium">{t("install.iosIntro")}</p>
+                  <ol className="space-y-3 text-sm">
+                    {IOS_STEPS.map((key, i) => (
+                      <li key={key} className="flex items-start gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-brand">
+                          {i + 1}
+                        </span>
+                        <span className="pt-0.5">{t(key)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <Button onClick={() => navigate("/")} variant="outline" className="min-h-11 w-full">
+                    {t("install.continueBrowser")}
+                  </Button>
+                </div>
+              ) : deferredPrompt ? (
+                <div className="space-y-4">
+                  <ul className="space-y-2 text-sm">
+                    {BENEFITS.map((key) => (
+                      <li key={key} className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
+                        {t(key)}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button onClick={handleInstall} className="min-h-11 w-full">
+                    <Download className="mr-2 h-4 w-4" aria-hidden />
+                    {t("install.install")}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">{t("install.otherBrowser")}</p>
+                  <Button onClick={() => navigate("/")} variant="outline" className="min-h-11 w-full">
+                    {t("install.continueBrowser")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
