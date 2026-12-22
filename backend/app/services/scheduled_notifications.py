@@ -9,10 +9,14 @@ made up by the next one. `notification_deliveries` (unique per user and
 `dedupe_key`) stops a second send. The keys keep the old shapes; the weekly
 one uses the ISO week, where the old code counted weeks from Sunday.
 
+Each claimed item also becomes a row in `notifications` (#143), the list
+behind the top-bar bell, so members with no push subscription still see
+their reminders in the app. Only members with a subscription get a push.
+
 Differences from the old functions, all deliberate:
-- Only users with a push subscription are looked at. The old ones wrote a
-  delivery row first and checked for a subscription after, which is how the
-  backup came to have 6,590 rows and no subscriptions.
+- Only users who turned a reminder on are looked at. The old ones wrote a
+  delivery row for everyone, which is how the backup came to have 6,590
+  rows and no subscriptions.
 - A send the push service didn't take (no answer, or any refusal but 404
   and 410) gives its delivery row back, so the next run tries once more.
 - "Already checked in today" and milestone days use the user's own calendar.
@@ -37,7 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.goals import UserAchievement
 from app.models.journal import JournalEntry
-from app.models.notifications import NotificationDelivery, PushSubscription
+from app.models.notifications import Notification, NotificationDelivery, PushSubscription
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
 from app.services import push
@@ -166,7 +170,9 @@ def daily_message(streak: int) -> dict[str, Any]:
         body = f"Amazing! {streak} days sober. Take a moment to reflect on how far you've come."
     else:
         body = f"{streak} days! You're an inspiration. How are you feeling today?"
-    return push.notification("🌅 Daily Check-in Reminder", body, "/check-in", {"type": DAILY})
+    return push.notification(
+        "🌅 Daily Check-in Reminder", body, "/check-in", {"type": DAILY, "streak": streak}
+    )
 
 
 def weekly_message(
@@ -179,17 +185,34 @@ def weekly_message(
     ]
     if achievements:
         parts.append(f"You earned {_plural(achievements, 'new achievement')}! 🏆")
-    if moods:
-        average = mean(mood_score(m) for m in moods)
-        if average >= 4:
-            parts.append("Your mood was great this week! 🌟")
-        elif average >= 3:
-            parts.append("You had a balanced week.")
-        else:
-            parts.append("It was a challenging week. You're still here!")
+    week = week_mood(moods)
+    if week == "great":
+        parts.append("Your mood was great this week! 🌟")
+    elif week == "balanced":
+        parts.append("You had a balanced week.")
+    elif week == "hard":
+        parts.append("It was a challenging week. You're still here!")
     return push.notification(
-        "📈 Your Weekly Progress Report", " ".join(parts), "/progress", {"type": WEEKLY}
+        "📈 Your Weekly Progress Report",
+        " ".join(parts),
+        "/progress",
+        {
+            "type": WEEKLY,
+            "streak": streak,
+            "check_ins": len(moods),
+            "journal_entries": journal_entries,
+            "achievements": achievements,
+            "mood": week,
+        },
     )
+
+
+def week_mood(moods: list[str]) -> str | None:
+    """great, balanced or hard; None with no check-ins. The bell words it."""
+    if not moods:
+        return None
+    average = mean(mood_score(m) for m in moods)
+    return "great" if average >= 4 else "balanced" if average >= 3 else "hard"
 
 
 _MILESTONE_TEXT = {
@@ -228,7 +251,7 @@ class Due:
     type: str
     dedupe_key: str
     message: dict[str, Any]
-    subscription: PushSubscription
+    subscription: PushSubscription | None  # None: in the bell only
     discreet: bool
 
 
@@ -236,6 +259,7 @@ class Due:
 class Report:
     due: dict[str, int] = field(default_factory=dict)
     sent: int = 0
+    in_app: int = 0  # new rows in the bell, push or not
     already_sent: int = 0
     gone: int = 0
     failed: int = 0
@@ -269,9 +293,10 @@ async def _weekly(db: AsyncSession, profile: Profile, now: datetime) -> dict[str
 
 
 async def due(db: AsyncSession, now: datetime) -> list[Due]:
-    """What should go out in the window ending `now`."""
+    """What should go out in the window ending `now`: to everyone with a
+    reminder on, with their subscription when they have one."""
     rows = await db.execute(
-        select(Profile, PushSubscription).join(
+        select(Profile, PushSubscription).outerjoin(
             PushSubscription, PushSubscription.user_id == Profile.id
         )
     )
@@ -351,6 +376,33 @@ async def _claim(db: AsyncSession, items: list[Due], now: datetime) -> list[Due]
     return [d for d in items if (d.user_id, d.dedupe_key) in new]
 
 
+def bell_row(user_id: uuid.UUID, kind: str, dedupe_key: str, message: dict[str, Any]) -> dict:
+    """A `notifications` row from a push message: the numbers the app words
+    in the member's language, and the page a tap opens."""
+    data = {k: v for k, v in message.get("data", {}).items() if k != "type"}
+    return {
+        "user_id": user_id,
+        "type": kind,
+        "data": data,
+        "url": message["url"],
+        "dedupe_key": dedupe_key,
+    }
+
+
+async def _add_to_bell(db: AsyncSession, items: list[Due]) -> int:
+    """One bell row per item. A push given back and claimed again by the next
+    run finds its row already there."""
+    if not items:
+        return 0
+    added = await db.execute(
+        insert(Notification)
+        .values([bell_row(d.user_id, d.type, d.dedupe_key, d.message) for d in items])
+        .on_conflict_do_nothing(index_elements=["user_id", "dedupe_key"])
+        .returning(Notification.id)
+    )
+    return len(added.all())
+
+
 async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Report:
     items = await due(db, now)
     report = Report(due=dict(Counter(d.type for d in items)))
@@ -360,8 +412,10 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     # Claimed and committed before sending, so an overlapping run can't send
     # the same thing, and no transaction stays open while pushes are out.
     claimed = await _claim(db, items, now)
+    report.in_app = await _add_to_bell(db, claimed)
     await db.commit()
     report.already_sent = len(items) - len(claimed)
+    to_push = [d for d in claimed if d.subscription is not None]
 
     slots = asyncio.Semaphore(SEND_AT_ONCE)
 
@@ -375,10 +429,10 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
                 logger.exception("Scheduled push to a subscription failed")
                 return push.PushResult(0, sent=False, gone=False)
 
-    results = await asyncio.gather(*(send(d) for d in claimed))
+    results = await asyncio.gather(*(send(d) for d in to_push))
 
     gone: set[uuid.UUID] = set()
-    for item, result in zip(claimed, results, strict=True):
+    for item, result in zip(to_push, results, strict=True):
         if result.sent:
             report.sent += 1
         elif result.gone:
