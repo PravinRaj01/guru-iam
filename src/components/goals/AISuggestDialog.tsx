@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Loader2, Sparkles, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from "@/components/ui/textarea";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AISuggestionsSkeleton } from "./AISuggestionsSkeleton";
@@ -26,6 +27,7 @@ interface Suggestion {
 }
 
 const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps) => {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [userPrompt, setUserPrompt] = useState("");
@@ -121,7 +123,7 @@ const AISuggestDialog = ({ open, onClose, onGoalCreated }: AISuggestDialogProps)
               disabled={loading}
             >
               <Sparkles className="h-4 w-4 mr-2" />
-              {loading ? "Generating..." : suggestions.length > 0 ? "Generate More Suggestions" : "Generate Suggestions"}
+              {loading ? t("goals.suggestLoading") : suggestions.length > 0 ? t("goals.suggestMore") : t("goals.suggestStart")}
             </Button>
           </div>
 

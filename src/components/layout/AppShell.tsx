@@ -121,7 +121,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-gradient-calm">
       <AppBackground />
       <TopBar activeId={activeId} devUnlocked={devUnlocked} />
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">{children}</main>
+      {/* The scrollbar's space is kept even on short pages, so moving between
+          pages never shifts the content sideways (#159). */}
+      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">{children}</main>
       <BottomBar activeId={activeId} devUnlocked={devUnlocked} />
     </div>
   );

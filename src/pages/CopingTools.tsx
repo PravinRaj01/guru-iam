@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { Book, ChevronLeft, ChevronRight, Clock, Footprints, Lightbulb, Music, Phone, Play, Sparkles, StopCircle, Wind, type LucideIcon } from "lucide-react";
+import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { Section } from "@/components/blocks/Section";
 import { GuidedMeditations } from "@/components/coping/GuidedMeditations";
 import { PersonalizedStrategies } from "@/components/coping/PersonalizedStrategies";
@@ -271,6 +272,7 @@ const CopingTools = () => {
       <div className="mx-auto w-full max-w-6xl px-4 pb-6 pt-4">
         <Tabs value={tab} onValueChange={setTab} className="space-y-4 sm:space-y-6">
           <TabsList aria-label={t("coping.tabsLabel")} className={cn(segmentedList, "h-auto grid-cols-3")}>
+            <SegmentedIndicator active={tab} />
             {TABS.map(({ value, labelKey, icon: Icon }) => (
               <TabsTrigger key={value} value={value} className={segmentedItem}>
                 <Icon className="h-4 w-4 shrink-0" aria-hidden />

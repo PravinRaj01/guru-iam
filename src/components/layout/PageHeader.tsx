@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
+import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDevUnlocked } from "@/hooks/useDevUnlocked";
 import { sectionFor, visiblePages } from "@/lib/navigation";
@@ -39,8 +40,11 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
 
       {tabs.length > 1 && (
         // The same segmented style as in-page tabs such as Community's (#153).
+        // The header remounts with each page, so the pill remembers where it
+        // was and slides from there (#159).
         <nav aria-label={t("shell.sectionPages")} className="mt-6">
           <ul className={segmentedList} style={segmentedColumns(tabs.length)}>
+            <SegmentedIndicator as="li" active={pathname} memoryKey={`section:${section?.id}`} />
             {tabs.map((page) => {
               const active = page.path === pathname;
               return (

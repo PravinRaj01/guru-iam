@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Flame, LineChart as LineChartIcon, Smile, Table2, Target } from "lucide-react";
 import { EmptyState } from "@/components/blocks/EmptyState";
+import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { MetricCard } from "@/components/blocks/MetricCard";
 import { Section } from "@/components/blocks/Section";
@@ -139,6 +140,7 @@ const Progress = () => {
             {t("progress.rangeLabel")}
           </p>
           <div role="group" aria-labelledby="progress-range" className={cn(segmentedList, "sm:w-104")} style={segmentedColumns(RANGE_KEYS.length)}>
+            <SegmentedIndicator active={rangeKey} />
             {RANGE_KEYS.map((key) => (
               <button
                 key={key}

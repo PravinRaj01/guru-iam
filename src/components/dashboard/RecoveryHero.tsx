@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Lightbulb, RefreshCw, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
 import { ProgressBar } from "@/components/blocks/ProgressBar";
+import { RotatingStatus } from "@/components/blocks/RotatingStatus";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -90,7 +91,13 @@ function Motivation({ addictionType }: { addictionType: string | null }) {
     <div className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning/10 p-3 text-left">
       <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-warning-strong" aria-hidden />
       <p className="min-w-0 flex-1 text-sm italic text-foreground">
-        {data ?? <span className="text-muted-foreground">{t("motivation.generating")}</span>}
+        {data ?? (
+          <RotatingStatus
+            className="text-muted-foreground"
+            label={t("motivation.generating")}
+            lines={[t("motivation.loading1"), t("motivation.loading2"), t("motivation.loading3")]}
+          />
+        )}
       </p>
       <Button
         variant="ghost"
@@ -98,7 +105,8 @@ function Motivation({ addictionType }: { addictionType: string | null }) {
         className="-my-1 h-9 w-9 shrink-0"
         onClick={() => refetch()}
         disabled={isFetching}
-        aria-label={t("motivation.generateNew")}
+        aria-label={t("motivation.another")}
+        title={t("motivation.another")}
       >
         <RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
       </Button>

@@ -132,9 +132,9 @@ const CheckIn = () => {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <PageHeader title={t("checkIn.title")} subtitle={t("hint.checkIn")} className="max-w-5xl" />
+      <PageHeader title={t("checkIn.title")} subtitle={t("hint.checkIn")} />
 
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 items-start gap-4 px-4 pb-6 pt-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-4 px-4 pb-6 pt-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Section title={t("checkIn.flowTitle")}>
           <form onSubmit={handleSubmit} className="space-y-5">
             <Stepper current={step} total={STEPS.length} label={t(STEPS[step - 1])} />

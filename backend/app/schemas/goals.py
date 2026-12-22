@@ -67,6 +67,16 @@ class GoalCompletionCreate(BaseModel):
     completion_date: date
 
 
+class AchievementProgress(BaseModel):
+    """The user's totals for each achievement rule, all "at least N"."""
+
+    check_ins: int
+    completed_goals: int
+    journal_entries: int
+    days_sober: int
+    streak: int
+
+
 class AchievementRead(BaseModel):
     """A catalogue entry, with `earned_at` set when the user has earned it."""
 
