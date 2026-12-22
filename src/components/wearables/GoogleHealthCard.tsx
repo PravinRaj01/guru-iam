@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { useAiModel } from "@/hooks/useAiModel";
+import { aiModelKey, useAiModel } from "@/hooks/useAiModel";
+import { useAuth } from "@/contexts/AuthContext";
 import { ApiError } from "@/services/apiClient";
 import { HealthAiConsentDialog } from "@/components/wearables/HealthAiConsentDialog";
 import {
@@ -113,6 +114,7 @@ export function GoogleHealthCard() {
   }, [finish, toast]);
 
   // Where the readings may go is asked first (#106), unless the user's own model answers.
+  const { user } = useAuth();
   const { data: aiModel } = useAiModel();
   const ownModel = aiModel?.mode === "own";
   const [consentFor, setConsentFor] = useState<"connect" | "allow" | null>(null);
@@ -123,6 +125,13 @@ export function GoogleHealthCard() {
       window.location.href = await startGoogleHealthConnect(aiConsent);
     } catch (error) {
       setRedirecting(false);
+      // The server wants the agreement after all: the cached own-model setting was out of date
+      // (the model was removed on another device, say). Ask here instead of showing an error.
+      if (!aiConsent && error instanceof ApiError && error.status === 400) {
+        queryClient.invalidateQueries({ queryKey: aiModelKey(user?.id) });
+        setConsentFor("connect");
+        return;
+      }
       toast({
         title: "Couldn't open Google",
         description: error instanceof Error ? error.message : "Try again in a minute.",
