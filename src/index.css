@@ -304,11 +304,6 @@ All colors MUST be HSL.
 
     /* Animations */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    
-    /* Dynamic background colors (set by BackgroundContext) */
-    --bg-primary: 180 60% 45%;
-    --bg-secondary: 200 40% 92%;
-    --bg-accent: 185 75% 50%;
   }
 
   .dark {

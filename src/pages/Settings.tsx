@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { Bell, User, Shield, LogOut, Sparkles, Info, RefreshCw, Trash2, AlertTriangle, Gamepad2, CheckCircle2, Loader2, Globe, Brain, Moon, MessageCircle, EyeOff } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
-import { useBackground } from "@/contexts/BackgroundContext";
+import AppearanceCard from "@/components/settings/AppearanceCard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PageHeader } from "@/components/layout/PageHeader";
 import SidebarOrderEditor from "@/components/SidebarOrderEditor";
@@ -41,7 +41,6 @@ const TAP_THRESHOLD = 10;
 const Settings = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { setBackgroundImage: setGlobalBackground } = useBackground();
   const queryClient = useQueryClient();
   const { language, setLanguage, t } = useLanguage();
   const [loading, setLoading] = useState(false);
@@ -409,7 +408,7 @@ const Settings = () => {
   }, [tapCount, lastTapTime, toast, navigate]);
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen">
       <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
 
       <main className="container mx-auto px-4 py-8 max-w-3xl animate-fade-in space-y-6">
@@ -438,6 +437,8 @@ const Settings = () => {
             </div>
           </CardContent>
         </Card>
+
+        <AppearanceCard />
 
         {/* Profile Settings */}
         <Card className="bg-card/50 backdrop-blur-lg border-border/50">

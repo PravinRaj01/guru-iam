@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
+import { AppBackground } from "@/components/AppBackground";
 import { lazy, Suspense, useState, useEffect } from "react";
 import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
@@ -119,7 +120,8 @@ const AppContent = () => {
         <RequireAuth>
         <ChatHeadProvider>
           <SidebarProvider>
-            <div className="min-h-screen flex w-full min-w-0 bg-background relative overflow-x-hidden">
+            <div className="min-h-screen flex w-full min-w-0 bg-gradient-calm relative overflow-x-hidden">
+              <AppBackground />
               <AppSidebar />
               <main className="flex-1 min-w-0 overflow-auto overflow-x-hidden relative z-10 h-screen">
                 <Routes>

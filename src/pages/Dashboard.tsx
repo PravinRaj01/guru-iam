@@ -17,7 +17,6 @@ import MotivationCard from "@/components/MotivationCard";
 import SobrietyCounter from "@/components/SobrietyCounter";
 import { WeeklyPatternsCard } from "@/components/AIInsightsCard";
 import { Calendar, Target, Heart, TrendingUp } from "lucide-react";
-import { useBackground } from "@/contexts/BackgroundContext";
 import ChatbotButton from "@/components/chatbot/ChatbotButton";
 import ChatbotDrawer, { ChatbotState } from "@/components/chatbot/ChatbotDrawer";
 
@@ -36,7 +35,6 @@ const Dashboard = () => {
   // RequireAuth (App.tsx) sends signed-out visitors to /auth.
   const { user, signOut } = useAuth();
   const [chatbotState, setChatbotState] = useState<ChatbotState>('closed');
-  const { backgroundImage, setBackgroundImage } = useBackground();
   const navigate = useNavigate();
   const { toast } = useToast();
   const { t } = useLanguage();
@@ -49,10 +47,6 @@ const Dashboard = () => {
     queryFn: async () => {
       if (!user) return null;
       const data = await getMyProfile();
-      
-      if (data?.background_image_url && data.background_image_url !== backgroundImage) {
-        setBackgroundImage(data.background_image_url);
-      }
       
       if (!data?.onboarding_completed) {
         navigate("/onboarding");
@@ -103,7 +97,7 @@ const Dashboard = () => {
 
   if (!user || !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-calm">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="animate-pulse text-muted-foreground">{t("dashboard.loading")}</div>
       </div>
     );
@@ -121,16 +115,6 @@ const Dashboard = () => {
 
   return (
     <div className="flex-1 flex flex-col min-h-screen relative">
-      {backgroundImage && (
-        <>
-          <div 
-            className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
-            style={{ backgroundImage: `url(${backgroundImage})` }}
-          />
-          <div className="fixed inset-0 bg-background/70 backdrop-blur-md z-0" />
-        </>
-      )}
-      
       <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40 shadow-soft">
         <div className="px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
