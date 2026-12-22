@@ -21,8 +21,8 @@ const DELAY_SECONDS = 30;
 export const TestNotificationButton = () => {
   const [status, setStatus] = useState<Status>("idle");
   const [secondsLeft, setSecondsLeft] = useState(0);
-  const countdown = useRef<number>();
-  const reset = useRef<number>();
+  const countdown = useRef<number | undefined>(undefined);
+  const reset = useRef<number | undefined>(undefined);
   const { toast } = useToast();
 
   useEffect(
