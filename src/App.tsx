@@ -37,6 +37,9 @@ const AIAnalytics = lazy(() => import("./pages/admin/AIAnalytics"));
 const ErrorLogs = lazy(() => import("./pages/admin/ErrorLogs"));
 const Interventions = lazy(() => import("./pages/admin/Interventions"));
 const UserStats = lazy(() => import("./pages/admin/UserStats"));
+// Development only: the building blocks in their states (#125). The import is
+// dropped from production builds.
+const BlocksPreview = import.meta.env.DEV ? lazy(() => import("./pages/dev/BlocksPreview")) : null;
 
 const queryClient = new QueryClient();
 
@@ -116,6 +119,7 @@ const AppContent = () => {
                 <Route path="/ai-agent" element={<AIAgent />} />
                 {/* AICapabilities merged into AIObservability */}
                 <Route path="/settings" element={<Settings />} />
+                {BlocksPreview && <Route path="/dev/blocks" element={<Suspense fallback={null}><BlocksPreview /></Suspense>} />}
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </AppShell>
