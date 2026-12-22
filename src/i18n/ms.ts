@@ -696,6 +696,7 @@ export const ms: Record<TranslationKey, string> = {
   "wearables.form.steps": "Langkah",
   "wearables.form.hrv": "Kepelbagaian kadar jantung (ms)",
   "wearables.form.stress": "Tekanan: {value} daripada 10",
+  "wearables.form.stressUnset": "Tekanan: belum ditambah. Gerakkan peluncur untuk menambahnya.",
   "wearables.form.calm": "Tenang",
   "wearables.form.tense": "Sangat tegang",
   "wearables.form.submit": "Simpan dan lihat maksudnya",

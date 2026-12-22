@@ -694,6 +694,7 @@ export const en = {
   "wearables.form.steps": "Steps",
   "wearables.form.hrv": "Heart rate variability (ms)",
   "wearables.form.stress": "Stress: {value} of 10",
+  "wearables.form.stressUnset": "Stress: not added. Move the slider to add it.",
   "wearables.form.calm": "Calm",
   "wearables.form.tense": "Very tense",
   "wearables.form.submit": "Save and see what it means",

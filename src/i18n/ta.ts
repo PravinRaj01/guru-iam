@@ -696,6 +696,7 @@ export const ta: Record<TranslationKey, string> = {
   "wearables.form.steps": "அடிகள்",
   "wearables.form.hrv": "இதயத் துடிப்பு மாறுபாடு (ms)",
   "wearables.form.stress": "மன அழுத்தம்: 10 இல் {value}",
+  "wearables.form.stressUnset": "மன அழுத்தம்: சேர்க்கப்படவில்லை. சேர்க்க ஸ்லைடரை நகர்த்தவும்.",
   "wearables.form.calm": "அமைதி",
   "wearables.form.tense": "மிகவும் பதற்றம்",
   "wearables.form.submit": "சேமித்து அதன் பொருளைப் பார்க்கவும்",

@@ -100,6 +100,15 @@ describe("WearableData", () => {
     expect(screen.queryByText("What this reading says")).not.toBeInTheDocument();
   });
 
+  it("sends stress once the slider has moved", async () => {
+    vi.mocked(wearables.createBiometricLog).mockResolvedValue(log("new", 21, { stress_level: 6 }));
+    show();
+    fireEvent.keyDown(await screen.findByRole("slider", { name: "Stress" }), { key: "ArrowRight" });
+    expect(screen.getByText("Stress: 6 of 10")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save and see what it means" }));
+    await waitFor(() => expect(wearables.createBiometricLog).toHaveBeenCalledWith(expect.objectContaining({ stress_level: 6 })));
+  });
+
   it("saves a reading, then shows what it says", async () => {
     vi.mocked(wearables.createBiometricLog).mockResolvedValue(log("new", 21, { sleep_hours: 5 }));
     show();
@@ -116,9 +125,10 @@ describe("WearableData", () => {
         heart_rate: null,
         steps: null,
         hrv: null,
-        stress_level: 5,
+        stress_level: null, // the slider wasn't touched
       }),
     );
     expect(screen.getByLabelText("Sleep (hours)")).toHaveValue(null);
+    expect(screen.getByText("Stress: not added. Move the slider to add it.")).toBeInTheDocument();
   });
 });

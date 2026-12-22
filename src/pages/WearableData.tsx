@@ -32,7 +32,9 @@ const CARDS: { field: Field; icon: typeof Moon; tone: MetricTone; label: Transla
   { field: "stress_level", icon: Brain, tone: "amber", label: "wearables.stress", unit: "wearables.unit.outOf10" },
 ];
 
-const EMPTY_FORM = { heart_rate: "", sleep_hours: "", steps: "", hrv: "", stress_level: [5] };
+// Stress is only sent once the slider has moved, so an untouched form doesn't
+// record a 5 the person never gave.
+const EMPTY_FORM = { heart_rate: "", sleep_hours: "", steps: "", hrv: "", stress_level: [5], stress_set: false };
 
 const SOURCES: Record<string, TranslationKey> = {
   google_health: "wearables.source.googleHealth",
@@ -108,7 +110,7 @@ export default function WearableData() {
       sleep_hours: toNumber(form.sleep_hours, parseFloat),
       steps: toNumber(form.steps, (v) => parseInt(v, 10)),
       hrv: toNumber(form.hrv, (v) => parseInt(v, 10)),
-      stress_level: form.stress_level[0],
+      stress_level: form.stress_set ? form.stress_level[0] : null,
     });
   };
 
@@ -185,11 +187,11 @@ export default function WearableData() {
             <div className="space-y-3">
               <Label className="flex items-center gap-2">
                 <Brain className="h-4 w-4 text-warning-strong" aria-hidden />
-                {fill(t("wearables.form.stress"), { value: form.stress_level[0] })}
+                {form.stress_set ? fill(t("wearables.form.stress"), { value: form.stress_level[0] }) : t("wearables.form.stressUnset")}
               </Label>
               <Slider
                 value={form.stress_level}
-                onValueChange={(value) => setForm({ ...form, stress_level: value })}
+                onValueChange={(value) => setForm({ ...form, stress_level: value, stress_set: true })}
                 min={1}
                 max={10}
                 step={1}
