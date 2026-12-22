@@ -124,8 +124,8 @@ const sections: LegalSection[] = [
       <>
         <ul>
           <li>Your records stay until you delete them or your account.</li>
-          <li><strong>Settings → Delete Account Permanently</strong> removes your account and everything it owns. It can't be undone.</li>
-          <li><strong>Settings → Reset Account</strong> clears your recovery data and keeps the account.</li>
+          <li><strong>Settings → Account → Delete my account</strong> removes your account and everything it owns. It can't be undone.</li>
+          <li><strong>Settings → Account → Start over</strong> clears your recovery data and keeps the account.</li>
           <li>Housekeeping records are deleted automatically: failed sign-in records after 1 day, notification records after 30 days and expired sign-in sessions after 30 days.</li>
         </ul>
         <p>If this policy changes in a way that matters, we'll update the date above.</p>

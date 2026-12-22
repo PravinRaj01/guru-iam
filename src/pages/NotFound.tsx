@@ -1,22 +1,29 @@
-import { useLocation } from "react-router";
+// 404 inside the app (#131): what happened and the way back to Today.
 import { useEffect } from "react";
+import { useLocation } from "react-router";
+import { Compass } from "lucide-react";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const NotFound = () => {
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const { t } = useLanguage();
 
   useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
+    console.error("404: no page at", pathname);
+  }, [pathname]);
 
   return (
-    <div className="flex min-h-full items-center justify-center">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-gray-600">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 underline hover:text-blue-700">
-          Return to Home
-        </a>
-      </div>
+    <div className="mx-auto flex min-h-full max-w-xl items-center px-4 py-10">
+      <section className="w-full rounded-xl border bg-card text-card-foreground shadow-soft">
+        <EmptyState
+          icon={Compass}
+          title={<span className="text-title font-semibold">{t("notFound.title")}</span>}
+          description={t("notFound.description")}
+          action={{ label: t("notFound.back"), to: "/" }}
+          className="py-12"
+        />
+      </section>
     </div>
   );
 };
