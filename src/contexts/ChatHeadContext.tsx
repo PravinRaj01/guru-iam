@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { auth } from "@/services/authService";
 import { getMyProfile, type NotificationPreferences } from "@/services/profileService";
 import { useQuery } from "@tanstack/react-query";
+import type { ChatbotState } from "@/components/chatbot/ChatbotDrawer";
 
 interface ChatHeadPosition {
   x: number;
@@ -12,9 +13,12 @@ interface ChatHeadPosition {
 interface ChatHeadContextType {
   isEnabled: boolean;
   isOpen: boolean;
+  /** How the chat drawer is shown: closed, a small window, docked, or full. */
+  chatState: ChatbotState;
+  setChatState: (state: ChatbotState) => void;
   unreadCount: number;
   position: ChatHeadPosition;
-  openChat: () => void;
+  openChat: (state?: Exclude<ChatbotState, "closed">) => void;
   closeChat: () => void;
   setPosition: (pos: ChatHeadPosition) => void;
   incrementUnread: () => void;
@@ -30,7 +34,8 @@ const DEFAULT_POSITION: ChatHeadPosition = {
 };
 
 export const ChatHeadProvider = ({ children }: { children: ReactNode }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [chatState, setChatState] = useState<ChatbotState>("closed");
+  const isOpen = chatState !== "closed";
   const [unreadCount, setUnreadCount] = useState(0);
   const [position, setPositionState] = useState<ChatHeadPosition>(() => {
     const stored = localStorage.getItem("chat_head_position");
@@ -58,20 +63,20 @@ export const ChatHeadProvider = ({ children }: { children: ReactNode }) => {
     staleTime: 1000 * 60 * 5, // 5 minutes
   });
 
-  const isEnabled = (profile?.notification_preferences as NotificationPreferences | null | undefined)?.chat_head_enabled ?? false;
+  const isEnabled = (profile?.notification_preferences as NotificationPreferences | null | undefined)?.chat_head_enabled ?? true;
 
   const setPosition = (pos: ChatHeadPosition) => {
     setPositionState(pos);
     localStorage.setItem("chat_head_position", JSON.stringify(pos));
   };
 
-  const openChat = () => {
-    setIsOpen(true);
+  const openChat = (state: Exclude<ChatbotState, "closed"> = "mini") => {
+    setChatState(state);
     clearUnread();
   };
 
   const closeChat = () => {
-    setIsOpen(false);
+    setChatState("closed");
   };
 
   const incrementUnread = () => {
@@ -89,6 +94,8 @@ export const ChatHeadProvider = ({ children }: { children: ReactNode }) => {
       value={{
         isEnabled,
         isOpen,
+        chatState,
+        setChatState,
         unreadCount,
         position,
         openChat,

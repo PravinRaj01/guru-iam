@@ -1,15 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router";
 import { listGoals } from "@/services/goalsService";
 import { listCheckIns } from "@/services/recoveryService";
 import { getMyProfile } from "@/services/profileService";
 import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { LogOut } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { differenceInDays, differenceInHours } from "date-fns";
-import { SidebarTrigger } from "@/components/ui/sidebar";
 import StatCard from "@/components/StatCard";
 import ActivityFeed from "@/components/ActivityFeed";
 import MilestonesBadges from "@/components/MilestonesBadges";
@@ -17,26 +13,23 @@ import MotivationCard from "@/components/MotivationCard";
 import SobrietyCounter from "@/components/SobrietyCounter";
 import { WeeklyPatternsCard } from "@/components/AIInsightsCard";
 import { Calendar, Target, Heart, TrendingUp } from "lucide-react";
-import ChatbotButton from "@/components/chatbot/ChatbotButton";
-import ChatbotDrawer, { ChatbotState } from "@/components/chatbot/ChatbotDrawer";
-
-import StorageImage from "@/components/StorageImage";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { useChatHead } from "@/contexts/ChatHeadContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import RecentCommunityCard from "@/components/community/RecentCommunityCard";
 import LevelUpDialog from "@/components/LevelUpDialog";
 import { useLevelUp } from "@/hooks/useLevelUp";
 
 import HealthStatusCard from "@/components/HealthStatusCard";
-import { useSessionManager, clearSessionInfo } from "@/hooks/useSessionManager";
+import { useSessionManager } from "@/hooks/useSessionManager";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ProactiveIntervention from "@/components/ProactiveIntervention";
 
 const Dashboard = () => {
   // RequireAuth (App.tsx) sends signed-out visitors to /auth.
-  const { user, signOut } = useAuth();
-  const [chatbotState, setChatbotState] = useState<ChatbotState>('closed');
+  const { user } = useAuth();
+  const { openChat } = useChatHead();
   const navigate = useNavigate();
-  const { toast } = useToast();
   const { t } = useLanguage();
   
   // Session expiry check
@@ -84,20 +77,11 @@ const Dashboard = () => {
     enabled: !!user,
   });
 
-  const handleSignOut = async () => {
-    clearSessionInfo();
-    await signOut();
-    toast({
-      title: t("dashboard.signOut"),
-      description: "You've been signed out successfully.",
-    });
-  };
-
   const { showLevelUp, oldLevel, newLevel, closeLevelUp } = useLevelUp(profile);
 
   if (!user || !profile) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-full flex items-center justify-center">
         <div className="animate-pulse text-muted-foreground">{t("dashboard.loading")}</div>
       </div>
     );
@@ -114,35 +98,14 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-screen relative">
-      <header className="bg-card/80 backdrop-blur-xl border-b border-border/50 sticky top-0 z-40 shadow-soft">
-        <div className="px-3 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-            <SidebarTrigger className="lg:hidden" />
-            <div className="hidden sm:flex items-center gap-2">
-              <StorageImage
-                bucket="logos"
-                path="logo.webp"
-                alt="Guru logo"
-                className="h-8 w-auto"
-              />
-              <div className="h-6 w-px bg-border/50" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-sm sm:text-lg font-semibold truncate">
-                {getGreeting()}, {profile.pseudonym}
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground truncate hidden sm:block">{t("dashboard.subtitle")}</p>
-            </div>
-          </div>
-          <Button variant="outline" size="sm" onClick={handleSignOut} className="shrink-0">
-            <LogOut className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t("dashboard.signOut")}</span>
-          </Button>
-        </div>
-      </header>
+    <div className="flex-1 flex flex-col min-h-full relative">
+      <PageHeader
+        title={`${getGreeting()}, ${profile.pseudonym}`}
+        subtitle={t("hint.dashboard")}
+        className="max-w-7xl"
+      />
 
-      <main className="flex-1 p-3 sm:p-4 lg:p-6 overflow-auto relative z-10">
+      <main className="flex-1 px-4 pb-6 pt-4 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 max-w-7xl mx-auto">
           <div className="lg:col-span-2 space-y-4 sm:space-y-6">
             <SobrietyCounter
@@ -201,13 +164,7 @@ const Dashboard = () => {
         </div>
       </main>
 
-      <ChatbotButton 
-        onClick={() => setChatbotState(chatbotState === 'closed' ? 'mini' : 'closed')} 
-        state={chatbotState} 
-      />
-      <ChatbotDrawer state={chatbotState} onStateChange={setChatbotState} />
-      
-      <ProactiveIntervention onOpenChat={() => setChatbotState('full')} />
+      <ProactiveIntervention onOpenChat={() => openChat("full")} />
       
       <LevelUpDialog
         open={showLevelUp}

@@ -13,7 +13,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
-import { useSidebar } from "@/components/ui/sidebar";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useCoachChat } from "@/hooks/useCoachChat";
 import ChatbotMiniView from "./ChatbotMiniView";
@@ -34,9 +33,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const { state: sidebarState } = useSidebar();
   const isMobile = useIsMobile();
-  const sidebarWidth = sidebarState === "collapsed" ? "left-16" : "left-60";
 
   // Fetch or create default conversation
   useEffect(() => {
@@ -165,7 +162,7 @@ const ChatbotDrawer = ({ state, onStateChange }: ChatbotDrawerProps) => {
       className={cn(
         "fixed transition-all duration-300",
         isMobile ? "inset-0 z-100" : (
-          effectiveState === 'full' ? `inset-y-0 right-0 ${sidebarWidth} z-100` :
+          effectiveState === 'full' ? "inset-0 z-100" :
           effectiveState === 'sidebar' ? "top-4 right-4 bottom-4 z-50" :
           "bottom-4 right-4 z-50"
         )
