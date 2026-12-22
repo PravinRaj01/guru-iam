@@ -119,12 +119,10 @@ const CheckIn = () => {
         description: fill(t("checkIn.toastXp"), { xp: saved.xp_awarded, streak: saved.current_streak }),
       });
       // The Dashboard, its mood pattern and the streak all read from these.
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["profile"] }),
-        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-        queryClient.invalidateQueries({ queryKey: ["mood-patterns"] }),
-        queryClient.invalidateQueries({ queryKey: ["check-ins"] }),
-      ]);
+      // Not awaited: the Dashboard refetches its stale queries when it mounts.
+      for (const key of ["profile", "dashboard", "mood-patterns", "check-ins"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
       navigate("/");
     } catch (error) {
       toast({ title: t("checkIn.saveFailed"), description: errorMessage(error), variant: "destructive" });
