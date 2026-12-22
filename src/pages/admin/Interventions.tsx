@@ -88,7 +88,7 @@ export default function Interventions() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <Section title="Interventions per day" description={`Each bar is one day over ${range === null ? "the last 14 days" : period}.`} className="lg:col-span-2">
+          <Section title="Interventions per day" description={`Each bar is one day over ${range === null ? "the last 90 days" : period}.`} className="lg:col-span-2">
             {isLoading ? (
               <Skeleton className="h-48 w-full" />
             ) : (

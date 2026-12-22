@@ -309,7 +309,7 @@ async def test_interventions_report(
     assert risk["Critical (9-10)"] == old["Critical (9-10)"] + 1  # 8.5 is above 8
     assert risk["Low (1-3)"] == old["Low (1-3)"] + 1
     assert {"name": kind, "count": 3} in after["by_type"]
-    assert len(after["per_day"]) == 14
+    assert len(after["per_day"]) == 90
     assert sum(d["count"] for d in after["per_day"]) >= 3
 
     newest = after["recent"][0]

@@ -293,7 +293,7 @@ async def interventions_report(
     db: AsyncSession, zone: tzinfo, now: datetime | None = None, days: int | None = None
 ) -> InterventionsReport:
     """The Interventions screen, over every intervention or, with `days`,
-    the last so many days; per_day then has one entry a day (14 without).
+    the last so many days; per_day then has one entry a day (90 without).
     Risk counts only scores above 0, as the old screen's filter(Boolean) did."""
     now = now or datetime.now(UTC)
     iv = AIIntervention
@@ -327,7 +327,7 @@ async def interventions_report(
     total, acknowledged, helpful, not_helpful, no_feedback, avg_minutes, avg_risk, *bands = row
 
     today = now.astimezone(zone).date()
-    span = days or 14
+    span = days or 90
     first = today - timedelta(days=span - 1)
     local_day = func.date(func.timezone(str(zone), iv.created_at))
     daily = dict(
