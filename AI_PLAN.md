@@ -121,7 +121,7 @@ backend/app/services/
       data.py              the read tools
       actions.py           the write tools, calling app services
       support.py           coping, action plan, crisis, intervention, peer matches
-    confirm.py             pending destructive actions (§6.4)
+    confirm.py             pending actions: deletes, edits and creates the user didn't word (§6.4)
     output.py              sanitize output, fallback text
     observability.py       one ai_observability_logs row per request; rate-limit counts
   tracing.py               Opik traces over REST, copied from gg-portfolio (§9)
@@ -251,7 +251,7 @@ support → support tools, and `all` only if both the classifier and the heurist
 | Kind | Tools | Rules |
 |---|---|---|
 | read | get_user_progress, get_recent_moods, get_active_goals, get_recent_journal_entries, get_biometric_data, get_conversation_context, analyze_mood_trend, fetch_wearable_insights, summarize_weekly_progress, generate_relapse_prevention_plan | Return only the fields the reply needs. Each result is capped at 4,000 characters and sent to the model as data, not instructions. |
-| write | create_goal, create_check_in, create_journal_entry, complete_goal, log_coping_activity, update_goal, edit_journal_entry | Call the shared services (§6.3). A bad argument goes back to the model as an error it can fix. |
+| write | create_goal, create_check_in, create_journal_entry, complete_goal, log_coping_activity, update_goal, edit_journal_entry | Call the shared services (§6.3). A bad argument goes back to the model as an error it can fix. Creates and edits run straight away only with the user's own words (§6.4). |
 | destructive | delete_journal_entry, delete_goal | Never run straight away (§6.4). |
 | support | suggest_coping_activity, create_action_plan, escalate_crisis, log_intervention, get_community_support_matches | `escalate_crisis` also runs from Layer 0 without the model. Peer matches return only pseudonym, level and streak; never ids or addiction types. |
 | changed | schedule_reminder | Kept, so the model has an honest answer: it says reminders can't be set from chat and points to the reminder settings. Real reminders, if wanted, are a new issue after #9. |
@@ -306,6 +306,22 @@ check-in page, and the tool's result tells the coach the XP and the new streak.
 
 Edits work the same way when the model hasn't been given the new text. The prompt still
 asks the model to confirm first; the server makes sure it can't skip that step.
+
+**Creates (#172).** Creates were left to the prompt ("ask first"), as in the Edge Function,
+and the gpt-oss models skipped it: "can we set a goal" created a goal the user never named,
+and "can I log it here?" saved an entry the coach wrote. The server now checks the
+arguments against the user's own messages (`user_texts`):
+
+| Arguments | `create_journal_entry` | `create_goal` | `create_check_in` |
+|---|---|---|---|
+| The user's words (text, title, mood, numbers all appear in their messages) | saved | saved | saved |
+| Close: at least half the content words are theirs (`grounding`, matched on the first five letters), or a detail such as target days wasn't given | held for a yes, showing the text | held, showing title and days | held, showing mood and urge |
+| Mostly the model's | not saved; the tool tells the model to ask what to write | not saved; ask which goal | held (the model maps "feeling down" to a mood) |
+
+A held create stores its arguments instead of an item id
+(`{"tool", "args", "target_title"}`), and they are validated again when the yes runs
+them. A goal description the user didn't give is dropped rather than saved. A create the
+coach asked about in its own words runs on the yes (`asked_about`), as edits do.
 
 ### 6.5 Crisis handling
 
