@@ -1,7 +1,8 @@
 // Settings → Reminders (#130): push on this device, then what to be reminded
 // of and when. Push turns on or off right away; the rest waits for the save.
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Link, useLocation } from "react-router";
+import { CheckCircle2, Moon } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
 import { TestNotificationButton } from "@/components/TestNotificationButton";
 import { TimePickerWheel } from "@/components/ui/time-picker-wheel";
@@ -30,6 +31,7 @@ const fromProfile = (p: Profile) => {
 
 export function RemindersSection({ profile }: { profile: Profile }) {
   const { t, language } = useLanguage();
+  const { pathname } = useLocation();
   const save = useSaveProfile();
   const push = usePushNotifications();
   const saved = fromProfile(profile);
@@ -128,6 +130,18 @@ export function RemindersSection({ profile }: { profile: Profile }) {
           checked={form.milestone_alerts}
           onCheckedChange={(v) => set("milestone_alerts", v)}
         />
+
+        {/* The reminders skip quiet hours, which live with the coach's settings. */}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <Moon className="h-4 w-4 shrink-0" aria-hidden />
+          {t("settings.quietNote")}
+          <Link
+            to={{ pathname, hash: "#coach" }}
+            className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+          >
+            {t("settings.quietLink")}
+          </Link>
+        </p>
 
         <SaveRow label={t("settings.saveReminders")} dirty={dirty} saving={save.isPending} onSave={onSave} />
       </div>

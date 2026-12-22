@@ -526,6 +526,8 @@ export const en = {
   "settings.milestoneAlertsDesc": "Celebrate when you reach milestones",
   "settings.saveReminders": "Save my reminders",
   "settings.remindersSaved": "Reminders saved",
+  "settings.quietNote": "Quiet hours pause these too.",
+  "settings.quietLink": "Set quiet hours",
   "settings.coach": "Coach and check-ins",
   "settings.coachDesc": "Choose when the coach may reach out and when it stays quiet. Save to apply.",
   "settings.proactive": "Check-ins from the coach",

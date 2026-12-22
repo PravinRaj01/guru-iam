@@ -528,6 +528,8 @@ export const ms: Record<TranslationKey, string> = {
   "settings.milestoneAlertsDesc": "Raikan apabila anda mencapai pencapaian",
   "settings.saveReminders": "Simpan peringatan saya",
   "settings.remindersSaved": "Peringatan disimpan",
+  "settings.quietNote": "Waktu senyap juga menangguhkan peringatan ini.",
+  "settings.quietLink": "Tetapkan waktu senyap",
   "settings.coach": "Jurulatih dan sapaan",
   "settings.coachDesc": "Pilih bila jurulatih boleh menghubungi anda dan bila ia diam. Simpan untuk menggunakannya.",
   "settings.proactive": "Sapaan daripada jurulatih",

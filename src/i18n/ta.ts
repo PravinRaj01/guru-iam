@@ -528,6 +528,8 @@ export const ta: Record<TranslationKey, string> = {
   "settings.milestoneAlertsDesc": "சாதனைகளை அடையும்போது கொண்டாடுங்கள்",
   "settings.saveReminders": "என் நினைவூட்டல்களைச் சேமி",
   "settings.remindersSaved": "நினைவூட்டல்கள் சேமிக்கப்பட்டன",
+  "settings.quietNote": "அமைதி நேரத்தில் இவையும் நிறுத்தப்படும்.",
+  "settings.quietLink": "அமைதி நேரத்தை அமை",
   "settings.coach": "பயிற்சியாளர், விசாரிப்புகள்",
   "settings.coachDesc": "பயிற்சியாளர் எப்போது தொடர்புகொள்ளலாம், எப்போது அமைதியாக இருக்க வேண்டும் என்பதைத் தேர்ந்தெடுங்கள். பொருந்தச் சேமியுங்கள்.",
   "settings.proactive": "பயிற்சியாளரின் விசாரிப்புகள்",

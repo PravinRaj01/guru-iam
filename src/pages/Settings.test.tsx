@@ -85,6 +85,13 @@ describe("Settings", () => {
     await waitFor(() => expect(save).toBeDisabled());
   });
 
+  it("points from Reminders to the quiet hours that also pause them", async () => {
+    show("/settings#reminders");
+    fireEvent.click(await screen.findByRole("link", { name: "Set quiet hours" }));
+    expect(await screen.findByRole("switch", { name: "Quiet hours" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Milestone alerts" })).not.toBeInTheDocument();
+  });
+
   it("saves sharing choices with the privacy settings and the lock screen", async () => {
     show("/settings#sharing");
     fireEvent.click(await screen.findByRole("switch", { name: "Share journal entries" }));
