@@ -16,6 +16,7 @@ from app.api.deps import CurrentUser, DbSession
 from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
 from app.schemas.goals import (
     GOAL_REQUIRED_FIELDS,
+    AchievementProgress,
     AchievementRead,
     GoalCompletionCreate,
     GoalCompletionRead,
@@ -24,7 +25,7 @@ from app.schemas.goals import (
     GoalUpdate,
 )
 from app.services import goals as goal_service
-from app.services.achievements import award_earned
+from app.services.achievements import award_earned, stats_for
 
 router = APIRouter(tags=["goals"])
 
@@ -155,6 +156,13 @@ async def list_achievements(current_user: CurrentUser, db: DbSession) -> list[Ac
         AchievementRead.model_validate(a).model_copy(update={"earned_at": earned.get(a.id)})
         for a in catalogue
     ]
+
+
+@router.get("/achievements/progress", response_model=AchievementProgress)
+async def achievement_progress(current_user: CurrentUser, db: DbSession) -> AchievementProgress:
+    """The signed-in user's totals for each rule, so the page can show how far
+    they are from what isn't earned yet. Reads only their own rows."""
+    return AchievementProgress(**await stats_for(db, current_user.id))
 
 
 @router.post("/achievements/evaluate", response_model=list[uuid.UUID])

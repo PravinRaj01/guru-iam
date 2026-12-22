@@ -37,6 +37,7 @@ async def _new_goal(client: httpx.AsyncClient, session: dict, **fields) -> dict:
         ("POST", f"/goals/{uuid.uuid4()}/completions"),
         ("DELETE", f"/goals/{uuid.uuid4()}/completions/2026-01-01"),
         ("GET", "/achievements"),
+        ("GET", "/achievements/progress"),
         ("POST", "/achievements/evaluate"),
     ],
 )
@@ -153,6 +154,26 @@ async def test_achievements_list_catalogue_with_earned_flag(client: httpx.AsyncC
     assert len(rows) == len(CATALOGUE)
     assert [r["xp_reward"] for r in rows] == sorted(r["xp_reward"] for r in rows)
     assert all(r["earned_at"] is None for r in rows)
+
+
+@pytest.mark.usefixtures("catalogue")
+async def test_progress_counts_only_your_own_rows(client: httpx.AsyncClient) -> None:
+    alice, bob = await signup(client), await signup(client)
+    for mood in ("good", "okay"):
+        await client.post(f"{API}/check-ins", headers=bearer(alice), json={"mood": mood})
+    goal = await _new_goal(client, alice)
+    await client.patch(f"{API}/goals/{goal['id']}", headers=bearer(alice), json={"completed": True})
+    await _new_goal(client, alice)  # not completed, so not counted
+
+    mine = (await client.get(f"{API}/achievements/progress", headers=bearer(alice))).json()
+    assert mine["check_ins"] == 2
+    assert mine["completed_goals"] == 1
+    assert mine["journal_entries"] == 0
+    assert set(mine) == {"check_ins", "completed_goals", "journal_entries", "days_sober", "streak"}
+
+    theirs = (await client.get(f"{API}/achievements/progress", headers=bearer(bob))).json()
+    assert theirs["check_ins"] == 0
+    assert theirs["completed_goals"] == 0
 
 
 @pytest.mark.usefixtures("catalogue")
