@@ -93,7 +93,12 @@ async def create_relapse(
     earlier day never moves the start back. The check-in streak stays: it
     counts showing up, not days sober."""
     values = payload.model_dump(exclude_none=True)
-    when = values.setdefault("relapse_date", datetime.now(UTC))
+    when = values.get("relapse_date") or datetime.now(UTC)
+    if when.tzinfo is None:
+        # A date sent without an offset is read as UTC; comparing a naive
+        # date with the stored start would raise.
+        when = when.replace(tzinfo=UTC)
+    values["relapse_date"] = when
     relapse = Relapse(user_id=current_user.id, **values)
     db.add(relapse)
     profile = await db.get(Profile, current_user.id)

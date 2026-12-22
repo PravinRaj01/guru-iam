@@ -159,6 +159,25 @@ async def test_a_relapse_starts_the_sober_count_again(client: httpx.AsyncClient)
     assert await started(bob) == datetime.fromisoformat(start)  # only her own
 
 
+async def test_a_relapse_date_without_a_timezone_is_read_as_utc(
+    client: httpx.AsyncClient,
+) -> None:
+    who = await signup(client)
+    await client.patch(
+        f"{API}/profiles/me",
+        headers=bearer(who),
+        json={"sobriety_start_date": "2026-06-01T00:00:00Z"},
+    )
+    saved = await client.post(
+        f"{API}/relapses", headers=bearer(who), json={"relapse_date": "2026-07-01T10:00:00"}
+    )
+    assert saved.status_code == 201
+    me = (await client.get(f"{API}/profiles/me", headers=bearer(who))).json()
+    assert datetime.fromisoformat(me["sobriety_start_date"]) == datetime.fromisoformat(
+        "2026-07-01T10:00:00+00:00"
+    )
+
+
 async def test_coping_activities_are_private_and_most_used_first(
     client: httpx.AsyncClient, engine: AsyncEngine
 ) -> None:
