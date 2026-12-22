@@ -33,7 +33,7 @@ const MotivationCard = () => {
           timestamp: new Date().toISOString(),
           fromAI: data.from_ai,
         };
-      } catch (error: any) {
+      } catch (error) {
         console.error("AI motivation failed, using fallback:", error);
         const content = getAddictionContent(profile?.addiction_type || null);
         const quotes = content.quotes;

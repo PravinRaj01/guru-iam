@@ -8,6 +8,7 @@ import {
   deleteJournalEntry,
   listJournalEntries,
   updateJournalEntry,
+  type JournalEntry,
 } from "@/services/journalService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import TriggerDetector from "@/components/journal/TriggerDetector";
 import StorageImage from "@/components/StorageImage";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { errorMessage } from "@/lib/errors";
 
 const Journal = () => {
   const { t } = useLanguage();
@@ -114,10 +116,10 @@ const Journal = () => {
       setEditingId(null);
       setDialogOpen(false);
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -125,7 +127,7 @@ const Journal = () => {
     }
   };
 
-  const handleEdit = (entry: any) => {
+  const handleEdit = (entry: JournalEntry) => {
     setEditingId(entry.id);
     setTitle(entry.title || "");
     setContent(entry.content);
@@ -142,10 +144,10 @@ const Journal = () => {
       });
 
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }
@@ -167,10 +169,10 @@ const Journal = () => {
       });
 
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Analysis failed",
-        description: error.message || "Unable to analyze sentiment. Please try again.",
+        description: errorMessage(error, "Unable to analyze sentiment. Please try again."),
         variant: "destructive",
       });
     } finally {
@@ -317,7 +319,7 @@ const Journal = () => {
                           {entry.title || "Untitled Entry"}
                         </CardTitle>
                         <SentimentBadge 
-                          sentiment={(entry as any).sentiment?.label}
+                          sentiment={entry.sentiment?.label}
                           isAnalyzing={analyzingEntryId === entry.id}
                         />
                       </div>
@@ -326,7 +328,7 @@ const Journal = () => {
                       </CardDescription>
                     </div>
                     <div className="flex gap-2">
-                      {!(entry as any).sentiment && analyzingEntryId !== entry.id && (
+                      {!entry.sentiment && analyzingEntryId !== entry.id && (
                         <Button 
                           variant="ghost" 
                           size="sm" 

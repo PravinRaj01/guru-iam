@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card";
-import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users } from "lucide-react";
+import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users, type LucideIcon } from "lucide-react";
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
 import { listPosts } from "@/services/communityService";
@@ -22,7 +22,7 @@ const ActivityFeed = () => {
 
       const activityList: Array<{
         type: string;
-        icon: any;
+        icon: LucideIcon;
         message: string;
         time: string;
         color: string;

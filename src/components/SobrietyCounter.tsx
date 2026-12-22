@@ -6,12 +6,13 @@ import { Calendar, AlertCircle, Share2 } from "lucide-react";
 import ShareMilestoneDialog from "./community/ShareMilestoneDialog";
 import { createRelapse } from "@/services/recoveryService";
 import { auth } from "@/services/authService";
-import { getMyProfile, updateMyProfile } from "@/services/profileService";
+import { getMyProfile, updateMyProfile, type PrivacySettings } from "@/services/profileService";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { shareMilestone } from "@/utils/shareMilestone";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { errorMessage } from "@/lib/errors";
 
 interface SobrietyCounterProps {
   startDate: string;
@@ -50,7 +51,7 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
         if (user) {
           const profile = await getMyProfile().catch(() => null);
 
-          const privacySettings = profile?.privacy_settings as any;
+          const privacySettings = profile?.privacy_settings as PrivacySettings | null | undefined;
           const shareAnonymously = !privacySettings?.share_milestones;
           await shareMilestone(days, shareAnonymously);
         }
@@ -78,10 +79,10 @@ const SobrietyCounter = ({ startDate, onRelapseRecorded }: SobrietyCounterProps)
       });
 
       onRelapseRecorded();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {

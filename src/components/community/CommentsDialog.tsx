@@ -20,6 +20,7 @@ import {
 } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "date-fns";
+import { errorMessage } from "@/lib/errors";
 
 interface CommentsDialogProps {
   open: boolean;
@@ -63,11 +64,11 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
         title: "Comment added",
         description: "Your comment has been posted",
       });
-    } catch (error: any) {
+    } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
         title: refused ? "Content not allowed" : "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -84,10 +85,10 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
         title: "Comment deleted",
         description: "Your comment has been removed",
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }

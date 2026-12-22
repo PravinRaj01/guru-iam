@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import CommentsDialog from "./CommentsDialog";
 import EditMilestoneDialog from "./EditMilestoneDialog";
+import { errorMessage } from "@/lib/errors";
 
 interface MilestoneCardProps {
   interactionId: string;
@@ -114,10 +115,10 @@ const MilestoneCard = ({
           description: "Your support means a lot",
         });
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -135,10 +136,10 @@ const MilestoneCard = ({
         title: "Post deleted",
         description: "Your milestone has been removed",
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }

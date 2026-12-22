@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/services/apiClient";
 import { editPost } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
+import { errorMessage } from "@/lib/errors";
 
 interface EditMilestoneDialogProps {
   open: boolean;
@@ -45,11 +46,11 @@ const EditMilestoneDialog = ({
       });
       onUpdated();
       onClose();
-    } catch (error: any) {
+    } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
       toast({
         title: refused ? "Content not allowed" : "Error",
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {

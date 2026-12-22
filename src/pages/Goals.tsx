@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { auth } from "@/services/authService";
-import { completeGoalDay, createGoal, deleteGoal, listGoalCompletions, listGoals, undoGoalDay, updateGoal } from "@/services/goalsService";
+import { completeGoalDay, createGoal, deleteGoal, listGoalCompletions, listGoals, undoGoalDay, updateGoal, type Goal } from "@/services/goalsService";
 import { getMyProfile } from "@/services/profileService";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { DateRange } from "react-day-picker";
 import StorageImage from "@/components/StorageImage";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { errorMessage } from "@/lib/errors";
 
 const Goals = () => {
   const { t } = useLanguage();
@@ -121,10 +122,10 @@ const Goals = () => {
       setEditingId(null);
       setDialogOpen(false);
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     } finally {
@@ -132,7 +133,7 @@ const Goals = () => {
     }
   };
 
-  const handleEdit = (goal: any) => {
+  const handleEdit = (goal: Goal) => {
     setEditingId(goal.id);
     setTitle(goal.title);
     setDescription(goal.description || "");
@@ -153,10 +154,10 @@ const Goals = () => {
       });
 
       refetch();
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }
@@ -171,10 +172,10 @@ const Goals = () => {
         title: !currentStatus ? "🎉" : t("common.success"),
         description: !currentStatus ? t("goals.completed") : t("goals.active"),
       });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }
@@ -189,7 +190,7 @@ const Goals = () => {
       const data = await listGoalCompletions();
 
       const grouped: Record<string, string[]> = {};
-      data?.forEach((completion: any) => {
+      data?.forEach((completion) => {
         if (!grouped[completion.goal_id]) {
           grouped[completion.goal_id] = [];
         }
@@ -200,7 +201,7 @@ const Goals = () => {
     },
   });
 
-  const calculateProgress = (goal: any) => {
+  const calculateProgress = (goal: Goal) => {
     if (!goal.target_days) return 0;
     const completedDays = goalCompletions?.[goal.id]?.length || 0;
     return Math.min((completedDays / goal.target_days) * 100, 100);
@@ -230,10 +231,10 @@ const Goals = () => {
       }
 
       queryClient.invalidateQueries({ queryKey: ["goal-completions"] });
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t("common.error"),
-        description: error.message,
+        description: errorMessage(error),
         variant: "destructive",
       });
     }

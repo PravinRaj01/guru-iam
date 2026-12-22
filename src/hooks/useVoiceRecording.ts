@@ -43,7 +43,7 @@ export const useVoiceRecording = (onTranscription: (text: string) => void) => {
       
       mediaRecorder.start();
       setIsRecording(true);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error starting recording:', error);
       toast({
         title: "Microphone Access Required",

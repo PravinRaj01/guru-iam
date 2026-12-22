@@ -152,7 +152,7 @@ const Community = () => {
                 </div>
               </Card>
             ) : (
-              interactions.map((interaction: any) => (
+              interactions.map((interaction) => (
                 <MilestoneCard
                   key={interaction.id}
                   interactionId={interaction.id}
@@ -201,7 +201,7 @@ const Community = () => {
                 </div>
               </Card>
             ) : (
-              interactions.map((interaction: any) => (
+              interactions.map((interaction) => (
                 <MilestoneCard
                   key={interaction.id}
                   interactionId={interaction.id}
@@ -239,7 +239,7 @@ const Community = () => {
                 </div>
               </Card>
             ) : (
-              interactions.map((interaction: any) => (
+              interactions.map((interaction) => (
                 <MilestoneCard
                   key={interaction.id}
                   interactionId={interaction.id}
@@ -277,7 +277,7 @@ const Community = () => {
                 </div>
               </Card>
             ) : (
-              interactions.map((interaction: any) => (
+              interactions.map((interaction) => (
                 <MilestoneCard
                   key={interaction.id}
                   interactionId={interaction.id}

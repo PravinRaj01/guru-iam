@@ -41,7 +41,7 @@ interface ChatViewProps {
   streamingMessage: string;
   handleSend: (message?: string) => void;
   handleClearChat: () => void;
-  inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement>;
+  inputRef: RefObject<HTMLTextAreaElement>;
   scrollRef: RefObject<HTMLDivElement>;
   isRecording: boolean;
   isProcessing: boolean;
@@ -208,7 +208,7 @@ const ChatView = memo(({
           <div className="relative flex gap-2">
             <div className="flex-1 relative">
               <textarea
-                ref={inputRef as any}
+                ref={inputRef}
                 value={input}
                 onChange={handleInputChange}
                 onKeyDown={(e) => {

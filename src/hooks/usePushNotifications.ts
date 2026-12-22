@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/services/apiClient';
 import { useToast } from '@/hooks/use-toast';
+import { errorMessage, errorName } from "@/lib/errors";
 
 /**
  * Convert a URL-safe base64 VAPID key to a Uint8Array for pushManager.subscribe()
@@ -141,11 +142,11 @@ const getServiceWorkerRegistration = async (): Promise<ServiceWorkerRegistration
     await waitForActivation(registration);
     console.log('[Push] Manual SW activated');
     return registration;
-  } catch (firstError: any) {
-    console.warn('[Push] First manual registration failed:', firstError.name, firstError.message);
+  } catch (firstError) {
+    console.warn('[Push] First manual registration failed:', errorName(firstError), errorMessage(firstError));
 
     // Attempt 3: Retry once after a delay (AbortError can be transient)
-    if (firstError.name === 'AbortError') {
+    if (errorName(firstError) === 'AbortError') {
       console.log('[Push] AbortError detected, retrying in 2 seconds...');
       await new Promise(r => setTimeout(r, 2000));
       await unregisterAllWorkers();
@@ -278,8 +279,8 @@ export const usePushNotifications = () => {
           userVisibleOnly: true,
           applicationServerKey: applicationServerKey.buffer as ArrayBuffer,
         });
-      } catch (subError: any) {
-        if (subError.name === 'AbortError') {
+      } catch (subError) {
+        if (errorName(subError) === 'AbortError') {
           console.log('[Push] AbortError on first attempt, retrying with fresh key...');
           vapidKeyRef.current = await fetchVapidKey();
           applicationServerKey = urlBase64ToUint8Array(vapidKeyRef.current!);
@@ -306,20 +307,20 @@ export const usePushNotifications = () => {
       });
 
       return true;
-    } catch (error: any) {
+    } catch (error) {
       console.error('[Push] ❌ Error subscribing:', error);
 
-      let description = error.message || 'Failed to enable push notifications.';
+      let description = errorMessage(error, 'Failed to enable push notifications.');
 
-      if (error.name === 'AbortError') {
+      if (errorName(error) === 'AbortError') {
         description = 'Service worker registration failed. Please clear your browser\'s site data (Settings → Privacy → Clear browsing data → choose this site), then reload and try again.';
-      } else if (error.message?.includes('timed out')) {
+      } else if (errorMessage(error).includes('timed out')) {
         description = 'Service worker is taking too long. Please reload the page and try again.';
-      } else if (error.message?.includes('redundant')) {
+      } else if (errorMessage(error).includes('redundant')) {
         description = 'Service worker was replaced. Please reload the page and try again.';
-      } else if (error.message?.includes('push service')) {
+      } else if (errorMessage(error).includes('push service')) {
         description = 'Push service error. Try clearing site data in browser settings and retry.';
-      } else if (error.code === 11 || error.name === 'InvalidStateError') {
+      } else if ((error instanceof DOMException && error.code === 11) || errorName(error) === 'InvalidStateError') {
         description = 'Service worker not ready. Please refresh the page and try again.';
       }
 
@@ -359,11 +360,11 @@ export const usePushNotifications = () => {
       });
 
       return true;
-    } catch (error: any) {
+    } catch (error) {
       console.error('[Push] Error unsubscribing:', error);
       toast({
         title: 'Error',
-        description: error.message || 'Failed to disable push notifications.',
+        description: errorMessage(error, 'Failed to disable push notifications.'),
         variant: 'destructive',
       });
       return false;

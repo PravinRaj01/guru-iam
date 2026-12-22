@@ -22,6 +22,32 @@ export interface Profile {
   preferred_language: string | null;
 }
 
+/** What `privacy_settings` holds; every key is optional. */
+export interface PrivacySettings {
+  share_journal?: boolean;
+  share_check_ins?: boolean;
+  share_milestones?: boolean;
+}
+
+/** What `notification_preferences` holds; every key is optional. */
+export interface NotificationPreferences {
+  daily_reminder?: boolean;
+  daily_reminder_time?: string;
+  timezone?: string;
+  weekly_report?: boolean;
+  weekly_report_day?: string;
+  weekly_report_time?: string;
+  milestone_alerts?: boolean;
+  supporter_updates?: boolean;
+  proactive_enabled?: boolean;
+  proactive_frequency?: string;
+  quiet_hours_enabled?: boolean;
+  quiet_hours_start?: string;
+  quiet_hours_end?: string;
+  chat_head_enabled?: boolean;
+  discreet_notifications?: boolean;
+}
+
 // XP, streaks and last_check_in are earned through POST /check-ins only (#35).
 export type ProfileUpdate = Partial<
   Omit<
