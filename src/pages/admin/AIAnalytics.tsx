@@ -1,363 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Activity, Bot, Clock, Coins, Gauge } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiClient } from "@/services/apiClient";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Progress } from "@/components/ui/progress";
 import { useAIAnalyticsRealtime } from "@/hooks/useAdminRealtime";
-import { 
-  Bot, 
-  Clock, 
-  Zap,
-  TrendingUp,
-  DollarSign,
-  Activity,
-  Sparkles,
-  Gauge,
-  BarChart3,
-  PieChart,
-  Radio
-} from "lucide-react";
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Cell,
-  PieChart as RechartsPie,
-  Pie,
-  Legend
-} from "recharts";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { RangeFilter } from "@/components/admin/RangeFilter";
+import { rangeText, type Range } from "@/lib/adminRange";
+import { MetricCard } from "@/components/blocks/MetricCard";
+import { RankedBars } from "@/components/blocks/RankedBars";
+import { Section } from "@/components/blocks/Section";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /**
- * AI Analytics Page - Opik-style Observability Dashboard
- * 
- * FEATURES:
- * - Real-time WebSocket updates
- * - Latency percentiles (p50, p95, p99)
- * - Token cost estimation with model breakdown
- * - Mobile/tablet responsive layout
+ * AI analytics (#133): how the coach is used and how fast it answers. The last
+ * 24 hours sit on top and always cover the last 24 hours; the date range below
+ * scopes every figure, bar and the model table under it. The coach runs on
+ * free tiers, so there's no cost estimate: the token counts are the real
+ * figures.
  */
 
-// Cost per 1K tokens (approximate) - Updated with all models
-const MODEL_COSTS: Record<string, { input: number; output: number }> = {
-  // Groq models (very cheap)
-  "groq-llama3.3-70b": { input: 0.0007, output: 0.0008 },
-  "groq-llama3.1-70b": { input: 0.0007, output: 0.0008 },
-  "groq-llama3.1-8b": { input: 0.0001, output: 0.0001 },
-  "llama-3.3-70b-versatile": { input: 0.0007, output: 0.0008 },
-  // Cerebras (very cheap, fast)
-  "cerebras-llama3.3-70b": { input: 0.0006, output: 0.0006 },
-  "cerebras-llama3.1-70b": { input: 0.0006, output: 0.0006 },
-  // Google Gemini (cheap)
-  "gemini-2.5-flash-lite": { input: 0.0001, output: 0.0004 },
-  "gemini-2.0-flash": { input: 0.0001, output: 0.0004 },
-  // Regional models
-  "sealion-v4-27b": { input: 0.0012, output: 0.0012 },
-  "sarvam-m-24b": { input: 0.0015, output: 0.0015 },
-  // Fallback
-  "fallback-static": { input: 0, output: 0 },
-  default: { input: 0.001, output: 0.002 },
-};
-
-const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))', 'hsl(var(--chart-5))'];
-
-export default function AIAnalytics() {
-  // Enable real-time updates
-  useAIAnalyticsRealtime();
-
-  // Totals and breakdowns over every call, worked out on the server
-  const { data: analytics, isLoading } = useQuery({
-    queryKey: ["admin-ai-analytics-full"],
-    queryFn: () => apiClient.get<AdminAIAnalytics>("/admin/ai/analytics"),
-  });
-
-  const metrics = analytics ? calculateMetrics(analytics) : null;
-
-  return (
-    <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-primary/10">
-            <Bot className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold">AI Analytics</h1>
-            <p className="text-muted-foreground text-xs sm:text-sm">Opik-style observability metrics</p>
-          </div>
-        </div>
-        <Badge variant="outline" className="flex items-center gap-1 w-fit">
-          <Radio className="h-3 w-3 text-success animate-pulse" />
-          <span className="text-xs sm:text-sm">Live</span>
-        </Badge>
-      </div>
-
-      {/* Key Metrics Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        <MetricCard
-          title="Total Calls"
-          value={metrics?.totalCalls || 0}
-          icon={Activity}
-          loading={isLoading}
-          trend={metrics?.callsTrend}
-        />
-        <MetricCard
-          title="Avg Latency"
-          value={`${metrics?.avgLatency || 0}ms`}
-          icon={Clock}
-          loading={isLoading}
-          subtitle="p50"
-        />
-        <MetricCard
-          title="Throughput"
-          value={`${metrics?.throughputPerHour || 0}/hr`}
-          icon={Zap}
-          loading={isLoading}
-        />
-        <MetricCard
-          title="Est. Cost"
-          value={`$${metrics?.estimatedCost?.toFixed(4) || '0.00'}`}
-          icon={DollarSign}
-          loading={isLoading}
-          subtitle="This period"
-        />
-      </div>
-
-      {/* Latency Percentiles */}
-      <Card>
-        <CardHeader className="pb-2 sm:pb-6">
-          <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-            <Gauge className="h-4 w-4 sm:h-5 sm:w-5" />
-            Latency Percentiles
-          </CardTitle>
-          <CardDescription className="text-xs sm:text-sm">Response time distribution (p50, p95, p99)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-4">
-              {[1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-full" />)}
-            </div>
-          ) : (
-            <div className="space-y-3 sm:space-y-4">
-              <PercentileBar label="p50 (Median)" value={metrics?.p50 || 0} max={metrics?.p99 || 1000} color="bg-primary" />
-              <PercentileBar label="p95" value={metrics?.p95 || 0} max={metrics?.p99 || 1000} color="bg-chart-2" />
-              <PercentileBar label="p99 (Tail)" value={metrics?.p99 || 0} max={metrics?.p99 || 1000} color="bg-destructive" />
-              <div className="flex justify-between text-xs text-muted-foreground mt-2">
-                <span>0ms</span>
-                <span>{Math.round((metrics?.p99 || 1000) / 2)}ms</span>
-                <span>{metrics?.p99 || 1000}ms</span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Calls Over Time */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="h-5 w-5" />
-              AI Calls Over Time
-            </CardTitle>
-            <CardDescription>Hourly request volume</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[200px] w-full" />
-            ) : (
-              <ResponsiveContainer width="100%" height={200}>
-                <AreaChart data={metrics?.callsOverTime || []}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="hour" className="text-xs" />
-                  <YAxis className="text-xs" />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: 'hsl(var(--card))', 
-                      border: '1px solid hsl(var(--border))' 
-                    }} 
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="calls" 
-                    stroke="hsl(var(--primary))" 
-                    fill="hsl(var(--primary)/0.2)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Function Breakdown */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <PieChart className="h-5 w-5" />
-              Calls by Function
-            </CardTitle>
-            <CardDescription>Distribution of AI calls</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-[200px] w-full" />
-            ) : (
-              <ResponsiveContainer width="100%" height={200}>
-                <RechartsPie>
-                  <Pie
-                    data={metrics?.functionBreakdown || []}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={40}
-                    outerRadius={80}
-                    dataKey="value"
-                    nameKey="name"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {(metrics?.functionBreakdown || []).map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </RechartsPie>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Tool Usage Analytics - OPIK FEATURE */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5" />
-            Tool Usage Analytics
-          </CardTitle>
-          <CardDescription>AI tool calls breakdown with performance metrics</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <Skeleton className="h-[250px] w-full" />
-          ) : (
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={metrics?.toolUsageData || []} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis type="number" className="text-xs" />
-                <YAxis dataKey="tool" type="category" width={150} className="text-xs" />
-                <Tooltip
-                  contentStyle={{ 
-                    backgroundColor: 'hsl(var(--card))', 
-                    border: '1px solid hsl(var(--border))' 
-                  }}
-                />
-                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Model Performance Comparison - UNIQUE */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Model Performance Comparison</CardTitle>
-          <CardDescription>Latency and cost efficiency by model</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[200px]">
-            {isLoading ? (
-              <div className="space-y-2">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-12 w-full" />)}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {(metrics?.modelPerformance || []).map((model, i) => (
-                  <div key={i} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-2 h-2 rounded-full`} style={{ backgroundColor: COLORS[i % COLORS.length] }} />
-                      <div>
-                        <p className="font-mono text-sm">{model.name}</p>
-                        <p className="text-xs text-muted-foreground">{model.calls} calls</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-medium">{model.avgLatency}ms avg</p>
-                      <p className="text-xs text-muted-foreground">${model.cost.toFixed(4)} est.</p>
-                    </div>
-                  </div>
-                ))}
-                {(!metrics?.modelPerformance || metrics.modelPerformance.length === 0) && (
-                  <p className="text-center text-muted-foreground py-4">No model data available</p>
-                )}
-              </div>
-            )}
-          </ScrollArea>
-        </CardContent>
-      </Card>
-
-      {/* Token Usage */}
-      <div className="grid md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Token Consumption</CardTitle>
-            <CardDescription>Input vs Output tokens</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-sm">Input Tokens</span>
-              <span className="font-mono text-lg">{metrics?.totalInputTokens?.toLocaleString() || 0}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm">Output Tokens</span>
-              <span className="font-mono text-lg">{metrics?.totalOutputTokens?.toLocaleString() || 0}</span>
-            </div>
-            <div className="pt-2 border-t">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Total Tokens</span>
-                <span className="font-mono text-xl text-primary">
-                  {((metrics?.totalInputTokens || 0) + (metrics?.totalOutputTokens || 0)).toLocaleString()}
-                </span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Cost Breakdown</CardTitle>
-            <CardDescription>Estimated costs by category</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex justify-between items-center">
-              <span className="text-sm">Input Cost</span>
-              <span className="font-mono">${metrics?.inputCost?.toFixed(4) || '0.0000'}</span>
-            </div>
-            <div className="flex justify-between items-center">
-              <span className="text-sm">Output Cost</span>
-              <span className="font-mono">${metrics?.outputCost?.toFixed(4) || '0.0000'}</span>
-            </div>
-            <div className="pt-2 border-t">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium">Total Estimated</span>
-                <span className="font-mono text-xl text-primary">${metrics?.estimatedCost?.toFixed(4) || '0.0000'}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-// Helper function to calculate all metrics
 interface AdminAIAnalytics {
   total_calls: number;
   avg_latency_ms: number;
@@ -375,121 +38,128 @@ interface AdminAIAnalytics {
   output_tokens: number;
 }
 
-// Shapes the API's totals the way the charts read them; costs stay estimates here
-function calculateMetrics(a: AdminAIAnalytics) {
-  if (!a.total_calls) return null;
+const ms = (value: number) => `${value.toLocaleString()} ms`;
 
-  const callsOverTime = a.calls_by_hour.map((h) => ({
-    hour: new Date(h.start).getHours().toString().padStart(2, '0') + ':00',
-    calls: h.calls,
-  }));
+export default function AIAnalytics() {
+  useAIAnalyticsRealtime();
+  const [range, setRange] = useState<Range>(30);
 
-  const functionBreakdown = a.functions.map((f) => ({ name: f.name.replace(/-/g, ' '), value: f.count }));
-  const toolUsageData = a.tools.map((t) => ({ tool: t.name, count: t.count }));
-
-  const modelPerformance = a.models.map((m) => {
-    const costs = MODEL_COSTS[m.model as keyof typeof MODEL_COSTS] || MODEL_COSTS.default;
-    return {
-      name: m.model,
-      calls: m.calls,
-      avgLatency: m.avg_latency_ms,
-      cost: (m.tokens / 1000) * ((costs.input + costs.output) / 2),
-    };
+  const { data: a, isLoading, isPlaceholderData } = useQuery({
+    queryKey: ["admin-ai-analytics-full", range],
+    queryFn: () => apiClient.get<AdminAIAnalytics>(`/admin/ai/analytics${range ? `?days=${range}` : ""}`),
+    // A new range keeps the old figures on screen, dimmed, until the new ones arrive.
+    placeholderData: keepPreviousData,
   });
 
-  const inputCost = (a.input_tokens / 1000) * MODEL_COSTS.default.input;
-  const outputCost = (a.output_tokens / 1000) * MODEL_COSTS.default.output;
+  const hours = (a?.calls_by_hour ?? []).map((h) => ({
+    hour: `${new Date(h.start).getHours().toString().padStart(2, "0")}:00`,
+    calls: h.calls,
+  }));
+  const trend = a && a.calls_previous_12h > 0 ? Math.round(((a.calls_last_12h - a.calls_previous_12h) / a.calls_previous_12h) * 100) : null;
+  const period = rangeText(range);
 
-  // Trend: the last 12 h against the 12 h before
-  const prev = a.calls_previous_12h;
-  const callsTrend = prev > 0 ? Math.round(((a.calls_last_12h - prev) / prev) * 100) : 0;
-
-  return {
-    totalCalls: a.total_calls,
-    avgLatency: a.avg_latency_ms,
-    p50: a.p50_ms,
-    p95: a.p95_ms,
-    p99: a.p99_ms,
-    callsOverTime,
-    throughputPerHour: a.calls_last_hour,
-    functionBreakdown,
-    toolUsageData,
-    modelPerformance,
-    totalInputTokens: a.input_tokens,
-    totalOutputTokens: a.output_tokens,
-    inputCost,
-    outputCost,
-    estimatedCost: inputCost + outputCost,
-    callsTrend,
-  };
-}
-
-// Metric Card Component
-function MetricCard({ 
-  title, 
-  value, 
-  icon: Icon, 
-  loading, 
-  trend,
-  subtitle 
-}: { 
-  title: string; 
-  value: string | number; 
-  icon: React.ComponentType<{ className?: string }>; 
-  loading: boolean;
-  trend?: number;
-  subtitle?: string;
-}) {
   return (
-    <Card>
-      <CardContent className="pt-4">
-        <div className="flex items-center gap-2 text-muted-foreground mb-2">
-          <Icon className="h-4 w-4" />
-          <span className="text-sm">{title}</span>
-        </div>
-        {loading ? (
-          <Skeleton className="h-8 w-24" />
+    <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+      <AdminPageHeader icon={Bot} title="AI analytics" description="How members use the AI coach and how fast it answers." />
+
+      <Section
+        title="Last 24 hours"
+        description={
+          a
+            ? `${a.calls_last_hour.toLocaleString()} calls in the last hour.${
+                trend === null ? "" : ` The last 12 hours had ${trend >= 0 ? `${trend}% more` : `${-trend}% fewer`} calls than the 12 before.`
+              }`
+            : "Calls per hour, whatever the date range below."
+        }
+      >
+        {isLoading ? (
+          <Skeleton className="h-48 w-full" />
         ) : (
-          <div className="flex items-baseline gap-2">
-            <p className="text-2xl font-bold">{typeof value === 'number' ? value.toLocaleString() : value}</p>
-            {trend !== undefined && trend !== 0 && (
-              <span className={`text-xs ${trend > 0 ? 'text-success' : 'text-destructive'}`}>
-                {trend > 0 ? '+' : ''}{trend}%
-              </span>
-            )}
-          </div>
+          <ResponsiveContainer width="100%" height={192}>
+            <AreaChart data={hours} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+              <CartesianGrid vertical={false} className="stroke-border" strokeDasharray="3 3" />
+              <XAxis dataKey="hour" tick={{ fontSize: 11 }} className="text-muted-foreground" interval="preserveStartEnd" minTickGap={24} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 11 }} className="text-muted-foreground" width={40} />
+              <Tooltip
+                cursor={{ stroke: "hsl(var(--border))" }}
+                contentStyle={{ backgroundColor: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }}
+                formatter={(value: number) => [value.toLocaleString(), "Calls"]}
+              />
+              <Area type="monotone" dataKey="calls" stroke="hsl(var(--brand))" strokeWidth={2} fill="hsl(var(--brand) / 0.15)" />
+            </AreaChart>
+          </ResponsiveContainer>
         )}
-        {subtitle && <p className="text-xs text-muted-foreground mt-1">{subtitle}</p>}
-      </CardContent>
-    </Card>
-  );
-}
+      </Section>
 
-// Percentile Bar Component
-function PercentileBar({ 
-  label, 
-  value, 
-  max, 
-  color 
-}: { 
-  label: string; 
-  value: number; 
-  max: number; 
-  color: string;
-}) {
-  const percentage = max > 0 ? (value / max) * 100 : 0;
-  
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-sm">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-mono font-medium">{value}ms</span>
-      </div>
-      <div className="h-3 bg-muted rounded-full overflow-hidden">
-        <div 
-          className={`h-full ${color} rounded-full transition-all duration-500`}
-          style={{ width: `${percentage}%` }}
-        />
+      <RangeFilter value={range} onChange={setRange} />
+
+      <div className={cn("space-y-6 transition-opacity", isPlaceholderData && "opacity-60")} aria-busy={isPlaceholderData}>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCard icon={Activity} label="Calls" value={a?.total_calls.toLocaleString()} caption={`Over ${period}`} loading={isLoading} />
+          <MetricCard icon={Clock} label="Typical response" value={a ? ms(a.p50_ms) : undefined} caption="Half of calls answer faster" loading={isLoading} tone="green" />
+          <MetricCard icon={Gauge} label="Slowest 1 in 100" value={a ? ms(a.p99_ms) : undefined} caption="99th percentile" loading={isLoading} tone="amber" />
+          <MetricCard
+            icon={Coins}
+            label="Tokens"
+            value={a ? (a.input_tokens + a.output_tokens).toLocaleString() : undefined}
+            caption={a ? `${a.input_tokens.toLocaleString()} in, ${a.output_tokens.toLocaleString()} out` : undefined}
+            loading={isLoading}
+            tone="violet"
+          />
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Section title="Response times" description={`How long calls took to answer over ${period}. Calls with no recorded time are left out.`}>
+            <RankedBars
+              ordered
+              format={ms}
+              items={a ? [
+                { name: "Average", value: a.avg_latency_ms },
+                { name: "Half answer within", value: a.p50_ms },
+                { name: "19 in 20 within", value: a.p95_ms },
+                { name: "99 in 100 within", value: a.p99_ms },
+              ] : []}
+              emptyText="No timed calls in this range."
+            />
+          </Section>
+
+          <Section title="Calls by feature" description={`The 5 features that called the AI most over ${period}.`}>
+            <RankedBars items={(a?.functions ?? []).map((f) => ({ name: f.name, value: f.count }))} shares emptyText="No calls in this range." />
+          </Section>
+
+          <Section title="Most used tools" description={`The tools the coach called most over ${period}.`}>
+            <RankedBars items={(a?.tools ?? []).map((t) => ({ name: t.name, value: t.count }))} emptyText="The coach used no tools in this range." />
+          </Section>
+
+          <Section title="Models" description={`Which models answered over ${period}, most calls first.`}>
+            {a && a.models.length > 0 ? (
+              <div className="-mx-4 overflow-x-auto sm:mx-0">
+                <table className="w-full min-w-[28rem] text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th scope="col" className="px-4 pb-2 font-medium sm:pl-0">Model</th>
+                      <th scope="col" className="px-2 pb-2 text-right font-medium">Calls</th>
+                      <th scope="col" className="px-2 pb-2 text-right font-medium">Average</th>
+                      <th scope="col" className="px-4 pb-2 text-right font-medium sm:pr-0">Tokens</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {a.models.map((m) => (
+                      <tr key={m.model}>
+                        <td className="max-w-[16rem] truncate px-4 py-2 font-mono text-xs sm:pl-0" title={m.model}>{m.model}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{m.calls.toLocaleString()}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">{ms(m.avg_latency_ms)}</td>
+                        <td className="px-4 py-2 text-right tabular-nums sm:pr-0">{m.tokens.toLocaleString()}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">{isLoading ? "Loading…" : "No calls in this range."}</p>
+            )}
+          </Section>
+        </div>
       </div>
     </div>
   );
