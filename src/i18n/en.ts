@@ -254,6 +254,10 @@ export const en = {
   "auth.passwordMedium": "Medium",
   "auth.passwordStrong": "Strong",
   "auth.passwordStrengthLabel": "Password Strength:",
+  "auth.agreePrefix": "By continuing you agree to the",
+  "auth.terms": "Terms of use",
+  "auth.and": "and",
+  "auth.privacy": "Privacy policy",
 
   // Onboarding
   "onboarding.welcome": "Welcome to I Am Sober",

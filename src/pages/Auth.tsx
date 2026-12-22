@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -192,6 +192,13 @@ const Auth = () => {
             </div>
           </div>
         </form>
+
+        <p className="mt-6 text-center text-xs text-muted-foreground">
+          {t("auth.agreePrefix")}{" "}
+          <Link to="/terms" className="text-primary hover:underline">{t("auth.terms")}</Link>{" "}
+          {t("auth.and")}{" "}
+          <Link to="/privacy" className="text-primary hover:underline">{t("auth.privacy")}</Link>
+        </p>
       </Card>
     </div>
   );

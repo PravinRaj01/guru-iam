@@ -21,6 +21,8 @@ import AIObservability from "./pages/AIObservability";
 import AIAgent from "./pages/AIAgent";
 // AICapabilities merged into AIObservability as easter egg
 import Install from "./pages/Install";
+import Privacy from "./pages/Privacy";
+import Terms from "./pages/Terms";
 import { OnboardingWizard } from "./components/OnboardingWizard";
 import NotFound from "./pages/NotFound";
 import { AdminLayout } from "./layouts/AdminLayout";
@@ -103,6 +105,8 @@ const AppContent = () => {
       <Route path="/auth" element={<Auth />} />
       <Route path="/onboarding" element={<OnboardingWizard />} />
       <Route path="/install" element={<Install />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
       <Route path="/admin/login" element={<Suspense fallback={<AdminLoader />}><AdminLogin /></Suspense>} />
 
       {/* Admin routes */}
