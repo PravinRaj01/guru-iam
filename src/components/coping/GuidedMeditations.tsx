@@ -272,21 +272,34 @@ export function GuidedMeditations() {
               <Card
                 key={meditation.id}
                 className={cn(
-                  "relative overflow-hidden transition-all duration-300 cursor-pointer",
+                  "relative overflow-hidden transition-all duration-300",
                   currentMeditation?.id === meditation.id
                     ? "bg-brand/10 border-brand"
                     : "hover:bg-muted/50"
                 )}
-                onClick={() => handleSelectMeditation(meditation)}
               >
                 <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <h4 className="font-semibold mb-1">{t(meditation.titleKey)}</h4>
-                      <p className="text-sm text-muted-foreground mb-2">
+                  {/* A real button, so a keyboard or switch user can start, pause and
+                      resume (#187). View script sits outside it, never inside. */}
+                  <button
+                    type="button"
+                    className="flex w-full cursor-pointer items-start justify-between gap-4 rounded-md text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    onClick={() => handleSelectMeditation(meditation)}
+                    aria-label={`${
+                      isLoading && currentMeditation?.id === meditation.id
+                        ? t("common.loading")
+                        : currentMeditation?.id === meditation.id && isSpeaking
+                          ? t("coping.pause")
+                          : t("coping.play")
+                    }: ${t(meditation.titleKey)}`}
+                    aria-describedby={`meditation-${meditation.id}-desc`}
+                  >
+                    <span className="flex-1">
+                      <span className="mb-1 block font-semibold">{t(meditation.titleKey)}</span>
+                      <span id={`meditation-${meditation.id}-desc`} className="mb-2 block text-sm text-muted-foreground">
                         {t(meditation.descKey)}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2 text-xs">
                         <span className="bg-brand/10 text-brand px-2 py-1 rounded">
                           {t(meditation.categoryKey)}
                         </span>
@@ -294,31 +307,20 @@ export function GuidedMeditations() {
                           {fill(t("coping.takes"), { minutes: Math.floor(meditation.duration / 60) })}
                         </span>
                         {coping.doneToday("meditation", meditation.id) && <DoneToday />}
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-center h-10 w-10">
-                      <span className="sr-only">
-                        {isLoading && currentMeditation?.id === meditation.id
-                          ? t("common.loading")
-                          : currentMeditation?.id === meditation.id && isSpeaking
-                            ? t("coping.pause")
-                            : t("coping.play")}
                       </span>
+                    </span>
+                    <span className="flex h-10 w-10 items-center justify-center" aria-hidden>
                       {isLoading && currentMeditation?.id === meditation.id ? (
                         <Loader2 className="h-6 w-6 animate-spin text-brand" />
+                      ) : currentMeditation?.id === meditation.id && isSpeaking ? (
+                        <PauseCircle className="h-6 w-6 text-brand" />
                       ) : currentMeditation?.id === meditation.id && isPlaying ? (
-                        isSpeaking ? (
-                          <PauseCircle className="h-6 w-6 text-brand" />
-                        ) : isPaused ? (
-                          <PlayCircle className="h-6 w-6 text-brand" />
-                        ) : (
-                          <PlayCircle className="h-6 w-6 text-brand" />
-                        )
+                        <PlayCircle className="h-6 w-6 text-brand" />
                       ) : (
-                        <PlayCircle className="h-6 w-6 text-muted-foreground group-hover:text-primary/70" />
+                        <PlayCircle className="h-6 w-6 text-muted-foreground" />
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                   {currentMeditation?.id === meditation.id && (
                     <div className="mt-4 space-y-3 animate-fade-in">
                       <div className="space-y-2">
