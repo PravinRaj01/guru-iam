@@ -134,13 +134,13 @@ const AGENT_FEATURES = [
   { title: "Several steps", description: "Up to 4 rounds of tool calls before it answers", icon: TrendingUp },
   { title: "Spots patterns", description: "Mood trends, risky weekdays and milestones coming up", icon: Sparkles },
   { title: "Crisis detection", description: "Checks every message and adds crisis lines straight away", icon: Shield },
-  { title: "Asks before changing", description: "Confirms before deleting anything you wrote", icon: CheckCircle2 },
+  { title: "Asks before changing", description: "Asks before deleting, and before saving words that aren't yours", icon: CheckCircle2 },
   { title: "Reaches out", description: "A scheduled check looks for risk signals and sends a check-in", icon: Heart },
 ];
 
 const SAFETY = [
   { title: "Crisis detection", desc: "English, Malay and Tamil phrases, with crisis lines under the reply" },
-  { title: "Confirmation", desc: "Deleting a goal or entry waits for your yes" },
+  { title: "Confirmation", desc: "Deletes, and goals or entries not in your own words, wait for your yes" },
   { title: "Every call logged", desc: "Model, tools and timing are recorded for this page and the admin" },
   { title: "Medical boundaries", desc: "Never diagnoses; points to professional help" },
 ];
