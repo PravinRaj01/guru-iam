@@ -151,20 +151,23 @@ def decrypt(token: str) -> str:
 # --- consent ----------------------------------------------------------------
 
 
-def make_state(user_id: uuid.UUID, now: datetime | None = None) -> str:
-    """Signed, short-lived, and tied to the user who started the connection."""
+def make_state(user_id: uuid.UUID, now: datetime | None = None, *, ai_consent: bool = False) -> str:
+    """Signed, short-lived, and tied to the user who started the connection.
+    It carries the AI choice the user made before leaving for Google (#106)."""
     now = now or datetime.now(UTC)
     payload = {
         "type": STATE_TYPE,
         "sub": str(user_id),
         "nonce": secrets.token_urlsafe(16),
+        "ai": ai_consent,
         "iat": now,
         "exp": now + STATE_LIFETIME,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
 
-def check_state(state: str, user_id: uuid.UUID) -> None:
+def check_state(state: str, user_id: uuid.UUID) -> bool:
+    """Raises on a bad state; returns whether the user agreed to AI use."""
     try:
         payload = jwt.decode(
             state, settings.jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]}
@@ -173,9 +176,10 @@ def check_state(state: str, user_id: uuid.UUID) -> None:
         raise HealthError(BAD_STATE, 400) from exc
     if payload.get("type") != STATE_TYPE or payload.get("sub") != str(user_id):
         raise HealthError(BAD_STATE, 400)
+    return payload.get("ai") is True
 
 
-def consent_url(user_id: uuid.UUID) -> str:
+def consent_url(user_id: uuid.UUID, *, ai_consent: bool = False) -> str:
     require_configured()
     query = {
         "client_id": settings.google_health_client_id,
@@ -186,7 +190,7 @@ def consent_url(user_id: uuid.UUID) -> str:
         # Always ask, so Google sends a refresh token on every connection.
         "prompt": "consent",
         "include_granted_scopes": "true",
-        "state": make_state(user_id),
+        "state": make_state(user_id, ai_consent=ai_consent),
     }
     return f"{AUTH_URL}?{urlencode(query)}"
 

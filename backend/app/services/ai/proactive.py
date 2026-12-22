@@ -38,7 +38,7 @@ from app.models.journal import JournalEntry
 from app.models.profile import Profile
 from app.models.recovery import CheckIn, Relapse
 from app.models.wearables import BiometricLog
-from app.services import llm_gateway
+from app.services import health_sharing, llm_gateway
 from app.services.ai import prompts
 from app.services.ai.features import Outcome, days_sober
 from app.services.ai.language import detect_language, prompt_addition
@@ -168,11 +168,15 @@ async def collect_signals(
                 RiskSignal("moderate_urges", "medium", 0.25, "Some urges in the last 2 days")
             )
 
-    # Wearable readings over two days; a missing value isn't a 0.
+    # Wearable readings over two days; a missing value isn't a 0. The reasons
+    # below go into the coach's prompt, so Google Health readings count only
+    # when the AI may use them (#106).
     readings = (
         await db.execute(
             select(BiometricLog.stress_level, BiometricLog.sleep_hours).where(
-                BiometricLog.user_id == user_id, BiometricLog.logged_at >= two_days
+                BiometricLog.user_id == user_id,
+                BiometricLog.logged_at >= two_days,
+                await health_sharing.readings_for_ai(db, user_id),
             )
         )
     ).all()

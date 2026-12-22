@@ -44,7 +44,9 @@ class HealthConnection(Base):
     """A user's link to the Google Health API (MIGRATION_PLAN.md §8a), one per
     user. Both tokens are Fernet-encrypted with HEALTH_TOKEN_KEY. `status` is
     `needs_reconnect` once Google refuses the refresh token; the user then goes
-    through Google's consent screen again."""
+    through Google's consent screen again. `ai_consent_at` is when the user
+    agreed that the shared AI models may receive these readings (#106); while
+    it's null they stay out of every prompt unless the user's own model answers."""
 
     __tablename__ = "health_connections"
     __table_args__ = (
@@ -67,4 +69,5 @@ class HealthConnection(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'::text"))
     connected_at: Mapped[datetime] = created_at_required()
     last_synced_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    ai_consent_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     updated_at: Mapped[datetime] = updated_at_required()

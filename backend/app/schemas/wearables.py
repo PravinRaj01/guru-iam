@@ -53,10 +53,30 @@ class HealthConnectionRead(BaseModel):
     readings: list[str] = []  # what a sync can read with the granted scopes
     connected_at: datetime | None = None
     last_synced_at: datetime | None = None
+    # When the user agreed that the shared AI models may receive these readings
+    # (#106). Null: they reach the AI only through the user's own model.
+    ai_consent_at: datetime | None = None
+    # Whether the AI can use the readings right now: consent, or an own model.
+    ai_uses_readings: bool = False
+
+
+class GoogleAuthorize(BaseModel):
+    """`ai_consent`: the user agreed that the shared AI models may receive their
+    readings. Without it, connecting needs the user's own model (#106)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai_consent: bool = False
 
 
 class GoogleAuthorizeRead(BaseModel):
     url: str
+
+
+class AiConsentUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    consent: bool
 
 
 class GoogleCallback(BaseModel):

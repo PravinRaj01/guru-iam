@@ -19,6 +19,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.api.routers.wearables import NEEDS_AI_CHOICE, NOT_CONNECTED
 from app.core.config import settings
 from app.services import google_health as gh
 from tests.conftest import bearer, signup
@@ -232,17 +233,27 @@ def google(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeGoogle]:
     gh.set_transport(None)
 
 
-async def _state(client: httpx.AsyncClient, session: dict) -> str:
-    response = await client.post(f"{API}/wearables/google/authorize", headers=bearer(session))
+async def _authorize(
+    client: httpx.AsyncClient, session: dict, *, ai_consent: bool = True
+) -> httpx.Response:
+    return await client.post(
+        f"{API}/wearables/google/authorize",
+        headers=bearer(session),
+        json={"ai_consent": ai_consent},
+    )
+
+
+async def _state(client: httpx.AsyncClient, session: dict, *, ai_consent: bool = True) -> str:
+    response = await _authorize(client, session, ai_consent=ai_consent)
     assert response.status_code == 200, response.text
     return parse_qs(urlsplit(response.json()["url"]).query)["state"][0]
 
 
-async def _connect(client: httpx.AsyncClient, session: dict) -> dict:
+async def _connect(client: httpx.AsyncClient, session: dict, *, ai_consent: bool = True) -> dict:
     response = await client.post(
         f"{API}/wearables/google/callback",
         headers=bearer(session),
-        json={"code": "good-code", "state": await _state(client, session)},
+        json={"code": "good-code", "state": await _state(client, session, ai_consent=ai_consent)},
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -275,6 +286,7 @@ async def _google_rows(engine: AsyncEngine, user_id: str) -> list[dict]:
         ("POST", "/wearables/google/authorize"),
         ("POST", "/wearables/google/callback"),
         ("POST", "/wearables/sync"),
+        ("PUT", "/wearables/connection/ai-consent"),
     ],
 )
 async def test_needs_sign_in(client: httpx.AsyncClient, method: str, path: str) -> None:
@@ -299,6 +311,8 @@ async def test_unconfigured_server_says_so(
         "readings": [],
         "connected_at": None,
         "last_synced_at": None,
+        "ai_consent_at": None,
+        "ai_uses_readings": False,
     }
     assert (authorize.status_code, authorize.json()["detail"]) == (503, gh.NOT_CONFIGURED)
     assert sync.status_code == 503
@@ -312,7 +326,7 @@ async def test_consent_url_asks_for_read_only_health_data(
 ) -> None:
     session = await signup(client)
 
-    response = await client.post(f"{API}/wearables/google/authorize", headers=bearer(session))
+    response = await _authorize(client, session)
 
     url = urlsplit(response.json()["url"])
     query = {key: values[0] for key, values in parse_qs(url.query).items()}
@@ -329,6 +343,7 @@ async def test_consent_url_asks_for_read_only_health_data(
     state = jwt.decode(query["state"], settings.jwt_secret, algorithms=["HS256"])
     assert state["sub"] == session["user"]["id"]
     assert state["type"] == gh.STATE_TYPE
+    assert state["ai"] is True
     assert state["exp"] - state["iat"] == 600
     assert google.requests == []
 
@@ -649,6 +664,111 @@ async def test_sync_without_a_connection(client: httpx.AsyncClient, google: Fake
     assert google.requests == []
 
 
+# --- AI consent (#106) ------------------------------------------------------
+
+
+async def _own_model(engine: AsyncEngine, user_id: str) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                "INSERT INTO user_ai_models (user_id, base_url, api_key_encrypted, key_hint,"
+                " chat_model, checked_at)"
+                " VALUES (:u, 'https://example.com/v1', 'x', '', 'm', now())"
+            ),
+            {"u": user_id},
+        )
+
+
+async def _consent(client: httpx.AsyncClient, session: dict, consent: bool) -> httpx.Response:
+    return await client.put(
+        f"{API}/wearables/connection/ai-consent", headers=bearer(session), json={"consent": consent}
+    )
+
+
+async def test_connecting_needs_consent_or_an_own_model(
+    client: httpx.AsyncClient, google: FakeGoogle
+) -> None:
+    session = await signup(client)
+
+    no_body = await client.post(f"{API}/wearables/google/authorize", headers=bearer(session))
+    refused = await _authorize(client, session, ai_consent=False)
+
+    for response in (no_body, refused):
+        assert (response.status_code, response.json()["detail"]) == (400, NEEDS_AI_CHOICE)
+    assert google.requests == []
+
+
+async def test_consent_given_before_google_is_saved_on_the_connection(
+    client: httpx.AsyncClient, google: FakeGoogle
+) -> None:
+    session = await signup(client)
+
+    body = await _connect(client, session)
+
+    assert body["ai_consent_at"] is not None
+    assert body["ai_uses_readings"] is True
+
+
+async def test_an_own_model_connects_without_consent(
+    client: httpx.AsyncClient, engine: AsyncEngine, google: FakeGoogle
+) -> None:
+    session = await signup(client)
+    await _own_model(engine, session["user"]["id"])
+
+    body = await _connect(client, session, ai_consent=False)
+
+    assert body["connected"] is True
+    assert body["ai_consent_at"] is None
+    assert body["ai_uses_readings"] is True  # through the user's own model
+
+
+async def test_a_reconnect_without_consent_clears_the_earlier_one(
+    client: httpx.AsyncClient, engine: AsyncEngine, google: FakeGoogle
+) -> None:
+    session = await signup(client)
+    await _connect(client, session)
+    await _own_model(engine, session["user"]["id"])
+
+    body = await _connect(client, session, ai_consent=False)
+
+    assert body["ai_consent_at"] is None
+
+
+async def test_consent_can_be_withdrawn_and_given_again(
+    client: httpx.AsyncClient, google: FakeGoogle
+) -> None:
+    session = await signup(client)
+    first = (await _connect(client, session))["ai_consent_at"]
+
+    kept = await _consent(client, session, True)
+    stopped = await _consent(client, session, False)
+    status = (await client.get(f"{API}/wearables/connection", headers=bearer(session))).json()
+    again = await _consent(client, session, True)
+
+    assert kept.json()["ai_consent_at"] == first  # agreeing twice keeps the first time
+    assert (stopped.json()["ai_consent_at"], stopped.json()["ai_uses_readings"]) == (None, False)
+    assert status["ai_uses_readings"] is False
+    assert again.json()["ai_consent_at"] is not None
+    assert again.json()["ai_uses_readings"] is True
+
+
+async def test_consent_without_a_connection_or_for_someone_else(
+    client: httpx.AsyncClient, google: FakeGoogle
+) -> None:
+    alice, bob = await signup(client), await signup(client)
+    await _connect(client, alice)
+
+    bob_stop = await _consent(client, bob, False)
+    bad = await client.put(
+        f"{API}/wearables/connection/ai-consent", headers=bearer(bob), json={"consent": "maybe"}
+    )
+
+    assert (bob_stop.status_code, bob_stop.json()["detail"]) == (404, NOT_CONNECTED)
+    assert bad.status_code == 422
+    alice_status = await client.get(f"{API}/wearables/connection", headers=bearer(alice))
+    assert alice_status.json()["ai_consent_at"] is not None
+
+
 # --- disconnect -------------------------------------------------------------
 
 
@@ -730,3 +850,10 @@ def test_state_is_tied_to_one_user() -> None:
     gh.check_state(state, me)
     with pytest.raises(gh.HealthError):
         gh.check_state(state, someone)
+
+
+def test_state_carries_the_ai_choice() -> None:
+    me = uuid.uuid4()
+    assert gh.check_state(gh.make_state(me, ai_consent=True), me) is True
+    assert gh.check_state(gh.make_state(me), me) is False
+    assert gh.check_state(_forged_state(str(me)), me) is False  # no claim means no

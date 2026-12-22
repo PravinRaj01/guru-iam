@@ -53,6 +53,10 @@ router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(use_own_mode
 
 
 NOT_CONFIGURED = "AI isn't set up on this server."
+READINGS_NOT_SHARED = (
+    "Your Google Health readings aren't shared with the AI. Allow it on the Wearables page, "
+    "or use your own AI model in Settings."
+)
 MAX_AUDIO_BYTES = 4 * 1024 * 1024  # Vercel's request body limit is 4.5 MB
 AUDIO_TYPES = {
     "audio/webm": "webm",
@@ -264,7 +268,12 @@ async def biometrics_analysis(
     out) against this week's. Readings are saved with POST /biometric-logs."""
 
     async def work() -> Outcome[dict[str, Any]]:
-        outcome = await features.biometrics_analysis(db, current_user.id, payload.log_id)
+        try:
+            outcome = await features.biometrics_analysis(db, current_user.id, payload.log_id)
+        except features.ReadingsNotShared:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail=READINGS_NOT_SHARED
+            ) from None
         if outcome is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reading not found")
         return outcome
