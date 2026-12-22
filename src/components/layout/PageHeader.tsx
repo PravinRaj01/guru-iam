@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDevUnlocked } from "@/hooks/useDevUnlocked";
 import { sectionFor, visiblePages } from "@/lib/navigation";
+import { segmentedActive, segmentedColumns, segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -37,29 +38,20 @@ export function PageHeader({ title, subtitle, actions, className = "max-w-6xl" }
       </div>
 
       {tabs.length > 1 && (
-        // Centred while the tabs fit (mx-auto on a w-max list); they scroll from
-        // the start when they don't, with the scrollbar hidden (#151).
-        <nav
-          aria-label={t("shell.sectionPages")}
-          className="-mx-4 mt-6 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <ul className="mx-auto flex w-max gap-1 rounded-full border bg-card/80 p-1 shadow-soft">
+        // The same segmented style as in-page tabs such as Community's (#153).
+        <nav aria-label={t("shell.sectionPages")} className="mt-6">
+          <ul className={segmentedList} style={segmentedColumns(tabs.length)}>
             {tabs.map((page) => {
               const active = page.path === pathname;
               return (
-                <li key={page.path}>
+                <li key={page.path} className="min-w-0">
                   <Link
                     to={page.path}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-10 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors",
-                      "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                      active
-                        ? "bg-primary text-primary-foreground shadow-soft"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                    )}
+                    className={cn(segmentedItem, "h-full", active && segmentedActive)}
                   >
-                    {t(page.labelKey)}
+                    <page.icon className="h-4 w-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 break-words">{t(page.labelKey)}</span>
                   </Link>
                 </li>
               );

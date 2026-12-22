@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { suggestCopingStrategies } from "@/services/aiService";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { BrainCircuit, Sparkles, ChevronRight } from "lucide-react";
+import { Sparkles, ChevronRight } from "lucide-react";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { errorMessage } from "@/lib/errors";
+import { Section } from "@/components/blocks/Section";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 interface Strategy {
   title: string;
@@ -15,6 +17,7 @@ interface Strategy {
 }
 
 export function PersonalizedStrategies() {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(false);
   const [situation, setSituation] = useState("");
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -47,17 +50,8 @@ export function PersonalizedStrategies() {
   };
 
   return (
-    <Card className="bg-card/50 backdrop-blur-lg border-border/50">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <BrainCircuit className="h-5 w-5 text-purple-500" />
-          AI Coping Strategies
-        </CardTitle>
-        <CardDescription>
-          Get personalized strategies for challenging situations
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <Section title={t("coping.aiTitle")} description={t("coping.aiHint")}>
+      <div className="space-y-6">
         <div className="space-y-4">
           <Textarea
             placeholder="Describe what you're struggling with (e.g., 'I'm feeling triggered after seeing alcohol in a TV show')"
@@ -102,7 +96,7 @@ export function PersonalizedStrategies() {
             ))}
           </div>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </Section>
   );
 }

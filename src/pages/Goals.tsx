@@ -1,20 +1,19 @@
-import { useState } from "react";
-import { useNavigate } from "react-router";
-import { auth } from "@/services/authService";
-import { completeGoalDay, createGoal, deleteGoal, listGoalCompletions, listGoals, undoGoalDay, updateGoal, type Goal } from "@/services/goalsService";
-import { getMyProfile } from "@/services/profileService";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Progress } from "@/components/ui/progress";
-import { useToast } from "@/hooks/use-toast";
-import { Check, Loader2, Plus, Target, Calendar as CalendarIcon, Pencil, Trash2, Filter, Sparkles } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+// Goals in three regions (#127): Active goals (progress ring and day tracker),
+// Add a goal (an inline form, closed until asked) and Completed (closed until
+// asked).
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { differenceInDays, format } from "date-fns";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { DateRange } from "react-day-picker";
+import { Check, ChevronDown, Loader2, Pencil, Plus, RotateCcw, Sparkles, Target, Trash2 } from "lucide-react";
+import { EmptyState } from "@/components/blocks/EmptyState";
+import { ErrorState } from "@/components/blocks/ErrorState";
+import { ListSkeleton } from "@/components/blocks/PageLoading";
+import { ProgressRing } from "@/components/blocks/ProgressRing";
+import { Section } from "@/components/blocks/Section";
+import { DateRangePicker } from "@/components/DateRangePicker";
+import AISuggestDialog from "@/components/goals/AISuggestDialog";
+import { PageHeader } from "@/components/layout/PageHeader";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,110 +25,126 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { cn } from "@/lib/utils";
-import { DateRangePicker } from "@/components/DateRangePicker";
-import AISuggestDialog from "@/components/goals/AISuggestDialog";
-import { DateRange } from "react-day-picker";
-import StorageImage from "@/components/StorageImage";
-import { PageHeader } from "@/components/layout/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
+import { dateLocales, fill } from "@/i18n";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import {
+  completeGoalDay,
+  createGoal,
+  deleteGoal,
+  listGoalCompletions,
+  listGoals,
+  undoGoalDay,
+  updateGoal,
+  type Goal,
+} from "@/services/goalsService";
+
+/** The day tracker shows at most this many days. */
+const MAX_DAYS = 30;
+
+/** Each active goal gets its own accent, so the list doesn't read as one block. */
+const GOAL_TONES = [
+  { arc: "stroke-chart-3", chip: "bg-chart-3/15 text-chart-3" },
+  { arc: "stroke-chart-5", chip: "bg-chart-5/15 text-chart-5" },
+  { arc: "stroke-warning", chip: "bg-warning/20 text-warning-strong" },
+  { arc: "stroke-chart-2", chip: "bg-chart-2/15 text-chart-2" },
+];
+
+/** The calendar date of day n (from 1) of a goal, in local time (#21). */
+const dayDate = (startDate: string, n: number) => {
+  const d = new Date(startDate);
+  d.setDate(d.getDate() + n - 1);
+  return d;
+};
 
 const Goals = () => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
-  const [loading, setLoading] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [formOpen, setFormOpen] = useState(false);
+  const [showCompleted, setShowCompleted] = useState(false);
   const [aiSuggestOpen, setAiSuggestOpen] = useState(false);
-  const navigate = useNavigate();
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
+  const formRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLInputElement>(null);
 
-  const { data: goals, refetch } = useQuery({
-    queryKey: ["goals"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+  const goalsQuery = useQuery({ queryKey: ["goals", user?.id], queryFn: listGoals, enabled: !!user });
+  // Same key as the Dashboard's, so both share one copy of the list.
+  const completionsQuery = useQuery({ queryKey: ["goal-completions", user?.id], queryFn: listGoalCompletions, enabled: !!user });
 
-      return listGoals();
-    },
-  });
+  const goals = goalsQuery.data ?? [];
+  const active = goals.filter((g) => !g.completed);
+  const completed = goals.filter((g) => g.completed);
+  const doneDays = useMemo(() => {
+    const byGoal = new Map<string, Set<string>>();
+    for (const c of completionsQuery.data ?? []) {
+      if (!byGoal.has(c.goal_id)) byGoal.set(c.goal_id, new Set());
+      byGoal.get(c.goal_id)!.add(c.completion_date);
+    }
+    return byGoal;
+  }, [completionsQuery.data]);
 
-  const { data: profile } = useQuery({
-    queryKey: ["profile"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+  const dateFormat = new Intl.DateTimeFormat(dateLocales[language], { day: "numeric", month: "short", year: "numeric" });
+  const dayFormat = new Intl.DateTimeFormat(dateLocales[language], { weekday: "short", day: "numeric", month: "short" });
 
-      const data = await getMyProfile();
-      return data;
-    },
-  });
+  const refresh = () => {
+    for (const key of ["goals", "goal-completions", "dashboard"]) void queryClient.invalidateQueries({ queryKey: [key] });
+  };
 
-  const filteredGoals = goals?.filter((goal) => {
-    if (filterStatus === "active") return !goal.completed;
-    if (filterStatus === "completed") return goal.completed;
-    return true;
-  });
+  const resetForm = () => {
+    setTitle("");
+    setDescription("");
+    setDateRange(undefined);
+    setEditingId(null);
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const openForm = () => {
+    setFormOpen(true);
+    // After the form renders.
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      titleRef.current?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    const fields = {
+      title: title.trim(),
+      description: description.trim() || null,
+      target_days: dateRange?.from && dateRange?.to ? differenceInDays(dateRange.to, dateRange.from) : null,
+      start_date: dateRange?.from?.toISOString() ?? null,
+      end_date: dateRange?.to?.toISOString() ?? null,
+    };
     try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const targetDays = dateRange?.from && dateRange?.to 
-        ? differenceInDays(dateRange.to, dateRange.from)
-        : null;
-
       if (editingId) {
-        await updateGoal(editingId, {
-          title: title.trim(),
-          description: description.trim() || null,
-          target_days: targetDays,
-          start_date: dateRange?.from?.toISOString() ?? null,
-          end_date: dateRange?.to?.toISOString() ?? null,
-        });
-
-        toast({
-          title: t("common.success"),
-          description: t("goals.update"),
-        });
+        await updateGoal(editingId, fields);
+        toast({ title: t("goals.toastUpdated") });
       } else {
-        await createGoal({
-          title: title.trim(),
-          description: description.trim() || null,
-          target_days: targetDays,
-          start_date: dateRange?.from?.toISOString(),
-          end_date: dateRange?.to?.toISOString(),
-        });
-
-        toast({
-          title: t("common.success"),
-          description: t("goals.create"),
-        });
+        await createGoal(fields);
+        toast({ title: t("goals.toastCreated") });
       }
-
-      setTitle("");
-      setDescription("");
-      setDateRange(undefined);
-      setEditingId(null);
-      setDialogOpen(false);
-      refetch();
+      resetForm();
+      setFormOpen(false);
+      refresh();
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: errorMessage(error),
-        variant: "destructive",
-      });
+      toast({ title: t("goals.saveFailed"), description: errorMessage(error), variant: "destructive" });
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
@@ -141,388 +156,296 @@ const Goals = () => {
       from: goal.start_date ? new Date(goal.start_date) : undefined,
       to: goal.end_date ? new Date(goal.end_date) : undefined,
     });
-    setDialogOpen(true);
+    openForm();
   };
 
-  const handleDelete = async (goalId: string) => {
+  const act = async (action: () => Promise<unknown>, success: string) => {
     try {
-      await deleteGoal(goalId);
-
-      toast({
-        title: t("common.success"),
-        description: t("goals.delete"),
-      });
-
-      refetch();
+      await action();
+      toast({ title: success });
+      refresh();
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: errorMessage(error),
-        variant: "destructive",
-      });
+      toast({ title: t("goals.actionFailed"), description: errorMessage(error), variant: "destructive" });
     }
   };
 
-  const toggleComplete = async (goalId: string, currentStatus: boolean) => {
+  const handleDelete = (goal: Goal) =>
+    act(async () => {
+      await deleteGoal(goal.id);
+      if (editingId === goal.id) resetForm();
+    }, t("goals.toastDeleted"));
+
+  // Completing a goal can earn an achievement (awarded on the server).
+  const setDone = (goal: Goal, done: boolean) =>
+    act(() => updateGoal(goal.id, { completed: done }), done ? t("goals.toastDone") : t("goals.toastReopened"));
+
+  const toggleDay = async (goal: Goal, n: number) => {
+    if (!goal.start_date) return;
+    const dateStr = format(dayDate(goal.start_date, n), "yyyy-MM-dd");
     try {
-      // Completing a goal can earn an achievement (awarded on the server).
-      await updateGoal(goalId, { completed: !currentStatus });
-      refetch();
-      toast({
-        title: !currentStatus ? "🎉" : t("common.success"),
-        description: !currentStatus ? t("goals.completed") : t("goals.active"),
-      });
+      if (doneDays.get(goal.id)?.has(dateStr)) await undoGoalDay(goal.id, dateStr);
+      else await completeGoalDay(goal.id, dateStr);
+      refresh();
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: errorMessage(error),
-        variant: "destructive",
-      });
+      toast({ title: t("goals.actionFailed"), description: errorMessage(error), variant: "destructive" });
     }
   };
 
-  const { data: goalCompletions } = useQuery({
-    queryKey: ["goal-completions"],
-    queryFn: async () => {
-      const { data: { user } } = await auth.getUser();
-      if (!user) return {};
-
-      const data = await listGoalCompletions();
-
-      const grouped: Record<string, string[]> = {};
-      data?.forEach((completion) => {
-        if (!grouped[completion.goal_id]) {
-          grouped[completion.goal_id] = [];
-        }
-        grouped[completion.goal_id].push(completion.completion_date);
-      });
-
-      return grouped;
-    },
-  });
-
-  const calculateProgress = (goal: Goal) => {
-    if (!goal.target_days) return 0;
-    const completedDays = goalCompletions?.[goal.id]?.length || 0;
-    return Math.min((completedDays / goal.target_days) * 100, 100);
+  const datesLine = (goal: Goal) => {
+    if (goal.start_date && goal.end_date)
+      return fill(t("goals.dates"), { start: dateFormat.format(new Date(goal.start_date)), end: dateFormat.format(new Date(goal.end_date)) });
+    if (goal.start_date) return fill(t("goals.from"), { start: dateFormat.format(new Date(goal.start_date)) });
+    return null;
   };
 
-  const toggleDayCompletion = async (goalId: string, dayNumber: number) => {
-    try {
-      const { data: { user } } = await auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+  const goalActions = (goal: Goal) => (
+    <div className="-my-1 flex shrink-0 gap-1">
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-9 w-9"
+        aria-label={fill(t("goals.editAria"), { title: goal.title })}
+        onClick={() => handleEdit(goal)}
+      >
+        <Pencil className="h-4 w-4" aria-hidden />
+      </Button>
+      <AlertDialog>
+        <AlertDialogTrigger asChild>
+          <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={fill(t("goals.deleteAria"), { title: goal.title })}>
+            <Trash2 className="h-4 w-4 text-destructive" aria-hidden />
+          </Button>
+        </AlertDialogTrigger>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("goals.deleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("goals.deleteDescription")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("goals.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => handleDelete(goal)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {t("goals.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
 
-      const goal = goals?.find(g => g.id === goalId);
-      if (!goal?.start_date) return;
+  let activeList;
+  if (goalsQuery.isPending) {
+    activeList = <ListSkeleton rows={3} />;
+  } else if (goalsQuery.isError) {
+    activeList = <ErrorState onRetry={() => goalsQuery.refetch()} retrying={goalsQuery.isFetching} />;
+  } else if (active.length === 0) {
+    activeList = (
+      <EmptyState
+        icon={Target}
+        title={t("goals.noActive")}
+        description={t("goals.noActiveHint")}
+        action={{ label: t("goals.showForm"), onClick: openForm }}
+      />
+    );
+  } else {
+    activeList = (
+      <ul className="divide-y">
+        {active.map((goal, index) => {
+          const tone = GOAL_TONES[index % GOAL_TONES.length];
+          const done = doneDays.get(goal.id)?.size ?? 0;
+          const target = goal.target_days ?? 0;
+          const percent = target ? Math.min((done / target) * 100, 100) : 0;
+          const dates = datesLine(goal);
+          return (
+            <li key={goal.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+              <div className="flex items-start gap-3">
+                {target ? (
+                  <ProgressRing percent={percent} arcClassName={tone.arc} label={fill(t("goals.percent"), { percent: Math.round(percent) })} />
+                ) : (
+                  <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full", tone.chip)}>
+                    <Target className="h-6 w-6" aria-hidden />
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <h3 className="break-words font-medium">{goal.title}</h3>
+                  {goal.description && <p className="break-words text-sm text-muted-foreground">{goal.description}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    {target ? fill(t("goals.daysDone"), { done, total: target }) : t("goals.noTarget")}
+                    {dates && ` · ${dates}`}
+                  </p>
+                </div>
+                {goalActions(goal)}
+              </div>
 
-      const completionDate = new Date(goal.start_date);
-      completionDate.setDate(completionDate.getDate() + dayNumber - 1);
-      // The local calendar date: toISOString() would give the UTC date,
-      // one day early for anyone east of UTC (#21).
-      const dateStr = format(completionDate, "yyyy-MM-dd");
+              {target > 0 && goal.start_date && (
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">{t("goals.trackDays")}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {Array.from({ length: Math.min(target, MAX_DAYS) }, (_, i) => {
+                      const n = i + 1;
+                      const date = dayDate(goal.start_date!, n);
+                      const isDone = doneDays.get(goal.id)?.has(format(date, "yyyy-MM-dd")) ?? false;
+                      const future = date > new Date();
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          aria-pressed={isDone}
+                          aria-label={fill(t("goals.dayAria"), { n, date: dayFormat.format(date) })}
+                          disabled={future}
+                          onClick={() => toggleDay(goal, n)}
+                          className={cn(
+                            "flex h-9 w-9 items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-colors",
+                            "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                            isDone ? "border-success bg-success text-success-foreground" : "hover:bg-muted",
+                            future && "cursor-not-allowed opacity-40",
+                          )}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {target > MAX_DAYS && <p className="text-xs text-muted-foreground">{t("goals.first30")}</p>}
+                </div>
+              )}
 
-      const existingCompletions = goalCompletions?.[goalId] || [];
-      const isCompleted = existingCompletions.includes(dateStr);
-
-      if (isCompleted) {
-        await undoGoalDay(goalId, dateStr);
-      } else {
-        await completeGoalDay(goalId, dateStr);
-      }
-
-      queryClient.invalidateQueries({ queryKey: ["goal-completions"] });
-    } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: errorMessage(error),
-        variant: "destructive",
-      });
-    }
-  };
+              <Button variant="outline" size="sm" className="min-h-9 border-success/40 text-success hover:bg-success/10 hover:text-success" onClick={() => setDone(goal, true)}>
+                <Check className="mr-1.5 h-4 w-4" aria-hidden />
+                {t("goals.finish")}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   return (
-    <div className="flex-1 min-h-full">
-      <PageHeader 
-        title={t("goals.title")}
-        subtitle={t("hint.goals")}
-        actions={
-          <>
-            <Button 
-              variant="outline" 
-              onClick={() => setAiSuggestOpen(true)}
-              size="sm"
-              className="group"
-            >
-              <Sparkles className="h-4 w-4 sm:mr-2 text-primary group-hover:text-primary/70" />
-              <span className="hidden sm:inline">{t("goals.aiSuggest")}</span>
-            </Button>
-            <Dialog
-              open={dialogOpen}
-              onOpenChange={(open) => {
-                setDialogOpen(open);
-                if (!open) {
-                  setEditingId(null);
-                  setTitle("");
-                  setDescription("");
-                  setDateRange(undefined);
-                }
-              }}
-            >
-              <DialogTrigger asChild>
-                <Button className="bg-gradient-primary" size="sm">
-                  <Plus className="h-4 w-4 sm:mr-2" />
-                  <span className="hidden sm:inline">{t("goals.newGoal")}</span>
-                </Button>
-              </DialogTrigger>
-            </Dialog>
-          </>
-        }
-      />
+    <div className="flex min-h-full flex-1 flex-col">
+      <PageHeader title={t("goals.title")} subtitle={t("hint.goals")} />
 
-      <AISuggestDialog
-        open={aiSuggestOpen}
-        onClose={() => setAiSuggestOpen(false)}
-        onGoalCreated={refetch}
-      />
+      <AISuggestDialog open={aiSuggestOpen} onClose={() => setAiSuggestOpen(false)} onGoalCreated={refresh} />
 
-      <div className="container mx-auto px-4 py-8 max-w-4xl animate-fade-in">
-        {/* Goal Dialog Content */}
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={(open) => {
-            setDialogOpen(open);
-            if (!open) {
-              setEditingId(null);
-              setTitle("");
-              setDescription("");
-              setDateRange(undefined);
-            }
-          }}
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-4 px-4 pb-6 pt-4 sm:gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <Section
+          title={t("goals.activeTitle")}
+          description={t("goals.activeHint")}
         >
-          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto bg-popover/95 backdrop-blur-xl border-border/50">
-            <DialogHeader>
-              <DialogTitle>{editingId ? t("goals.editGoal") : t("goals.createGoal")}</DialogTitle>
-              <DialogDescription>
-                {t("goals.setDescription")}
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="goal-title">{t("goals.goalTitle")}</Label>
-                <Input
-                  id="goal-title"
-                  placeholder={t("goals.goalTitlePlaceholder")}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="goal-description">{t("goals.description")}</Label>
-                <Textarea
-                  id="goal-description"
-                  placeholder={t("goals.descriptionPlaceholder")}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={3}
-                  disabled={loading}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("goals.timeframe")}</Label>
-                <DateRangePicker
-                  dateRange={dateRange}
-                  onDateRangeChange={setDateRange}
-                />
-              </div>
-              <Button
-                type="submit"
-                className="w-full bg-gradient-primary"
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    {editingId ? t("goals.updating") : t("goals.creating")}
-                  </>
-                ) : (
-                  editingId ? t("goals.update") : t("goals.create")
-                )}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+          {activeList}
+        </Section>
 
-        <div className="mb-6 flex items-center justify-end">
-          <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-40 bg-card/50 backdrop-blur-xs">
-              <Filter className="h-4 w-4 mr-2" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="bg-popover/95 backdrop-blur-xl">
-              <SelectItem value="all">{t("goals.allGoals")}</SelectItem>
-              <SelectItem value="active">{t("goals.active")}</SelectItem>
-              <SelectItem value="completed">{t("goals.completed")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {!goals || goals.length === 0 ? (
-          <Card className="text-center py-16 bg-card/50 backdrop-blur-lg overflow-hidden border-border/40 shadow-xl transition-all duration-300 hover:shadow-2xl hover:bg-card/60 animate-fade-up">
-            <div className="mb-6">
-              <StorageImage
-                bucket="illustrations"
-                path="11.webp"
-                alt="Set your recovery goals"
-                className="mx-auto h-48 w-auto rounded-lg opacity-90 drop-shadow-lg transition-all duration-300 hover:opacity-100 hover:scale-105"
-              />
-            </div>
-            <div className="max-w-md mx-auto">
-              <h3 className="text-xl font-semibold mb-3 bg-gradient-primary bg-clip-text text-transparent">{t("goals.emptyTitle")}</h3>
-              <p className="text-muted-foreground mb-6 leading-relaxed">
-                {t("goals.emptyDescription")}
-              </p>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-center">
-                <Button 
-                  onClick={() => setDialogOpen(true)} 
-                  className="bg-gradient-primary"
-                  size="lg"
-                >
-                  <Plus className="h-5 w-5 mr-2" />
-                  {t("goals.createFirst")}
-                </Button>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setAiSuggestOpen(true)}
-                  size="lg"
-                  className="group"
-                >
-                  <Sparkles className="h-5 w-5 mr-2 text-primary group-hover:text-primary/70" />
-                  {t("goals.getAISuggestions")}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        ) : (
-          <div className="space-y-4">
-            {filteredGoals?.map((goal) => {
-              const progress = calculateProgress(goal);
-              return (
-                <Card key={goal.id} className={cn(
-                  "bg-card/50 backdrop-blur-lg",
-                  goal.completed ? "bg-success/5 border-success" : ""
-                )}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <CardTitle className={goal.completed ? "line-through text-muted-foreground" : ""}>
-                          {goal.title}
-                        </CardTitle>
-                        {goal.description && (
-                          <CardDescription className="mt-2">{goal.description}</CardDescription>
-                        )}
-                        {(goal.start_date || goal.end_date) && (
-                          <CardDescription className="mt-2 text-xs">
-                            {goal.start_date && `Start: ${format(new Date(goal.start_date), "MMM d, yyyy")}`}
-                            {goal.start_date && goal.end_date && " • "}
-                            {goal.end_date && `End: ${format(new Date(goal.end_date), "MMM d, yyyy")}`}
-                          </CardDescription>
-                        )}
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant={goal.completed ? "outline" : "default"}
-                          size="sm"
-                          onClick={() => toggleComplete(goal.id, goal.completed)}
-                          className={goal.completed ? "" : "bg-success"}
-                        >
-                          <Check className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => handleEdit(goal)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm">
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent className="bg-popover/95 backdrop-blur-xl border-border/50">
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>{t("goals.deleteTitle")}</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                {t("goals.deleteDescription")}
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>{t("goals.cancel")}</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDelete(goal.id)}
-                                className="bg-destructive hover:bg-destructive/90"
-                              >
-                                {t("goals.delete")}
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  {goal.target_days && !goal.completed && (
-                    <CardContent>
-                      <div className="space-y-3">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">{t("progress.goalsProgress")}</span>
-                          <span className="font-semibold">
-                            {goalCompletions?.[goal.id]?.length || 0} / {goal.target_days} {t("checkIn.days")}
-                          </span>
-                        </div>
-                        <Progress value={progress} className="h-2" />
-                        
-                        <div className="pt-2">
-                          <p className="text-xs text-muted-foreground mb-2">Track your daily progress:</p>
-                          <div className="flex flex-wrap gap-2">
-                            {Array.from({ length: Math.min(goal.target_days, 30) }, (_, i) => {
-                              const dayNumber = i + 1;
-                              const goalDate = new Date(goal.start_date);
-                              goalDate.setDate(goalDate.getDate() + i);
-                              const dateStr = format(goalDate, "yyyy-MM-dd");
-                              const isCompleted = goalCompletions?.[goal.id]?.includes(dateStr);
-                              const isFuture = goalDate > new Date();
-                              
-                              return (
-                                <Button
-                                  key={dayNumber}
-                                  variant={isCompleted ? "default" : "outline"}
-                                  size="sm"
-                                  className={cn(
-                                    "h-8 w-8 p-0",
-                                    isCompleted && "bg-success hover:bg-success/80",
-                                    isFuture && "opacity-50 cursor-not-allowed"
-                                  )}
-                                  onClick={() => !isFuture && toggleDayCompletion(goal.id, dayNumber)}
-                                  disabled={isFuture}
-                                >
-                                  {dayNumber}
-                                </Button>
-                              );
-                            })}
-                          </div>
-                          {goal.target_days > 30 && (
-                            <p className="text-xs text-muted-foreground mt-2">
-                              Showing first 30 days
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </CardContent>
-                  )}
-                </Card>
-              );
-            })}
+        {/* The right column stacks on its own, so Completed sits right under the form. */}
+        <div className="grid grid-cols-1 gap-4 sm:gap-6">
+          <div ref={formRef} className="scroll-mt-4">
+            <Section title={editingId ? t("goals.editGoal") : t("goals.addTitle")} description={editingId ? t("goals.editHint") : t("goals.addHint")}>
+              {formOpen ? (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="goal-title">{t("goals.goalTitle")}</Label>
+                    <Input
+                      id="goal-title"
+                      ref={titleRef}
+                      placeholder={t("goals.goalTitlePlaceholder")}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      required
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="goal-description">{t("goals.description")}</Label>
+                    <Textarea
+                      id="goal-description"
+                      placeholder={t("goals.descriptionPlaceholder")}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      rows={3}
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>{t("goals.timeframe")}</Label>
+                    <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+                  </div>
+                  <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={() => {
+                        resetForm();
+                        setFormOpen(false);
+                      }}
+                      disabled={saving}
+                    >
+                      {t("common.cancel")}
+                    </Button>
+                    <Button type="submit" className="min-h-11" disabled={saving || !title.trim()}>
+                      {saving ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                          {editingId ? t("goals.updating") : t("goals.creating")}
+                        </>
+                      ) : editingId ? (
+                        t("goals.saveChanges")
+                      ) : (
+                        t("goals.saveGoal")
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button className="min-h-11" onClick={openForm}>
+                    <Plus className="mr-2 h-4 w-4" aria-hidden />
+                    {t("goals.showForm")}
+                  </Button>
+                  <Button variant="outline" className="min-h-11" onClick={() => setAiSuggestOpen(true)}>
+                    <Sparkles className="mr-2 h-4 w-4 text-brand" aria-hidden />
+                    {t("goals.aiSuggestLong")}
+                  </Button>
+                </div>
+              )}
+            </Section>
           </div>
-        )}
+
+          {completed.length > 0 && (
+            <div>
+              <Section title={t("goals.completed")} description={t("goals.completedHint")}>
+                <div className="space-y-3">
+                  {showCompleted && (
+                    <ul id="completed-goals" className="divide-y">
+                      {completed.map((goal) => (
+                        <li key={goal.id} className="flex items-start gap-3 py-3 first:pt-0">
+                          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-success-foreground">
+                            <Check className="h-4 w-4" aria-hidden />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className="break-words text-sm font-medium">{goal.title}</h3>
+                            <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={() => setDone(goal, false)}>
+                              <RotateCcw className="mr-1 h-3 w-3" aria-hidden />
+                              {t("goals.reopen")}
+                            </Button>
+                          </div>
+                          {goalActions(goal)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Button
+                    variant="outline"
+                    className="min-h-11 w-full"
+                    aria-expanded={showCompleted}
+                    aria-controls="completed-goals"
+                    onClick={() => setShowCompleted(!showCompleted)}
+                  >
+                    {showCompleted ? t("goals.hideCompleted") : fill(t("goals.showCompleted"), { count: completed.length })}
+                    <ChevronDown className={cn("ml-1 h-4 w-4 transition-transform", showCompleted && "rotate-180")} aria-hidden />
+                  </Button>
+                </div>
+              </Section>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
