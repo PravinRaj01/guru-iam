@@ -42,6 +42,8 @@ os.environ.setdefault("JWT_SECRET", secrets.token_urlsafe(32))
 # Opik: blank them here (the environment beats .env), and tests that need a
 # provider set a fake key and a fake transport (tests/ai_fakes.py).
 # The same for the web push keys: tests/test_push.py makes its own pair.
+# And for SMTP: with it set, signups would send real mail and the community
+# would demand confirmed emails; tests/test_email_links.py fakes the server.
 for _key in (
     "GROQ_API_KEY",
     "GOOGLE_API_KEY",
@@ -51,6 +53,11 @@ for _key in (
     "VAPID_PRIVATE_KEY",
     "VAPID_SUBJECT",
     "CRON_SECRET",
+    "SMTP_HOST",
+    "SMTP_USERNAME",
+    "SMTP_PASSWORD",
+    "SMTP_FROM",
+    "GOOGLE_HEALTH_CLIENT_SECRET",
 ):
     os.environ[_key] = ""
 os.environ["OPIK_ENABLED"] = "false"
