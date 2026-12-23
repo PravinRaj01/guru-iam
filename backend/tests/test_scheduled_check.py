@@ -17,6 +17,7 @@ from app.services import llm_gateway, push
 from app.services.ai import proactive, scheduled_check
 from tests.ai_fakes import FakeAI, chat
 from tests.conftest import bearer
+from tests.expo_fakes import FakeExpo, token
 from tests.own_model_fakes import FakeEndpoint, save_model
 from tests.push_fakes import API, Browser, FakePushService, subscribe
 from tests.test_proactive import GEMINI, _check_in, _id, _old_intervention, _relapse, _user
@@ -34,6 +35,7 @@ LONG = (
 async def only_this_tests_users(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM push_subscriptions"))
+        await conn.execute(text("DELETE FROM push_devices"))
 
 
 @pytest.fixture
@@ -451,6 +453,29 @@ async def test_gone_subscriptions_are_removed_and_failed_pushes_kept(
     # A failed push isn't retried; the check-in shows on the dashboard anyway.
     assert await subscriptions(engine, down) == [unlucky.endpoint]
     assert len(await interventions(engine, down)) == 1
+
+
+async def test_a_member_with_only_a_phone_gets_the_check_in_there(
+    client, engine, fake_ai: FakeAI, service: FakePushService, run, expo: FakeExpo
+) -> None:
+    fake_ai.reply(GEMINI, chat(REPLY))
+    me = await _user(client, engine, preferences={"discreet_notifications": False})
+    await _check_in(engine, me, urge=9)
+    phone = token()
+    response = await client.post(
+        f"{API}/push/devices", headers=bearer(me), json={"token": phone, "platform": "android"}
+    )
+    assert response.status_code == 204
+
+    body = await run()
+
+    assert (body["checked"], body["created"], body["sent"]) == (1, 1, 1)
+    assert service.requests == []
+    [message] = expo.received(phone)
+    assert (message["title"], message["body"]) == ("💙 Thinking of You", REPLY)
+    assert message["channelId"] == "coach"
+    [conversation] = await messages(engine, me)
+    assert message["data"]["url"] == f"/ai-agent?conversation={conversation['id']}"
 
 
 async def test_a_discreet_check_in_push_hides_the_coachs_words(

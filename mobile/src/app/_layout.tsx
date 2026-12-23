@@ -1,7 +1,7 @@
 // The app's root: the API client set up first, then fonts, then the providers
 // and a stack whose screens depend on who is signed in (MOBILE_PLAN.md §7):
 // the welcome screens when signed out, onboarding for a new account, and the
-// tabs for everyone else. The splash stays up until fonts are loaded and a
+// tabs for everyone else. Push (reminders on this phone) sits inside auth. The splash stays up until fonts are loaded and a
 // saved session has been checked.
 import "@/lib/api";
 
@@ -13,6 +13,7 @@ import { useEffect } from "react";
 
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { LanguageProvider, useLanguage } from "@/providers/language-provider";
+import { PushProvider } from "@/providers/push-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider, useTheme } from "@/providers/theme-provider";
 
@@ -50,6 +51,7 @@ function RootStack() {
           <Stack.Screen name="settings" options={{ ...pageHeader, title: t("settings.title") }} />
           {/* Outside the tabs, so Today, Recovery and a reminder can all open it, and Back returns there. */}
           <Stack.Screen name="check-in" options={{ ...pageHeader, title: t("checkIn.title") }} />
+          <Stack.Screen name="notifications" options={{ ...pageHeader, title: t("notifications.title") }} />
         </Stack.Protected>
       </Stack>
     </>
@@ -65,7 +67,9 @@ export default function RootLayout() {
       <LanguageProvider>
         <ThemeProvider>
           <AuthProvider>
-            <RootStack />
+            <PushProvider>
+              <RootStack />
+            </PushProvider>
           </AuthProvider>
         </ThemeProvider>
       </LanguageProvider>

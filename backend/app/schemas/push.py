@@ -1,5 +1,6 @@
 """Bodies for /push. A subscription arrives as the browser's
-`PushSubscription.toJSON()`: `{endpoint, keys: {p256dh, auth}}`."""
+`PushSubscription.toJSON()`: `{endpoint, keys: {p256dh, auth}}`; a phone sends
+its Expo push token."""
 
 import binascii
 from typing import Literal
@@ -7,6 +8,7 @@ from typing import Literal
 from cryptography.hazmat.primitives.asymmetric import ec
 from pydantic import BaseModel, Field, field_validator
 
+from app.services.expo_push import valid_token
 from app.services.push import allowed_endpoint, b64url_decode
 
 
@@ -44,6 +46,18 @@ class SubscriptionIn(BaseModel):
     def _a_push_service(cls, value: str) -> str:
         if not allowed_endpoint(value):
             raise ValueError("endpoint must be a browser push service's https address")
+        return value
+
+
+class DeviceIn(BaseModel):
+    token: str = Field(max_length=200)
+    platform: Literal["android", "ios"]
+
+    @field_validator("token")
+    @classmethod
+    def _an_expo_token(cls, value: str) -> str:
+        if not valid_token(value):
+            raise ValueError("token must be an Expo push token")
         return value
 
 

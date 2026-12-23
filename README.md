@@ -217,9 +217,9 @@ The free tiers are shared by everyone using the app, so a member can add their o
 | --- | --- | --- | --- |
 | Notifications | `*/15 * * * *` | `POST /cron/notifications` | Sends the daily reminder, weekly report and milestone alerts chosen for the last 30 minutes, in each member's timezone and language. |
 | Proactive check | `0 */4 * * *` | `POST /cron/proactive-check` | For members with push on and coach check-ins allowed, looks for signs of a hard time (missed check-ins, falling mood, strong urges, poor sleep, a recent relapse) and opens a coach conversation with a check-in. |
-| Cleanup | `30 3 * * *` | `POST /cron/cleanup` | Removes old delivery rows, presence rows, login attempts and expired refresh-token chains. |
+| Cleanup | `30 3 * * *` | `POST /cron/cleanup` | Removes old delivery rows, presence rows, login attempts and expired refresh-token chains, and reads Expo's push receipts to drop phones that are gone. |
 
-Every job sends `Authorization: Bearer <CRON_SECRET>`. Each reminder appears in the bell for everyone and as a push for members who turned push on. A run covers the last 30 minutes while running every 15, so one failed run is made up by the next, and `notification_deliveries` stops anything going out twice. Quiet hours skip a reminder, and discreet mode (on by default) hides the text on the lock screen.
+Every job sends `Authorization: Bearer <CRON_SECRET>`. Each reminder appears in the bell for everyone and as a push for members who turned push on, in the browser and on every phone with the app (`services/delivery.py`, through the Expo push service for phones). A run covers the last 30 minutes while running every 15, so one failed run is made up by the next, and `notification_deliveries` stops anything going out twice. Quiet hours skip a reminder, and discreet mode (on by default) hides the text on the lock screen.
 
 ### AI observability
 
@@ -294,6 +294,7 @@ Names only; real values live in `backend/.env` and `.env.local` (both gitignored
 | `AI_KEYS_SECRET` | No | Encrypts members' own model keys; blank turns the feature off. |
 | `OPIK_ENABLED`, `OPIK_API_KEY`, `OPIK_WORKSPACE` | No | Optional Opik tracing. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | For push | Web push keys (`scripts/generate_vapid_keys.py`). |
+| `EXPO_ACCESS_TOKEN` | No | Sent with phone pushes once enhanced push security is on in the Expo project. |
 | `CRON_SECRET` | For cron | The bearer token cron-job.org sends. |
 | `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `GOOGLE_HEALTH_REDIRECT_URI`, `HEALTH_TOKEN_KEY` | For wearables | Google Health API connection and encryption of the stored tokens. |
 | `GOOGLE_SIGNIN_CLIENT_ID` | For Google sign-in | The same client ID as `VITE_GOOGLE_CLIENT_ID`. |

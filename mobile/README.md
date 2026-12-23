@@ -4,6 +4,7 @@ The native Guru app, built with Expo (SDK 58) and React Native. It talks to the 
 
 What it does so far:
 
+- **Notifications (M8):** reminders, weekly reports, milestones and coach check-ins reach the phone as well as the browser. Today asks once, with a reason, before the phone's own prompt; Settings shows whether they're on, sends a test, or opens the phone's settings when they're blocked. Each kind has its own Android channel (Reminders, Milestones, Community, Coach), so one can be muted. A tap opens the matching screen. The bell in the header opens the notification list. Signing out stops pushes to the phone.
 - **Today and Check-in (M3):** Today greets you and shows your days sober (with a live clock and the next milestone), today's plan, your check-in streak and last mood; you can record a relapse there. The check-in is mood, urges and notes in three steps, with a light tap on save. The last data is kept on the phone, so Today opens without signal and says it's offline; saving needs a connection.
 - **Signing in (M2):** a welcome screen, sign in, sign up and forgot password with email, plus Google sign-in on Android through the phone's own account picker; onboarding (what you're recovering from, the start date). The session is kept in SecureStore and the app stays signed in.
 - **The shell (M1):** five tabs (Today, Recovery, Progress, Coach, Community) with placeholder screens that open each page on the website, and Settings for appearance, language and signing out.
@@ -68,6 +69,17 @@ These values have production defaults in `src/lib/api.ts` and are set per build 
 
 `android/` and `ios/` aren't committed; EAS (or `expo prebuild`) generates them from `app.json`. The app ID is `app.guru.mobile` on both platforms.
 
+### Push on Android (Firebase)
+
+Android hands Expo a push token only when the app has a Firebase config, and Expo needs a key to send through Google (FCM). Both come from one Firebase project; the existing Google Cloud project (the one with the sign-in clients) can be added to Firebase.
+
+1. Firebase console: add an Android app with the package `app.guru.mobile`, then download its `google-services.json`.
+2. Store it as an EAS file variable, for every environment: `eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment development --environment preview --environment production`. `app.config.js` passes it to the build. Locally it can sit in `mobile/` (gitignored).
+3. Firebase console → Project settings → Service accounts → **Generate new private key**, then upload the JSON at expo.dev → the project → Credentials → Android → `app.guru.mobile` → **FCM V1 service account key**. Delete the downloaded file afterwards; it isn't kept anywhere else.
+4. Make a new build. Settings → Push notifications → **Send a test notification** checks the whole path.
+
+A build without the Firebase file still runs; turning notifications on then says it couldn't.
+
 Google sign-in is a native module, so it needs a build made after it was added. In an older development build the Google button stays hidden. On Android, Google recognises the app by its package name and signing certificate: the SHA-1 of each signing key (the EAS key now, the Play app-signing key later) must be on the Android OAuth client in the same Google Cloud project as the web client. A missing one shows up as Google sign-in failing, or closing right after an account is picked.
 
 ## Layout
@@ -75,6 +87,7 @@ Google sign-in is a native module, so it needs a build made after it was added. 
 ```text
 mobile/
 ├── app.json              # name, app ID, icons, splash, plugins
+├── app.config.js         # app.json plus the Firebase file for push
 ├── eas.json              # build profiles
 ├── jest.setup.ts         # mocks for native modules and navigation
 ├── assets/images/        # icon, adaptive icon layers, splash, logo
@@ -84,13 +97,14 @@ mobile/
     │   ├── (auth)/       # welcome, sign-in, sign-up, forgot-password
     │   ├── onboarding.tsx
     │   ├── check-in.tsx  # over the tabs, so Today, Recovery and reminders can open it
+    │   ├── notifications.tsx # the list behind the bell
     │   ├── (tabs)/       # the five sections (native bottom tabs)
     │   └── settings.tsx
     ├── screens/          # screen bodies the routes render
     ├── components/       # AppText, Button, Card, TextField, FormAlert, Stepper, loading/error/offline states, …
-    ├── providers/        # auth, theme, language, React Query
+    ├── providers/        # auth, push, theme, language, React Query
     ├── test-utils/       # a fake API and the providers, for tests
-    ├── lib/              # device storage, API set-up, saved query cache, haptics, Google sign-in, auth errors, the section list
+    ├── lib/              # device storage, API set-up, saved query cache, haptics, Google sign-in, push, where a notification opens, auth errors, the section list
     └── theme.ts          # shared tokens + spacing, fonts, touch size
 ```
 
@@ -101,5 +115,6 @@ mobile/
 - **Words** come from `@guru/shared/i18n`. Add a key to `en.ts`, `ms.ts` and `ta.ts` together.
 - **Storage** (`src/lib/storage.ts`) is SecureStore with synchronous calls, so the shared API client can read the session without waiting.
 - **Saved data** (`src/lib/query-cache.ts`): React Query's cache is kept in AsyncStorage for up to 7 days, so screens open with the last data. Sign-out removes it. Data screens show `OfflineNote` when what they show came from there because a refresh failed.
+- **Push** (`src/lib/push.ts`, `src/providers/push-provider.tsx`): the token is saved with `POST /push/devices` on every start once allowed, and removed with `DELETE /push/devices/{token}` before sign-out. If the session was already refused, the next account to sign in on the phone takes the token over. A tap opens `appRoute(data.url)` (`src/lib/notification-routes.ts`): the web path every push carries, mapped to the app's screen or the section that will hold it.
 - **Haptics** go through `src/lib/haptics.ts`, which skips them when the system asks for reduced motion.
 - **Install packages** with `bunx @expo/agent-cli install <package>` so versions match the SDK. Put test and lint tools in `devDependencies`.

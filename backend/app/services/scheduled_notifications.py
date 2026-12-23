@@ -11,7 +11,8 @@ one uses the ISO week, where the old code counted weeks from Sunday.
 
 Each claimed item also becomes a row in `notifications` (#143), the list
 behind the top-bar bell, so members with no push subscription still see
-their reminders in the app. Only members with a subscription get a push.
+their reminders in the app. Only members with a browser subscription or a
+phone (services/delivery.py) get a push.
 
 Differences from the old functions, all deliberate:
 - Only users who turned a reminder on are looked at. The old ones wrote a
@@ -25,7 +26,6 @@ Differences from the old functions, all deliberate:
   weekly report looked up "great", so every week read as "balanced".
 """
 
-import asyncio
 import logging
 import uuid
 from collections import Counter
@@ -44,7 +44,7 @@ from app.models.journal import JournalEntry
 from app.models.notifications import Notification, NotificationDelivery, PushSubscription
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
-from app.services import push, push_text
+from app.services import delivery, push, push_text
 from app.services.ai.tools.data import mood_score
 
 logger = logging.getLogger(__name__)
@@ -54,8 +54,6 @@ logger = logging.getLogger(__name__)
 WINDOW = timedelta(minutes=30)
 MILESTONES = (1, 3, 7, 14, 21, 30, 60, 90, 100, 180, 365, 500, 730, 1000)
 DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-# Pushes in flight at once; each can take up to push.TIMEOUT_SECONDS.
-SEND_AT_ONCE = 10
 
 DAILY = "daily_reminder"
 WEEKLY = "weekly_report"
@@ -263,8 +261,7 @@ class Due:
     type: str
     dedupe_key: str
     message: dict[str, Any]
-    subscription: PushSubscription | None  # None: in the bell only
-    discreet: bool
+    recipient: delivery.Recipient  # with nothing to reach: in the bell only
 
 
 @dataclass
@@ -310,25 +307,24 @@ async def _weekly(db: AsyncSession, profile: Profile, now: datetime) -> dict[str
 
 async def due(db: AsyncSession, now: datetime) -> list[Due]:
     """What should go out in the window ending `now`: to everyone with a
-    reminder on, with their subscription when they have one."""
-    rows = await db.execute(
-        select(Profile, PushSubscription).outerjoin(
-            PushSubscription, PushSubscription.user_id == Profile.id
-        )
-    )
-    found: list[Due] = []
-    for profile, subscription in rows.all():
-        for kind, key, message in await _due_for(db, profile, now):
-            found.append(
-                Due(
-                    profile.id,
-                    kind,
-                    key,
-                    message,
-                    subscription,
-                    push.discreet(profile.notification_preferences),
-                )
+    reminder on, with their browser and phones when they have them."""
+    rows = (
+        await db.execute(
+            select(Profile, PushSubscription).outerjoin(
+                PushSubscription, PushSubscription.user_id == Profile.id
             )
+        )
+    ).all()
+    found: list[Due] = []
+    for profile, subscription in rows:
+        for kind, key, message in await _due_for(db, profile, now):
+            recipient = delivery.Recipient(
+                profile.id, push.discreet(profile.notification_preferences), subscription
+            )
+            found.append(Due(profile.id, kind, key, message, recipient))
+    devices = await delivery.devices_by_user(db, (d.user_id for d in found))
+    for d in found:
+        d.recipient.devices = list(devices.get(d.user_id, []))
     return found
 
 
@@ -432,30 +428,14 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     report.in_app = await _add_to_bell(db, claimed)
     await db.commit()
     report.already_sent = len(items) - len(claimed)
-    to_push = [d for d in claimed if d.subscription is not None]
+    to_push = [d for d in claimed if d.recipient.reachable]
 
-    slots = asyncio.Semaphore(SEND_AT_ONCE)
-
-    async def send(item: Due) -> push.PushResult:
-        async with slots:
-            try:
-                return await push.send(item.subscription, item.message, discreet=item.discreet)
-            except Exception:
-                # One bad subscription (say, keys a push service would never
-                # accept) mustn't stop everyone else's.
-                logger.exception("Scheduled push to a subscription failed")
-                return push.PushResult(0, sent=False, gone=False)
-
-    results = await asyncio.gather(*(send(d) for d in to_push))
-
-    gone: set[uuid.UUID] = set()
-    for item, result in zip(to_push, results, strict=True):
-        if result.sent:
-            report.sent += 1
-        elif result.gone:
-            report.gone += 1
-            gone.add(item.subscription.id)
-        else:
+    # One bad subscription or phone mustn't stop everyone else's.
+    batch = await delivery.send([(d.recipient, d.message) for d in to_push])
+    report.sent = batch.sent
+    report.gone = batch.gone
+    for item, outcome in zip(to_push, batch.outcomes, strict=True):
+        if outcome.failed:
             # Give the row back: the next run, still inside the window, tries
             # once more. After that the window has passed, so a push service
             # that keeps refusing gets at most two tries.
@@ -466,8 +446,7 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
                     NotificationDelivery.dedupe_key == item.dedupe_key,
                 )
             )
-    if gone:
-        await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(gone)))
+    await delivery.record(db, batch)
     await db.commit()
     logger.info("Scheduled notifications: %s", report)
     return report

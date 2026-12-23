@@ -1,5 +1,6 @@
-// Settings: appearance, language and the account, each in its own card. The
-// rest of the web's settings (reminders, coach, deleting the account) arrive in M9.
+// Settings: appearance, language, notifications on this phone and the account,
+// each in its own card. The rest of the web's settings (reminder times, coach,
+// deleting the account) arrive in M9.
 import { useState } from "react";
 import { ScrollView, StyleSheet } from "react-native";
 
@@ -12,6 +13,7 @@ import { ChoiceList } from "@/components/choice-list";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme, type ThemeMode } from "@/providers/theme-provider";
+import { PushSettings } from "@/screens/settings-push";
 import { spacing } from "@/theme";
 
 const LANGUAGES: Language[] = ["en", "ms", "ta"];
@@ -44,6 +46,7 @@ export function Settings() {
           choices={LANGUAGES.map((value) => ({ value, label: languageNames[value] }))}
         />
       </Card>
+      <PushSettings />
       <Card title={t("settings.account")} hint={t("settings.accountDesc")}>
         {user ? (
           <AppText weight="500" selectable>

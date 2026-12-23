@@ -232,6 +232,7 @@ Today `push_subscriptions` holds one **web push** subscription per user (`user_i
   - user A can't register a token for, or delete, user B's device;
   - a gone device is removed;
   - discreet mode applies to device pushes.
+- **Built (#236):** `services/delivery.py` is the one path: each message goes to the browser and to every phone in one Expo batch, and counts as sent when any of them takes it. A token belongs to whoever registered it last, so a phone that changes accounts moves with it. Tickets live in `push_tickets`; `/cron/cleanup` reads receipts at least 15 minutes old and forgets tickets after a day. Each message type has an Android channel (`expo_push.CHANNELS`). "Reset account" removes the phones with the web subscription; the app registers again on its next start.
 
 ### B2. Google sign-in from the app (Part M2)
 
@@ -260,6 +261,7 @@ Confirm-email and reset-password emails link to `APP_URL/confirm-email?token=…
 ### B5. Push copy for taps (Part M8)
 
 Every push message carries a `url` (for example `/check-in`, `/achievements`), which `public/sw-push.js` opens on the web. The app maps the same paths to its routes, so the payload doesn't change. Check that each scheduled message type has a `url`.
+- **Checked (#236):** daily reminder `/check-in`, weekly report `/progress`, milestone `/achievements`, coach check-in `/ai-agent?conversation=…`, tests `/settings`. The app maps them in `mobile/src/lib/notification-routes.ts`; a page the app doesn't have yet opens its section.
 
 ### B6. Smaller items
 

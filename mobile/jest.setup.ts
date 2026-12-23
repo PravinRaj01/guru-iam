@@ -56,3 +56,44 @@ jest.mock("@expo/ui", () => {
       createElement(View, { testID: "slider", accessibilityValue: { now: value }, onValueChange }),
   };
 });
+
+// Notifications: the permission, the token and a tapped notification are
+// whatever a test sets on __state; listeners are kept so a test can fire them.
+jest.mock("expo-notifications", () => {
+  const fresh = () => ({
+    permission: { granted: false, status: "undetermined", canAskAgain: true },
+    answer: { granted: true, status: "granted", canAskAgain: true },
+    token: "ExponentPushToken[test-phone-token]",
+    lastResponse: null as unknown,
+    tapped: [] as unknown[],
+    arrived: [] as unknown[],
+  });
+  const state = fresh();
+  const listen = (list: unknown[]) => (fn: unknown) => {
+    list.push(fn);
+    return { remove: () => list.splice(list.indexOf(fn), 1) };
+  };
+  return {
+    __state: state,
+    __reset: () => Object.assign(state, fresh()),
+    AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+    setNotificationHandler: jest.fn(),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getPermissionsAsync: jest.fn(async () => state.permission),
+    requestPermissionsAsync: jest.fn(async () => {
+      state.permission = state.answer;
+      return state.answer;
+    }),
+    getExpoPushTokenAsync: jest.fn(async () => ({ type: "expo", data: state.token })),
+    getLastNotificationResponse: jest.fn(() => state.lastResponse),
+    clearLastNotificationResponse: jest.fn(() => {
+      state.lastResponse = null;
+    }),
+    addNotificationResponseReceivedListener: jest.fn((fn: unknown) => listen(state.tapped)(fn)),
+    addNotificationReceivedListener: jest.fn((fn: unknown) => listen(state.arrived)(fn)),
+  };
+});
+
+beforeEach(() => {
+  (jest.requireMock("expo-notifications") as { __reset: () => void }).__reset();
+});

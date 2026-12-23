@@ -6,7 +6,13 @@ from app.models.chat import ChatMessage, Conversation
 from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
 from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
 from app.models.journal import JournalEntry
-from app.models.notifications import Notification, NotificationDelivery, PushSubscription
+from app.models.notifications import (
+    Notification,
+    NotificationDelivery,
+    PushDevice,
+    PushSubscription,
+    PushTicket,
+)
 from app.models.profile import OnlineMember, Profile
 from app.models.recovery import (
     CheckIn,
@@ -54,7 +60,9 @@ __all__ = [
     "NotificationDelivery",
     "OnlineMember",
     "Profile",
+    "PushDevice",
     "PushSubscription",
+    "PushTicket",
     "RefreshToken",
     "Reflection",
     "Relapse",

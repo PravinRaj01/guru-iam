@@ -19,7 +19,7 @@ from app.models.notifications import Notification, NotificationDelivery
 from app.models.profile import OnlineMember
 from app.models.users import EmailToken
 from app.schemas.cron import CleanupRun, NotificationRun, ProactiveRun
-from app.services import login_throttle, push, scheduled_notifications, token_cleanup
+from app.services import delivery, login_throttle, push, scheduled_notifications, token_cleanup
 from app.services.ai import scheduled_check
 
 router = APIRouter(prefix="/cron", tags=["cron"], dependencies=[Depends(require_cron)])
@@ -80,8 +80,11 @@ async def proactive_check(db: DbSession, dry_run: bool = False) -> ProactiveRun:
 
 @router.post("/cleanup", response_model=CleanupRun)
 async def cleanup(db: DbSession) -> CleanupRun:
-    """Deletes rows nothing reads any more."""
+    """Deletes rows nothing reads any more, and phones whose push receipts
+    say they're gone."""
     now = _now()
+    # First, and committed on its own: no transaction is open while Expo answers.
+    receipts = await delivery.check_receipts(db, now)
     deliveries = await db.execute(
         delete(NotificationDelivery).where(NotificationDelivery.created_at < now - KEEP_DELIVERIES)
     )
@@ -105,4 +108,6 @@ async def cleanup(db: DbSession) -> CleanupRun:
         login_attempts=attempts,
         refresh_tokens=tokens,
         email_tokens=links.rowcount,
+        push_receipts=receipts.checked,
+        push_devices_gone=receipts.gone,
     )

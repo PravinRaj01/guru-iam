@@ -1,5 +1,6 @@
 // Today (MOBILE_PLAN.md §7, the web's Dashboard): a greeting, the days-sober
-// hero, today's plan, and the streak and last mood. Pull down to refresh.
+// hero, today's plan, a one-time offer to turn on notifications, and the
+// streak and last mood. Pull down to refresh.
 // Without signal it shows what was saved on the phone and says so.
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -16,6 +17,7 @@ import { spacing } from "@/theme";
 import { Figures } from "./figures";
 import { Hero } from "./hero";
 import { Plan, type PlanStep } from "./plan";
+import { PushCard } from "./push-card";
 import { useToday } from "./use-today";
 
 export function Today() {
@@ -68,6 +70,7 @@ export function Today() {
         {data.offline ? <OfflineNote /> : null}
         {profile.sobriety_start_date ? <Hero startDate={profile.sobriety_start_date} /> : null}
         <Plan steps={steps} loading={data.planLoading} />
+        <PushCard />
         {data.checkIns.isError && !data.checkIns.data ? (
           <ErrorState onRetry={() => void data.checkIns.refetch()} retrying={data.checkIns.isFetching} />
         ) : (

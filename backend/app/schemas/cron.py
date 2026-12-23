@@ -32,3 +32,5 @@ class CleanupRun(BaseModel):
     login_attempts: int
     refresh_tokens: int
     email_tokens: int = 0
+    push_receipts: int = 0  # Expo receipts read
+    push_devices_gone: int = 0  # phones the receipts said are gone

@@ -137,7 +137,8 @@ def discreet(preferences: Any) -> bool:
     return prefs.get("discreet_notifications") is not False
 
 
-def _lock_screen(message: dict[str, Any], *, discreet: bool) -> dict[str, Any]:
+def lock_screen(message: dict[str, Any], *, discreet: bool) -> dict[str, Any]:
+    """The message as the lock screen shows it: browsers and phones alike."""
     if not discreet:
         return message
     title, body = push_text.DISCREET[push_text.language(message.get("lang"))]
@@ -161,7 +162,7 @@ async def send(
         raise RuntimeError("Web push isn't configured (VAPID_* settings).")
     if not allowed_endpoint(subscription.endpoint):
         return PushResult(0, sent=False, gone=True)
-    message = _lock_screen(message, discreet=discreet)
+    message = lock_screen(message, discreet=discreet)
     body = encrypt(json.dumps(message).encode(), subscription.p256dh, subscription.auth)
     headers = {
         "Authorization": vapid_authorization(subscription.endpoint, time.time()),
