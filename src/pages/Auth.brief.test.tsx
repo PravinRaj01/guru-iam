@@ -89,6 +89,13 @@ describe("Auth brief on a desktop", () => {
     expect(screen.queryByRole("region", { name: "Welcome to Guru" })).not.toBeInTheDocument();
   });
 
+  it("opens sign-in from the story's last slide", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    const story = screen.getByRole("region", { name: "About Guru" });
+    fireEvent.click(within(story).getByRole("button", { name: /Already have an account\?/ }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+  });
+
   it("goes back to the overview from the form", () => {
     renderWithApp(<Auth />, { path: "/auth" });
     fireEvent.click(within(brief()).getByRole("button", { name: "Sign in" }));
