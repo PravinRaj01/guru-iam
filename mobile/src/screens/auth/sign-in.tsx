@@ -15,6 +15,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
 
 import { AuthFrame } from "./auth-frame";
+import { GoogleSignIn } from "./google-sign-in";
 
 export function SignIn() {
   const { t } = useLanguage();
@@ -51,6 +52,7 @@ export function SignIn() {
   return (
     <AuthFrame>
       <Card title={t("auth.signInTitle")} hint={t("auth.signInHint")}>
+        <GoogleSignIn mode="signIn" />
         <View style={styles.fields}>
           <TextField
             label={t("auth.email")}

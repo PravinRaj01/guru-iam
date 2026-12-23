@@ -20,6 +20,7 @@ import { useTheme } from "@/providers/theme-provider";
 import { spacing, type Palette } from "@/theme";
 
 import { AuthFrame } from "./auth-frame";
+import { GoogleSignIn } from "./google-sign-in";
 import { LegalNote } from "./legal-note";
 
 const STRENGTH_TONE: Record<keyof typeof STRENGTH, keyof Palette> = {
@@ -74,6 +75,7 @@ export function SignUp() {
   return (
     <AuthFrame>
       <Card title={t("auth.signUpTitle")} hint={t("auth.signUpHint")}>
+        <GoogleSignIn mode="signUp" />
         <View style={styles.fields}>
           <TextField
             label={t("auth.displayName")}

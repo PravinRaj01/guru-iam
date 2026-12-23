@@ -21,6 +21,19 @@ export function authProblem(error: unknown, action: "signIn" | "signUp" | "reset
   return { form: "auth.somethingWrong" };
 }
 
+/**
+ * Google sign-in, in the web's words (src/pages/Auth.tsx). A refusal from
+ * Google itself (no Play Services, a misconfigured client) has no ApiError
+ * status, so it reads as "didn't work, try your email".
+ */
+export function googleProblem(error: unknown): TranslationKey {
+  if (error instanceof TypeError) return "auth.offline";
+  if (!(error instanceof ApiError)) return "auth.googleFailed";
+  if (error.status === 409 && String(error.detail).includes("different Google account")) return "auth.googleOtherAccount";
+  if (error.status === 429) return "auth.tooMany";
+  return "auth.googleFailed";
+}
+
 /** The email check every form makes before calling the server. */
 export function emailError(value: string): TranslationKey | null {
   if (!value) return "auth.emailRequired";
