@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
 import { RecoveryHero } from "./RecoveryHero";
 
-const shareMilestone = vi.fn();
+const shareMilestone = vi.fn(async () => ({ success: true }));
 vi.mock("@/utils/shareMilestone", () => ({ shareMilestone: (...args: unknown[]) => shareMilestone(...args) }));
 vi.mock("@/services/aiService", () => ({ getMotivation: async () => ({ message: "One day at a time.", from_ai: false }) }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({ default: () => null }));
@@ -41,6 +41,18 @@ describe("RecoveryHero", () => {
     show(7);
     await screen.findByText("One day at a time.");
     expect(shareMilestone).toHaveBeenCalledTimes(1);
+  });
+
+  it("tries a refused milestone share again on the next visit (#145)", async () => {
+    localStorage.clear();
+    shareMilestone.mockClear();
+    shareMilestone.mockResolvedValueOnce({ success: false });
+    const first = show(30);
+    await waitFor(() => expect(shareMilestone).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(localStorage.getItem("guru_milestone_shared:user-a:30")).toBeNull());
+    first.unmount();
+    show(30);
+    await waitFor(() => expect(shareMilestone).toHaveBeenCalledTimes(2));
   });
 
   it("keeps the relapse action quiet but there", () => {
