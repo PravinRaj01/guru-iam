@@ -11,6 +11,7 @@ import { getStoredSession, getValidSession, onSessionChange, type AuthUser, type
 import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
 
 import { forgetGoogleAccount, getGoogleIdToken } from "@/lib/google-sign-in";
+import { forgetThisPhone } from "@/lib/push";
 import { clearSavedData } from "@/lib/query-cache";
 
 /** The React Query key for the signed-in member's profile. */
@@ -106,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // While the session still works: the API stops pushing to this phone.
+    await forgetThisPhone();
     await Promise.all([authService.signOut(), forgetGoogleAccount()]);
     await pending.current;
   }, []);
