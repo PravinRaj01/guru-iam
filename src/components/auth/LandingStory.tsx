@@ -66,10 +66,27 @@ const VOICES: { lang: "en" | "ms" | "ta"; tag: string; text: string }[] = [
   { lang: "ta", tag: "தமிழ்", text: "இன்றைய நாளை நான் கடந்துவிட்டேன்." },
 ];
 
-function Region({ id, title, hint, children }: { id: string; title: TranslationKey; hint: TranslationKey; children: React.ReactNode }) {
+function Region({
+  section,
+  id,
+  title,
+  hint,
+  children,
+}: {
+  section: string;
+  id: string;
+  title: TranslationKey;
+  hint: TranslationKey;
+  children: React.ReactNode;
+}) {
   const { t } = useLanguage();
   return (
-    <section aria-labelledby={id} className="rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8">
+    <section
+      id={section}
+      data-chapter=""
+      aria-labelledby={id}
+      className="scroll-mt-6 rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8"
+    >
       <h2 id={id} className="text-title font-semibold tracking-tight">
         {t(title)}
       </h2>
@@ -143,13 +160,11 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
           <ChevronDown className="h-4 w-4 motion-safe:animate-bounce" aria-hidden />
         </a>
 
-        <div id="landing-features" className="scroll-mt-6">
-          <Region id="landing-features-title" title="landing.featuresTitle" hint="landing.featuresHint">
-            <ItemGrid items={FEATURES} />
-          </Region>
-        </div>
+        <Region section="landing-features" id="landing-features-title" title="landing.featuresTitle" hint="landing.featuresHint">
+          <ItemGrid items={FEATURES} />
+        </Region>
 
-        <Region id="landing-how-title" title="landing.howTitle" hint="landing.howHint">
+        <Region section="landing-how" id="landing-how-title" title="landing.howTitle" hint="landing.howHint">
           <ol className="grid gap-5 md:grid-cols-3">
             {STEPS.map(({ title, text }, index) => (
               <li key={title} className="flex gap-3 md:flex-col">
@@ -165,7 +180,7 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
           </ol>
         </Region>
 
-        <Region id="landing-languages-title" title="landing.languagesTitle" hint="landing.languagesHint">
+        <Region section="landing-languages" id="landing-languages-title" title="landing.languagesTitle" hint="landing.languagesHint">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chart-2/15 text-chart-2">
               <Languages className="h-5 w-5" aria-hidden />
@@ -189,11 +204,11 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
           </div>
         </Region>
 
-        <Region id="landing-privacy-title" title="landing.privacyTitle" hint="landing.privacyHint">
+        <Region section="landing-privacy" id="landing-privacy-title" title="landing.privacyTitle" hint="landing.privacyHint">
           <ItemGrid items={PRIVACY} />
         </Region>
 
-        <Region id="landing-phone-title" title="landing.phoneTitle" hint="landing.phoneHint">
+        <Region section="landing-phone" id="landing-phone-title" title="landing.phoneTitle" hint="landing.phoneHint">
           <ItemGrid items={PHONE} columns="md:grid-cols-3" />
           <Link
             to="/install"
@@ -205,7 +220,11 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
         </Region>
 
         {/* Back to the form, now that they've read it. */}
-        <section aria-labelledby="landing-start-title" className="rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8">
+        <section
+          id="landing-start"
+          data-chapter=""
+          aria-labelledby="landing-start-title"
+          className="scroll-mt-6 rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <HeartHandshake className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
