@@ -1,9 +1,13 @@
 // The community feed: posts, loves, comments, stats and the online heartbeat.
 // Field names match the table columns, as the old queries returned them;
 // the author sits under `public_profiles`, as the old join named it.
-import { apiClient } from "@/services/apiClient";
+import { ApiError, apiClient } from "@/services/apiClient";
 
 export type PostType = "milestone" | "milestone_share" | "support_given" | "goal_completed";
+
+/** The server refused a post or comment because the email isn't confirmed yet (#145). */
+export const needsConfirmedEmail = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 403 && String(error.detail).includes("Confirm your email");
 
 /** What the feed shows: day milestones and finished goals members shared (#185). */
 export const CELEBRATIONS: readonly PostType[] = ["milestone", "goal_completed"];

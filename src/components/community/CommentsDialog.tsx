@@ -16,6 +16,7 @@ import {
   addComment,
   COMMUNITY_POLL_MS,
   deleteComment,
+  needsConfirmedEmail,
   listComments,
 } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
@@ -69,9 +70,10 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
       });
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
+      const unconfirmed = needsConfirmedEmail(error);
       toast({
-        title: t(refused ? "community.notAllowed" : "common.error"),
-        description: errorMessage(error),
+        title: t(unconfirmed ? "community.confirmFirst" : refused ? "community.notAllowed" : "common.error"),
+        description: unconfirmed ? t("community.confirmFirstDesc") : errorMessage(error),
         variant: "destructive",
       });
     } finally {
