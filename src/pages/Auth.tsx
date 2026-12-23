@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { AlertCircle, CalendarCheck, Eye, EyeOff, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,6 +17,7 @@ import { setSessionInfo } from "@/hooks/useSessionManager";
 import type { TranslationKey } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/services/apiClient";
+import { getMyProfile } from "@/services/profileService";
 
 const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
   { icon: CalendarCheck, text: "auth.point.track" },
@@ -110,7 +112,7 @@ const Auth = () => {
   // Where RequireAuth was sending the visitor before it asked them to sign in.
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t } = useLanguage();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
 
   const validateEmail = (value: string) => {
     const trimmed = value.trim();
@@ -190,6 +192,36 @@ const Auth = () => {
     }
   };
 
+  // Google's button hands over a signed ID token (#168). A new account goes
+  // to onboarding; anyone else goes where they were headed.
+  const handleGoogle = async (credential: string) => {
+    setFormError(null);
+    setLoading(true);
+    try {
+      await signInWithGoogle(credential);
+      setSessionInfo(rememberMe);
+      const profile = await getMyProfile().catch(() => null);
+      if (profile && !profile.onboarding_completed) {
+        navigate("/onboarding", { replace: true });
+      } else {
+        toast({ title: t("auth.welcomeBack") });
+        navigate(returnTo, { replace: true });
+      }
+    } catch (error: unknown) {
+      if (!(error instanceof ApiError)) {
+        setFormError({ text: error instanceof TypeError ? "auth.offline" : "auth.somethingWrong" });
+      } else if (error.status === 409 && String(error.detail).includes("different Google account")) {
+        setFormError({ text: "auth.googleOtherAccount" });
+      } else if (error.status === 429) {
+        setFormError({ text: "auth.tooMany" });
+      } else {
+        setFormError({ text: "auth.googleFailed" });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-dvh w-full bg-gradient-calm">
       <div className="mx-auto grid min-h-dvh max-w-6xl gap-8 px-4 py-5 sm:py-6 lg:grid-cols-2 lg:gap-10 lg:py-8">
@@ -209,6 +241,8 @@ const Auth = () => {
               <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 {isLogin ? t("auth.signInHint") : t("auth.signUpHint")}
               </p>
+
+              <GoogleSignIn mode={isLogin ? "signin" : "signup"} onCredential={handleGoogle} />
 
               <form onSubmit={handleAuth} noValidate className="mt-6 space-y-5">
                 <div className="space-y-2">
@@ -406,7 +440,10 @@ const Auth = () => {
           />
           <div aria-hidden className="absolute inset-0 bg-background/10 dark:bg-background/80" />
           <div className="relative mt-auto space-y-8 p-10">
-            <img src="/illustrations/8.webp" alt="" className="h-28 w-28 rounded-full shadow-soft" decoding="async" />
+            {/* The Guru butterfly, as in the header and the app icon. */}
+            <span className="flex h-28 w-28 items-center justify-center rounded-full bg-card/90 shadow-soft">
+              <img src="/logos/logo.webp" alt="" className="h-16 w-16" decoding="async" />
+            </span>
             <p className="max-w-md font-alfa-slab text-display leading-tight text-foreground">{t("auth.tagline")}</p>
             <ul className="space-y-3">
               {POINTS.map(({ icon: Icon, text }) => (

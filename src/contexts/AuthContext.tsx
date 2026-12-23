@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { getValidSession, onSessionChange } from "@/services/apiClient";
 import {
   signIn as signInRequest,
+  signInWithGoogle as signInWithGoogleRequest,
   signOut as signOutRequest,
   signUp as signUpRequest,
   type AuthUser,
@@ -15,6 +16,7 @@ interface AuthContextValue {
   isModerator: boolean;
   signIn: (email: string, password: string) => Promise<AuthUser>;
   signUp: (email: string, password: string, pseudonym?: string) => Promise<AuthUser>;
+  signInWithGoogle: (credential: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 }
 
@@ -50,6 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session.user;
   }, []);
 
+  const signInWithGoogle = useCallback(async (credential: string) => {
+    const session = await signInWithGoogleRequest(credential);
+    setUser(session.user);
+    return session.user;
+  }, []);
+
   const signOut = useCallback(async () => {
     await signOutRequest();
     setUser(null);
@@ -64,9 +72,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isModerator: roles.includes("admin") || roles.includes("moderator"),
       signIn,
       signUp,
+      signInWithGoogle,
       signOut,
     };
-  }, [user, loading, signIn, signUp, signOut]);
+  }, [user, loading, signIn, signUp, signInWithGoogle, signOut]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -147,6 +147,13 @@ class Settings(BaseSettings):
     google_health_redirect_uri: str = ""
     health_token_key: str = ""
 
+    # Sign in with Google (#168; services/google_signin.py). The client ID of
+    # the "Web application" OAuth client the sign-in button uses; the frontend
+    # gets the same value as VITE_GOOGLE_CLIENT_ID. No secret is needed: the
+    # page sends Google's signed ID token and this checks its signature.
+    # /auth/google answers 503 while it's empty.
+    google_signin_client_id: str = ""
+
     @field_validator("opik_url", "opik_project_name", mode="before")
     @classmethod
     def _blank_opik_text_uses_default(cls, v: object, info) -> object:

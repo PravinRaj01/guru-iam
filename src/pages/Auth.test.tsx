@@ -6,7 +6,23 @@ import Auth from "./Auth";
 
 const signIn = vi.fn();
 const signUp = vi.fn();
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signIn, signUp }) }));
+const signInWithGoogle = vi.fn();
+const getMyProfile = vi.fn();
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signIn, signUp, signInWithGoogle }) }));
+vi.mock("@/services/profileService", () => ({ getMyProfile: () => getMyProfile() }));
+// Google's real button is an iframe from Google; this stand-in hands over a token.
+vi.mock("@/components/auth/GoogleSignIn", () => ({
+  GoogleSignIn: ({ onCredential }: { onCredential: (credential: string) => void }) => (
+    <button type="button" onClick={() => onCredential("google-id-token")}>
+      Continue with Google
+    </button>
+  ),
+}));
+const navigate = vi.fn();
+vi.mock("react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-router")>()),
+  useNavigate: () => navigate,
+}));
 vi.mock("@/services/authService", () => ({ auth: { getUser: async () => ({ data: { user: null }, error: null }) } }));
 vi.mock("@/hooks/useSessionManager", () => ({ setSessionInfo: vi.fn() }));
 
@@ -26,6 +42,26 @@ const fill = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("Auth", () => {
+  it("sends a new Google account to onboarding (#168)", async () => {
+    signInWithGoogle.mockResolvedValue({ id: "user-a" });
+    getMyProfile.mockResolvedValue({ onboarding_completed: false });
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/onboarding", { replace: true }));
+    expect(signInWithGoogle).toHaveBeenCalledWith("google-id-token");
+  });
+
+  it("says plainly when the email belongs to another Google account", async () => {
+    signInWithGoogle.mockRejectedValue(
+      new ApiError(409, "This email is linked to a different Google account.", "Conflict"),
+    );
+    renderWithApp(<Auth />, { path: "/auth", language: "ms" });
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(
+      await screen.findByText("E-mel ini dipautkan kepada akaun Google lain. Guna akaun itu, atau kata laluan anda."),
+    ).toBeInTheDocument();
+  });
+
   it("asks for the missing fields in plain words", () => {
     renderWithApp(<Auth />, { path: "/auth" });
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();

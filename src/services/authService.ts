@@ -37,6 +37,13 @@ export const signUp = async (
   return saveSession(response);
 };
 
+/** Signs in with the ID token from Google's button (#168). A new email gets
+ * an account, then onboarding. */
+export const signInWithGoogle = async (credential: string): Promise<Session> => {
+  const response = await apiClient.post<SessionResponse>("/auth/google", { credential }, { auth: false });
+  return saveSession(response);
+};
+
 export const signOut = async (): Promise<void> => {
   const session = getStoredSession();
   clearSession();
