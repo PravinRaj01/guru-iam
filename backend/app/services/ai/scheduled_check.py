@@ -3,8 +3,8 @@
 demand (proactive.py). When it finds enough risk, it opens a conversation
 with the coach's message and pushes a link to it.
 
-Replaces proactive-check-scheduled. As before: only users with a push
-subscription and `proactive_enabled`, nothing during quiet hours, the
+Replaces proactive-check-scheduled. As before: only users push can reach
+(now a browser subscription or a phone) and `proactive_enabled`, nothing during quiet hours, the
 frequency cooldowns, no new check-in while one is unanswered, a conversation
 titled "Recovery Coach Check-in" that opens on the coach's message, and the
 same notification titles. Changes:
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,7 +35,7 @@ from app.models.ai import UserAIModel
 from app.models.chat import ChatMessage, Conversation
 from app.models.notifications import Notification, PushSubscription
 from app.models.profile import Profile
-from app.services import llm_gateway, push, push_text, tracing
+from app.services import delivery, llm_gateway, push, push_text, tracing
 from app.services.ai import observability, own_model, proactive
 from app.services.ai.own_model import OwnModelError
 from app.services.llm_gateway import AIError, Completion, OwnModel
@@ -50,14 +50,13 @@ TITLE = "Recovery Coach Check-in"
 # 10 s, which leaves time to save and push.
 AT_ONCE = 5
 MODEL_SECONDS = 15.0
-PUSH_AT_ONCE = 10
 PREVIEW_CHARS = 100
 
 
 @dataclass
 class Candidate:
     profile: Profile
-    subscription: PushSubscription  # one per user (unique user_id)
+    recipient: delivery.Recipient  # a browser, phones, or both
     assessment: proactive.Assessment
     model: OwnModel | None = None
     model_error: OwnModelError | None = None
@@ -98,13 +97,24 @@ def preview(text: str) -> str:
 
 
 async def _candidates(db: AsyncSession, now: datetime, report: Report) -> list[Candidate]:
-    rows = await db.execute(
-        select(Profile, PushSubscription).join(
-            PushSubscription, PushSubscription.user_id == Profile.id
+    rows = (
+        await db.execute(
+            select(Profile, PushSubscription).outerjoin(
+                PushSubscription, PushSubscription.user_id == Profile.id
+            )
         )
-    )
+    ).all()
+    devices = await delivery.devices_by_user(db, (profile.id for profile, _ in rows))
     found: list[Candidate] = []
-    for profile, subscription in rows.all():
+    for profile, subscription in rows:
+        recipient = delivery.Recipient(
+            profile.id,
+            push.discreet(profile.notification_preferences),
+            subscription,
+            list(devices.get(profile.id, [])),
+        )
+        if not recipient.reachable:
+            continue
         prefs = Preferences.read(profile.notification_preferences)
         if not proactive.enabled(profile) or prefs.is_quiet(now.astimezone(prefs.zone).time()):
             continue
@@ -117,7 +127,7 @@ async def _candidates(db: AsyncSession, now: datetime, report: Report) -> list[C
             db, profile.id, profile, assessment, now
         ):
             continue
-        candidate = Candidate(profile, subscription, assessment)
+        candidate = Candidate(profile, recipient, assessment)
         row = await db.get(UserAIModel, profile.id)
         if row is not None:
             try:
@@ -258,7 +268,7 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     candidates = await _candidates(db, now, report)
     report.needed = len(candidates)
     # No connection is held while the models are busy. The profiles and
-    # subscriptions are detached first: a rollback in _save would expire them,
+    # subscriptions and phones are detached first: a rollback in _save would expire them,
     # and reading an expired attribute would mean a lazy load.
     db.expunge_all()
     await db.commit()
@@ -278,28 +288,12 @@ async def run(db: AsyncSession, now: datetime, *, dry_run: bool = False) -> Repo
     report.created = len(saved)
     report.without_model = sum(s.candidate.completion is None for s in saved)
 
-    slots = asyncio.Semaphore(PUSH_AT_ONCE)
-
-    async def send(s: Saved) -> push.PushResult:
-        async with slots:
-            try:
-                return await push.send(
-                    s.candidate.subscription,
-                    s.message,
-                    discreet=push.discreet(s.candidate.profile.notification_preferences),
-                )
-            except Exception:
-                logger.exception("Scheduled check-in push failed")
-                return push.PushResult(0, sent=False, gone=False)
-
-    results = await asyncio.gather(*(send(s) for s in saved))
-    gone = {s.candidate.subscription.id for s, r in zip(saved, results, strict=True) if r.gone}
-    report.sent = sum(r.sent for r in results)
-    report.gone = len(gone)
+    batch = await delivery.send([(s.candidate.recipient, s.message) for s in saved])
+    report.sent = batch.sent
+    report.gone = batch.gone
     # The check-in is saved either way: the dashboard shows it next time.
-    report.failed = len(results) - report.sent - report.gone
-    if gone:
-        await db.execute(delete(PushSubscription).where(PushSubscription.id.in_(gone)))
-        await db.commit()
+    report.failed = sum(o.failed for o in batch.outcomes)
+    await delivery.record(db, batch)
+    await db.commit()
     logger.info("Scheduled check-ins: %s", report)
     return report

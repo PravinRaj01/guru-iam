@@ -53,7 +53,7 @@ def test_a_milestone_in_tamil() -> None:
     [("en", "Reminder"), ("ms", "Peringatan"), ("ta", "நினைவூட்டல்")],
 )
 def test_discreet_mode_hides_the_text_in_the_members_language(lang: str, title: str) -> None:
-    hidden = push._lock_screen(daily_message(9, lang), discreet=True)
+    hidden = push.lock_screen(daily_message(9, lang), discreet=True)
     assert hidden["title"] == title
     assert hidden["body"] == push_text.DISCREET[lang][1]
     assert hidden["url"] == "/check-in"  # a tap still opens the right page

@@ -10,10 +10,10 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
-from sqlalchemy import exists, select
+from sqlalchemy import exists, or_, select
 
 from app.api.deps import DbSession, require_admin
-from app.models.notifications import PushSubscription
+from app.models.notifications import PushDevice, PushSubscription
 from app.models.profile import Profile
 from app.models.users import User
 from app.schemas.admin import (
@@ -26,7 +26,7 @@ from app.schemas.admin import (
     UserStats,
 )
 from app.schemas.push import PushSent
-from app.services import admin_stats, llm_gateway, push
+from app.services import admin_stats, delivery, llm_gateway, push
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,10 @@ def _require_push() -> None:
 async def push_users(_admin: AdminUser, db: DbSession) -> list[PushUser]:
     """Every user's pseudonym and whether they have notifications on, those
     with them first. Pseudonyms only, as the old panel showed."""
-    subscribed = exists().where(PushSubscription.user_id == Profile.id)
+    subscribed = or_(
+        exists().where(PushSubscription.user_id == Profile.id),
+        exists().where(PushDevice.user_id == Profile.id),
+    )
     rows = await db.execute(
         select(Profile.id, Profile.pseudonym, subscribed.label("subscribed")).order_by(
             subscribed.desc(), Profile.pseudonym
@@ -101,25 +104,23 @@ async def push_users(_admin: AdminUser, db: DbSession) -> list[PushUser]:
 
 @router.post("/push/test", response_model=PushSent)
 async def push_test(body: AdminTestPush, admin: AdminUser, db: DbSession) -> PushSent:
-    """The panel's fixed test message to one user's device."""
+    """The panel's fixed test message to one user's browser and phones."""
     _require_push()
-    subscription = await db.scalar(
-        select(PushSubscription).where(PushSubscription.user_id == body.user_id)
-    )
-    if subscription is None:
+    recipient = await delivery.recipient(db, body.user_id)
+    if not recipient.reachable:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That user hasn't turned on notifications.")
     message = push.notification(TEST_TITLE, TEST_BODY, "/settings", {"type": "admin_test"})
-    prefs = await db.scalar(
-        select(Profile.notification_preferences).where(Profile.id == body.user_id)
-    )
-    result = await push.deliver(db, subscription, message, discreet=push.discreet(prefs))
     await db.commit()
-    logger.info("Admin %s sent a test notification to %s: %s", admin.id, body.user_id, result)
-    if result.gone:
+    batch = await delivery.send([(recipient, message)])
+    await delivery.record(db, batch)
+    await db.commit()
+    outcome = batch.outcomes[0]
+    logger.info("Admin %s sent a test notification to %s: %s", admin.id, body.user_id, outcome)
+    if not outcome.sent and not outcome.failed:
         raise HTTPException(
             status.HTTP_410_GONE, "That user's subscription had expired, so it was removed."
         )
-    if not result.sent:
+    if not outcome.sent:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "The push service didn't accept the notification."
         )

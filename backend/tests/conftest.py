@@ -73,6 +73,7 @@ from sqlalchemy.pool import NullPool  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from main import app  # noqa: E402
 from tests.ai_fakes import fake_ai  # noqa: E402, F401  (fixture for AI tests)
+from tests.expo_fakes import expo  # noqa: E402, F401  (autouse: no test reaches Expo)
 from tests.own_model_fakes import endpoint  # noqa: E402, F401  (own-model fixture)
 from tests.push_fakes import service, vapid  # noqa: E402, F401  (push fixtures)
 

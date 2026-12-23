@@ -131,6 +131,10 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = ""
+    # Phones (services/expo_push.py; MOBILE_PLAN.md B1) need nothing to send.
+    # Once "enhanced push security" is on in the Expo project, every send must
+    # carry this access token (Sensitive).
+    expo_access_token: str = ""
 
     # Scheduled jobs (routers/cron.py): cron-job.org sends it as a bearer
     # token. The /cron routes answer 503 until it's set.

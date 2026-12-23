@@ -17,7 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.api.routers import cron as cron_routes
 from app.core.config import settings
 from app.services import scheduled_notifications as sn
-from tests.conftest import signup
+from tests.conftest import bearer, signup
+from tests.expo_fakes import FakeExpo, token
 from tests.push_fakes import API, Browser, FakePushService, subscribe
 
 KL = "Asia/Kuala_Lumpur"
@@ -41,6 +42,7 @@ async def only_this_tests_users(engine: AsyncEngine) -> None:
     """A run looks at everyone with a reminder on: start each test with none."""
     async with engine.begin() as conn:
         await conn.execute(text("DELETE FROM push_subscriptions"))
+        await conn.execute(text("DELETE FROM push_devices"))
         await conn.execute(text("DELETE FROM notification_deliveries"))
         await conn.execute(text("DELETE FROM notifications"))
         await conn.execute(text("UPDATE profiles SET notification_preferences = NULL"))
@@ -392,6 +394,56 @@ async def test_a_gone_subscription_is_deleted(
     assert left == 0
 
 
+async def test_a_reminder_reaches_a_phone_without_a_browser(
+    client, engine, push_ready: FakePushService, run_at, expo: FakeExpo
+) -> None:
+    me, _ = await member(
+        client,
+        engine,
+        {"daily_reminder": True, "daily_reminder_time": "11:00"},
+        streak=3,
+        subscribed=False,
+    )
+    phone = token()
+    response = await client.post(
+        f"{API}/push/devices", headers=bearer(me), json={"token": phone, "platform": "android"}
+    )
+    assert response.status_code == 204
+
+    report = await run_at("2026-12-18T03:10:00+00:00")
+
+    assert (report["sent"], report["failed"]) == (1, 0)
+    [message] = expo.received(phone)
+    assert message["title"] == "🌅 Daily Check-in Reminder"
+    assert message["data"] == {"type": "daily_reminder", "streak": 3, "url": "/check-in"}
+    assert message["channelId"] == "reminders"
+
+
+async def test_a_gone_phone_is_dropped_by_the_run(
+    client, engine, push_ready: FakePushService, run_at, expo: FakeExpo
+) -> None:
+    me, browser = await member(
+        client, engine, {"daily_reminder": True, "daily_reminder_time": "11:00"}
+    )
+    phone = token()
+    await client.post(
+        f"{API}/push/devices", headers=bearer(me), json={"token": phone, "platform": "android"}
+    )
+    expo.errors[phone] = "DeviceNotRegistered"
+
+    report = await run_at("2026-12-18T03:10:00+00:00")
+
+    # The browser took it, so it counts as sent and isn't given back.
+    assert (report["sent"], report["gone"], report["failed"]) == (1, 1, 0)
+    assert len(push_ready.received(browser)) == 1
+    async with engine.connect() as conn:
+        left = await conn.scalar(
+            text("SELECT count(*) FROM push_devices WHERE token = :t"), {"t": phone}
+        )
+    assert left == 0
+    assert await deliveries(engine, me) == ["daily_reminder:2026-12-18:11:00"]
+
+
 async def test_a_failed_push_is_tried_again_by_the_next_run(
     client, engine, push_ready: FakePushService, run_at
 ) -> None:
@@ -581,6 +633,8 @@ async def test_cleanup_deletes_only_what_nothing_reads(
         "login_attempts": 1,
         "refresh_tokens": 0,  # every chain here is younger than the 30-day window
         "email_tokens": 1,  # a link a few hours past expiry stays a day
+        "push_receipts": 0,
+        "push_devices_gone": 0,
     }
     assert await deliveries(engine, me) == ["recent"]
     assert [n["dedupe_key"] for n in await bell(engine, me)] == ["recent"]
