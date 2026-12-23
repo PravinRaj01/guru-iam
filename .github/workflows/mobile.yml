@@ -1,0 +1,37 @@
+name: Mobile
+
+# The Expo app in mobile/ and the shared package it uses. Native builds run on
+# EAS, not here.
+on:
+  pull_request:
+    paths: ["mobile/**", "packages/**", "package.json", "bun.lock", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main]
+    paths: ["mobile/**", "packages/**", "package.json", "bun.lock", ".github/workflows/mobile.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.2"
+      - name: Install
+        run: bun install --frozen-lockfile
+        working-directory: .
+      - name: Lint
+        run: bun run lint
+      - name: Type check
+        run: bun run typecheck
+      - name: Test
+        run: bun run test --ci
