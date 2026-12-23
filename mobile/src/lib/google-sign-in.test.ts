@@ -20,6 +20,8 @@ function fakeModule() {
     },
     isSuccessResponse: (r: Response) => r.type === "success",
     isNoSavedCredentialFoundResponse: (r: Response) => r.type === "noSavedCredentialFound",
+    isErrorWithCode: (e: unknown): e is { code: string } => typeof (e as { code?: unknown })?.code === "string",
+    statusCodes: { SIGN_IN_CANCELLED: "SIGN_IN_CANCELLED", PLAY_SERVICES_NOT_AVAILABLE: "PLAY_SERVICES_NOT_AVAILABLE" },
   };
 }
 
@@ -108,6 +110,16 @@ describe("google sign-in wrapper", () => {
 
     await expect(wrapper.getGoogleIdToken()).resolves.toBeNull();
     expect(google.GoogleOneTapSignIn.presentExplicitSignIn).not.toHaveBeenCalled();
+  });
+
+  it("also treats a thrown cancel as closing the dialog", async () => {
+    const google = fakeModule();
+    google.GoogleOneTapSignIn.createAccount.mockRejectedValueOnce(
+      Object.assign(new Error("[SIGN_IN_CANCELLED] closed"), { code: "SIGN_IN_CANCELLED" }),
+    );
+    const wrapper = load("android", google);
+
+    await expect(wrapper.getGoogleIdToken()).resolves.toBeNull();
   });
 
   it("passes on Google's refusal, for example without Play Services", async () => {

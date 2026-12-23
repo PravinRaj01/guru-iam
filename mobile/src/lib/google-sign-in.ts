@@ -5,7 +5,7 @@
 // The native half only exists in builds made after it was added. An older
 // development build still loads the new JavaScript from Metro, so the module is
 // loaded here inside a try: without it the Google button stays hidden instead of
-// the app crashing. iOS waits for its own client ID (MOBILE_PLAN.md §11).
+// the app crashing. iOS waits for its own client ID (MOBILE_PLAN.md B2).
 import { Platform } from "react-native";
 import type * as GoogleSignInModule from "react-native-nitro-google-signin";
 
@@ -39,13 +39,20 @@ export const googleSignInAvailable = google !== null;
  */
 export async function getGoogleIdToken(): Promise<string | null> {
   if (!google) throw new Error("Google sign-in isn't in this build.");
-  const { GoogleOneTapSignIn, isNoSavedCredentialFoundResponse, isSuccessResponse } = google;
-  await GoogleOneTapSignIn.checkPlayServices();
-  let response = await GoogleOneTapSignIn.signIn();
-  if (isNoSavedCredentialFoundResponse(response)) response = await GoogleOneTapSignIn.createAccount();
-  if (isNoSavedCredentialFoundResponse(response)) response = await GoogleOneTapSignIn.presentExplicitSignIn();
-  if (!isSuccessResponse(response)) return null;
-  return response.data.idToken;
+  const { GoogleOneTapSignIn, isErrorWithCode, isNoSavedCredentialFoundResponse, isSuccessResponse, statusCodes } = google;
+  try {
+    await GoogleOneTapSignIn.checkPlayServices();
+    let response = await GoogleOneTapSignIn.signIn();
+    if (isNoSavedCredentialFoundResponse(response)) response = await GoogleOneTapSignIn.createAccount();
+    if (isNoSavedCredentialFoundResponse(response)) response = await GoogleOneTapSignIn.presentExplicitSignIn();
+    if (!isSuccessResponse(response)) return null;
+    return response.data.idToken;
+  } catch (error) {
+    // Closing the dialog usually comes back as a "cancelled" response, but some
+    // Credential Manager paths reject with this code instead.
+    if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) return null;
+    throw error;
+  }
 }
 
 /**
