@@ -200,8 +200,10 @@ async def google_sign_in(
     if link is not None:
         user = await db.get(User, link.user_id)
         link.email = identity.email
+        if user is not None:
+            await _name_from_google(db, user, identity.first_name)
     else:
-        user = await _user_for_new_link(db, identity.email, now)
+        user = await _user_for_new_link(db, identity.email, now, identity.first_name)
         db.add(GoogleAccount(sub=identity.sub, user_id=user.id, email=identity.email))
         try:
             await db.flush()
@@ -224,7 +226,20 @@ async def google_sign_in(
     return session
 
 
-async def _user_for_new_link(db: DbSession, email: str, now: datetime) -> User:
+async def _name_from_google(db: DbSession, user: User, first_name: str | None) -> None:
+    """Gives an account Google created, still called "Anonymous", the Google
+    first name (#204). An account with a password signed up through the form,
+    so whatever name it has was the member's choice and stays."""
+    if not first_name or user.password_hash is not None:
+        return
+    profile = await db.get(Profile, user.id)
+    if profile is not None and (profile.pseudonym or "Anonymous") == "Anonymous":
+        profile.pseudonym = first_name
+
+
+async def _user_for_new_link(
+    db: DbSession, email: str, now: datetime, first_name: str | None = None
+) -> User:
     """The account a Google account not seen before belongs to: the one with
     its email, or a new one. The caller adds the link and commits."""
     user = await db.scalar(select(User).where(User.email == email).with_for_update())
@@ -240,8 +255,8 @@ async def _user_for_new_link(db: DbSession, email: str, now: datetime) -> User:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="This email was just registered. Please try again.",
             ) from exc
-        # A pseudonym, never the Google name: members choose what others see.
-        db.add(Profile(id=user.id, pseudonym="Anonymous"))
+        # The Google first name (#204); members can change it in Settings.
+        db.add(Profile(id=user.id, pseudonym=first_name or "Anonymous"))
         return user
 
     already = await db.scalar(select(GoogleAccount.sub).where(GoogleAccount.user_id == user.id))
