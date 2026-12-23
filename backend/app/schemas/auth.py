@@ -27,6 +27,11 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=PASSWORD_MAX)
 
 
+class GoogleSignInRequest(BaseModel):
+    # The ID token Google's sign-in button gives the page (#168).
+    credential: str = Field(min_length=1, max_length=4096)
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 
@@ -38,6 +43,8 @@ class UserRead(BaseModel):
     email: str
     roles: list[AppRole]
     created_at: datetime
+    # False for an account that only signs in with Google (#168).
+    has_password: bool = True
 
 
 class SessionResponse(BaseModel):

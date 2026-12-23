@@ -1,4 +1,5 @@
-"""/auth: signup, login, refresh, logout and the current user (MIGRATION_PLAN.md §4).
+"""/auth: signup, login, Google sign-in, refresh, logout and the current user
+(MIGRATION_PLAN.md §4, #168).
 
 Replaces Supabase Auth and the check-admin-status Edge Function. Sessions are
 a 15-minute access token plus a 30-day refresh token that rotates on every
@@ -14,6 +15,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, user_roles
+from app.core.config import settings
 from app.core.security import (
     create_access_token,
     hash_password,
@@ -26,15 +28,16 @@ from app.models.community import CommunityReaction
 from app.models.goals import GoalCompletion
 from app.models.notifications import NotificationDelivery
 from app.models.profile import Profile
-from app.models.users import RefreshToken, User
+from app.models.users import GoogleAccount, RefreshToken, User
 from app.schemas.auth import (
+    GoogleSignInRequest,
     LoginRequest,
     RefreshRequest,
     SessionResponse,
     SignupRequest,
     UserRead,
 )
-from app.services import login_throttle
+from app.services import google_signin, login_throttle
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -53,6 +56,10 @@ _INVALID_LOGIN = HTTPException(
 )
 _INVALID_REFRESH = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Please sign in again."
+)
+_INVALID_GOOGLE = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Google sign-in didn't work. Please try again.",
 )
 _TOO_MANY = HTTPException(
     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -86,7 +93,11 @@ async def _start_session(
 
 async def _user_read(db: DbSession, user: User) -> UserRead:
     return UserRead(
-        id=user.id, email=user.email, roles=await user_roles(db, user), created_at=user.created_at
+        id=user.id,
+        email=user.email,
+        roles=await user_roles(db, user),
+        created_at=user.created_at,
+        has_password=user.password_hash is not None,
     )
 
 
@@ -122,10 +133,11 @@ async def login(payload: LoginRequest, request: Request, db: DbSession) -> Sessi
         raise _TOO_MANY
 
     user = await db.scalar(select(User).where(User.email == payload.email))
-    valid, new_hash = verify_password(
-        payload.password, user.password_hash if user is not None else _DUMMY_HASH
-    )
-    succeeded = user is not None and user.is_active and valid
+    # A Google-only account has no password: check the dummy hash so it takes
+    # as long as any other refusal.
+    stored = user.password_hash if user is not None else None
+    valid, new_hash = verify_password(payload.password, stored or _DUMMY_HASH)
+    succeeded = user is not None and user.is_active and stored is not None and valid
     login_throttle.record(db, email=payload.email, ip=ip, succeeded=succeeded)
 
     if not succeeded:
@@ -139,6 +151,101 @@ async def login(payload: LoginRequest, request: Request, db: DbSession) -> Sessi
     session, _ = await _start_session(db, user, request)
     await db.commit()
     return session
+
+
+@router.post("/google", response_model=SessionResponse)
+async def google_sign_in(
+    payload: GoogleSignInRequest, request: Request, db: DbSession
+) -> SessionResponse:
+    """Signs in with the ID token from Google's button (#168): a linked
+    Google account signs in, a new email gets a confirmed account and then
+    onboarding, and an email that already has an account is linked to it."""
+    if not settings.google_signin_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google sign-in isn't set up.",
+        )
+    ip = login_throttle.client_ip(request)
+    # Before the token is checked there's no trustworthy email, so bad tokens
+    # count against the IP under a key of their own, never a real address.
+    bad_token_key = f"google:{ip}"
+    if await login_throttle.is_limited(db, email=bad_token_key, ip=ip):
+        raise _TOO_MANY
+
+    try:
+        identity = await google_signin.verify(payload.credential)
+    except google_signin.InvalidGoogleToken as exc:
+        login_throttle.record(db, email=bad_token_key, ip=ip, succeeded=False)
+        await db.commit()
+        raise _INVALID_GOOGLE from exc
+
+    now = datetime.now(UTC)
+    link = await db.get(GoogleAccount, identity.sub)
+    if link is not None:
+        user = await db.get(User, link.user_id)
+        link.email = identity.email
+    else:
+        user = await _user_for_new_link(db, identity.email, now)
+        db.add(GoogleAccount(sub=identity.sub, user_id=user.id, email=identity.email))
+        try:
+            await db.flush()
+        except IntegrityError as exc:  # the same account linked in another tab
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This Google account was just linked. Please try again.",
+            ) from exc
+
+    if user is None or not user.is_active:
+        login_throttle.record(db, email=identity.email, ip=ip, succeeded=False)
+        await db.commit()
+        raise _INVALID_GOOGLE
+
+    user.last_sign_in_at = now
+    login_throttle.record(db, email=identity.email, ip=ip, succeeded=True)
+    session, _ = await _start_session(db, user, request)
+    await db.commit()
+    return session
+
+
+async def _user_for_new_link(db: DbSession, email: str, now: datetime) -> User:
+    """The account a Google account not seen before belongs to: the one with
+    its email, or a new one. The caller adds the link and commits."""
+    user = await db.scalar(select(User).where(User.email == email).with_for_update())
+    if user is None:
+        # Google has verified the address, so the account starts confirmed.
+        user = User(email=email, password_hash=None, email_confirmed_at=now)
+        db.add(user)
+        try:
+            await db.flush()
+        except IntegrityError as exc:  # signed up with this email a moment ago
+            await db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This email was just registered. Please try again.",
+            ) from exc
+        # A pseudonym, never the Google name: members choose what others see.
+        db.add(Profile(id=user.id, pseudonym="Anonymous"))
+        return user
+
+    already = await db.scalar(select(GoogleAccount.sub).where(GoogleAccount.user_id == user.id))
+    if already is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This email is linked to a different Google account.",
+        )
+    if user.email_confirmed_at is None:
+        # Whoever registered this address never proved they own it, and
+        # Google just showed that this person does. The old password stops
+        # working and its sessions end, so a squatter can't stay signed in.
+        user.password_hash = None
+        await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        user.email_confirmed_at = now
+    return user
 
 
 @router.post("/refresh", response_model=SessionResponse)

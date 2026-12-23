@@ -1,0 +1,85 @@
+"""Checks the ID token Google's sign-in button gives the page (#168).
+
+The button (Google Identity Services) hands the page a JWT signed by Google.
+It's trusted only after checking the signature against Google's published
+keys, that it was issued for our client ID, by Google, hasn't expired, and
+that Google has verified the email. No client secret and no redirect.
+"""
+
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+import jwt
+
+from app.core.config import settings
+
+CERTS_URL = "https://www.googleapis.com/oauth2/v3/certs"
+ISSUERS = ("accounts.google.com", "https://accounts.google.com")
+# Google rotates its keys every few days and says how long to cache them;
+# an hour is well inside that, and a token signed with a newer key refetches.
+_CACHE_SECONDS = 3600
+
+_keys: dict[str, Any] = {}
+_fetched_at = 0.0
+
+
+class InvalidGoogleToken(Exception):
+    """Anything wrong with the token. The message is for logs, not callers."""
+
+
+@dataclass(frozen=True)
+class GoogleIdentity:
+    sub: str
+    email: str
+
+
+async def _fetch_keys() -> dict[str, Any]:
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.get(CERTS_URL)
+        response.raise_for_status()
+    return {key["kid"]: key for key in response.json()["keys"]}
+
+
+async def _key_for(kid: str) -> Any:
+    global _keys, _fetched_at
+    stale = time.monotonic() - _fetched_at > _CACHE_SECONDS
+    if stale or kid not in _keys:
+        try:
+            _keys = await _fetch_keys()
+        except (httpx.HTTPError, KeyError, ValueError) as exc:
+            raise InvalidGoogleToken(f"couldn't fetch Google's keys: {exc}") from exc
+        _fetched_at = time.monotonic()
+    if kid not in _keys:
+        raise InvalidGoogleToken("unknown signing key")
+    return jwt.PyJWK(_keys[kid]).key
+
+
+async def verify(token: str) -> GoogleIdentity:
+    """The Google account behind a sign-in button's ID token, or
+    InvalidGoogleToken."""
+    try:
+        header = jwt.get_unverified_header(token)
+    except jwt.PyJWTError as exc:
+        raise InvalidGoogleToken(f"not a JWT: {exc}") from exc
+    if header.get("alg") != "RS256" or not header.get("kid"):
+        raise InvalidGoogleToken("unexpected header")
+
+    key = await _key_for(header["kid"])
+    try:
+        claims = jwt.decode(
+            token,
+            key,
+            algorithms=["RS256"],
+            audience=settings.google_signin_client_id,
+            issuer=ISSUERS,
+            options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise InvalidGoogleToken(str(exc)) from exc
+
+    email = claims.get("email")
+    if not email or claims.get("email_verified") is not True:
+        raise InvalidGoogleToken("email missing or not verified by Google")
+    return GoogleIdentity(sub=str(claims["sub"]), email=str(email))

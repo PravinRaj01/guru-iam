@@ -17,7 +17,14 @@ from app.models.recovery import (
     Supporter,
     Trigger,
 )
-from app.models.users import AppRole, LoginAttempt, RefreshToken, User, UserRole
+from app.models.users import (
+    AppRole,
+    GoogleAccount,
+    LoginAttempt,
+    RefreshToken,
+    User,
+    UserRole,
+)
 from app.models.wearables import BiometricLog, HealthConnection
 
 __all__ = [
@@ -37,6 +44,7 @@ __all__ = [
     "CopingActivity",
     "Goal",
     "GoalCompletion",
+    "GoogleAccount",
     "JournalEntry",
     "LoginAttempt",
     "Motivation",

@@ -3,7 +3,8 @@
 `users` replaces Supabase's `auth.users`: same ids, so every copied row keeps
 its owner. `password_hash` holds the bcrypt hash copied from
 `auth.users.encrypted_password` until the user's next login rehashes it to
-argon2 (MIGRATION_PLAN.md §4).
+argon2 (MIGRATION_PLAN.md §4). It is empty for an account that only signs in
+with Google (#168); `google_accounts` links those.
 """
 
 import enum
@@ -34,12 +35,30 @@ class User(UUIDPk, Base):
     __tablename__ = "users"
 
     email: Mapped[str] = mapped_column(CITEXT, nullable=False, unique=True)
-    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(Text)
     email_confirmed_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     last_sign_in_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     created_at: Mapped[datetime] = created_at_required()
     updated_at: Mapped[datetime] = updated_at_required()
+
+
+class GoogleAccount(Base):
+    """A Google account linked to a user (#168), one to one. `sub` is Google's
+    id for the account and never changes; the email can, so it is kept only
+    as a note of what Google said at the last sign-in."""
+
+    __tablename__ = "google_accounts"
+
+    sub: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    email: Mapped[str] = mapped_column(CITEXT, nullable=False)
+    created_at: Mapped[datetime] = created_at_required()
 
 
 class RefreshToken(UUIDPk, Base):
