@@ -1,0 +1,20 @@
+{
+  // The shared package is checked on its own, strictly, because the phone app
+  // (strict by default) compiles it too. "DOM" is only here for the fetch,
+  // URLSearchParams, FormData and AbortSignal types, which React Native also
+  // provides; the lint rule in eslint.config.js keeps window, document,
+  // localStorage and navigator out.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "scripts"]
+}
