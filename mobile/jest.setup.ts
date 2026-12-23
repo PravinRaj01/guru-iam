@@ -1,5 +1,8 @@
 // Native modules that have no JavaScript fallback in Jest.
 
+// React Native's FormData, not Node's: on a phone an upload is { uri, name, type }.
+globalThis.FormData = require("react-native/Libraries/Network/FormData").default;
+
 // SecureStore keeps values in memory, with the same synchronous calls.
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();
@@ -23,7 +26,7 @@ beforeEach(() => {
 // Navigation: screens call router and Link; the tests check what they asked for.
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), setParams: jest.fn() },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock("expo-router/react-navigation", () => ({
@@ -40,8 +43,57 @@ jest.mock("@expo/ui/community/datetime-picker", () => ({ DateTimePicker: () => n
 // Haptics do nothing in tests; the saved query cache lives in memory.
 jest.mock("expo-haptics", () => ({
   impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
   ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
 }));
+
+// Keeping the screen on: tests check it was asked for while a guide runs.
+jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
+
+// Speech: spoken text is kept on __spoken; a test ends it with __finish().
+jest.mock("expo-speech", () => {
+  const spoken: { text: string; options?: { onDone?: () => void; onError?: (e: Error) => void } }[] = [];
+  return {
+    __spoken: spoken,
+    __finish: () => spoken.splice(0).forEach((s) => s.options?.onDone?.()),
+    maxSpeechInputLength: 4000,
+    speak: jest.fn((text: string, options?: { onDone?: () => void }) => void spoken.push({ text, options })),
+    stop: jest.fn(async () => void spoken.splice(0)),
+  };
+});
+
+// The recorder: permission and the saved file are whatever a test sets on __state.
+jest.mock("expo-audio", () => {
+  const fresh = () => ({ granted: true, recording: false, uri: "file:///cache/voice.m4a" as string | null });
+  const state = fresh();
+  const recorder = {
+    prepareToRecordAsync: jest.fn(async () => {}),
+    record: jest.fn(() => {
+      state.recording = true;
+    }),
+    stop: jest.fn(async () => {
+      state.recording = false;
+    }),
+    get uri() {
+      return state.uri;
+    },
+  };
+  return {
+    __state: state,
+    __reset: () => Object.assign(state, fresh()),
+    RecordingPresets: { HIGH_QUALITY: { extension: ".m4a", numberOfChannels: 2, bitRate: 128000 } },
+    useAudioRecorder: () => recorder,
+    useAudioRecorderState: () => ({ isRecording: state.recording, durationMillis: 0 }),
+    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: state.granted, status: state.granted ? "granted" : "denied" })),
+    setAudioModeAsync: jest.fn(async () => {}),
+  };
+});
+
+beforeEach(() => {
+  (jest.requireMock("expo-audio") as { __reset: () => void }).__reset();
+  (jest.requireMock("expo-speech") as { __spoken: unknown[] }).__spoken.splice(0);
+});
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );

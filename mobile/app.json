@@ -43,6 +43,12 @@
           "icon": "./assets/images/notification-icon.png",
           "color": "#157979"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Guru to use the microphone for voice notes in your journal."
+        }
       ]
     ],
     "experiments": {

@@ -18,3 +18,9 @@ export function tapSaved(): void {
   if (reduceMotion) return;
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
+
+/** The system's success pattern, for a goal reached. */
+export function tapSuccess(): void {
+  if (reduceMotion) return;
+  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+}
