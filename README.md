@@ -1,40 +1,166 @@
-# guru. - AI-Powered Recovery Companion
+<p align="center">
+  <a href="https://guru-iam.vercel.app">
+    <img src="public/pwa-512x512.png" alt="The Guru logo: a teal and blue butterfly around a white ring" width="160">
+  </a>
+</p>
 
-> 🏆 **Commit To Change Hackathon Entry** | Health, Fitness & Wellness Track + Best Use of Opik
+<h1 align="center">guru.</h1>
 
-An AI-powered sobriety tracking and mental wellness application that helps users build sustainable recovery habits through intelligent coaching, mood tracking, and community support.
+**A recovery companion for people quitting alcohol, smoking, drugs, gambling, gaming, pornography or another habit: daily check-ins, a journal, goals, coping tools, a peer community and an AI coach that works in English, Malay and Tamil.**
 
-🔗 **Live App**: [https://guru-iam.vercel.app/](https://guru-iam.vercel.app/)
+<p align="center">
+  <a href="https://guru-iam.vercel.app"><strong>guru-iam.vercel.app</strong></a>
+</p>
 
-Guru was called "I Am Sober" until December 2026.
+| | |
+| --- | --- |
+| **App** | [guru-iam.vercel.app](https://guru-iam.vercel.app) (installable as a PWA) |
+| **API** | `https://guru-iam-api.vercel.app/api/v1` |
+| **Frontend** | React 19, TypeScript, Vite 7, Tailwind 4, Bun |
+| **Backend** | FastAPI (async), SQLAlchemy 2, Neon Postgres, Vercel |
 
----
-
-## 🎯 Problem Statement
-
-Addiction recovery is a challenging journey that requires consistent support, self-awareness, and accountability. Traditional recovery apps offer basic tracking but lack:
-
-- **Personalized AI guidance** that adapts to individual patterns
-- **Proactive interventions** when users show signs of struggle
-- **Holistic wellness integration** connecting mental and physical health data
-- **Real-time observability** to ensure AI interactions are safe and effective
-
-## 💡 Solution
-
-'guru.' is a fully agentic AI recovery companion that:
-
-1. **Tracks sobriety** with gamification (XP, levels, streaks, achievements)
-2. **Provides 24/7 AI coaching** using a ReAct (Reasoning + Acting) agent architecture
-3. **Detects mood patterns** and triggers through journal sentiment analysis
-4. **Offers proactive interventions** based on behavioral signals
-5. **Integrates wearable data** for holistic health monitoring
-6. **Ensures AI safety** with crisis detection and escalation protocols
+Guru was called "I Am Sober" until December 2026. It started on Supabase and now runs on its own FastAPI backend; [`MIGRATION_LOG.md`](MIGRATION_LOG.md) records what moved and what changed for members.
 
 ---
 
-## 🤖 AI Agent Architecture
+## Contents
 
-The AI coach runs in the FastAPI backend at `POST /api/v1/ai/chat` ([`backend/app/api/routers/coach.py`](backend/app/api/routers/coach.py)). The page sends only the new message. The server loads the conversation's last 10 messages itself, runs four layers, and saves both turns in one transaction.
+- [Features](#features)
+- [Using the app](#using-the-app)
+- [How it works](#how-it-works)
+  - [Architecture](#architecture)
+  - [Sign-in and sessions](#sign-in-and-sessions)
+  - [The AI coach](#the-ai-coach)
+  - [Reminders and check-ins from the coach](#reminders-and-check-ins-from-the-coach)
+  - [AI observability](#ai-observability)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+  - [Frontend](#frontend)
+  - [Backend](#backend)
+  - [Environment variables](#environment-variables)
+  - [Tests](#tests)
+- [Deployment](#deployment)
+- [Project structure](#project-structure)
+- [Security and privacy](#security-and-privacy)
+- [Limitations](#limitations)
+- [Background and credits](#background-and-credits)
+- [License](#license)
+
+---
+
+## Features
+
+| Area | What it does |
+| --- | --- |
+| **Sober-days counter** | The day count is the centre of the home page, with the next milestone, a share button and an "I relapsed" button that resets the count everywhere. |
+| **Daily check-in** | Mood, urge intensity and a note. The home page's week strip shows which days have one. |
+| **Journal** | Private entries with mood, plus AI sentiment and trigger analysis on request. |
+| **Goals** | Personal goals with progress, AI-suggested goals, and an opt-in post to the community when one is finished. |
+| **Coping tools** | Guided breathing, generated meditations and coping strategies; each finished exercise is logged. |
+| **Progress** | Mood, urges, sleep, resting heart rate and steps over time. |
+| **Achievements** | XP, levels and badges awarded on the server, so the coach and the pages award them the same way. |
+| **Wearables** | Fitbit and other devices through the Google Health API, with separate consent before the coach may read the data. |
+| **AI coach** | A chat coach that reads and updates the member's own data with tools, replies in their language, accepts voice notes, and handles crisis messages without needing a model. Members can plug in their own model key. |
+| **Community** | Pseudonymous posts, milestone and goal shares, loves and comments, an online count, and AI moderation before anything is saved. |
+| **Notifications** | A bell in the top bar plus optional web push for the daily reminder, weekly report, milestone alerts and the coach's check-ins, with quiet hours and a discreet mode. |
+| **Languages** | English, Malay and Tamil across the app, the coach and push notifications. |
+| **Sign-in** | Email and password, or Google. |
+| **Admin** | User and AI usage stats, AI analytics, error logs and intervention history under `/admin`. |
+| **Look** | Light, dark or the device setting, built-in backgrounds, and a phone layout with a floating bottom bar. |
+
+## Using the app
+
+| Address | What you get |
+| --- | --- |
+| `/auth` | Sign in or create an account |
+| `/onboarding` | First-run setup: what you're recovering from and since when |
+| `/` | Home: the counter, today's plan, the week and recent activity |
+| `/check-in`, `/journal`, `/goals`, `/coping` | The Recovery section |
+| `/progress`, `/achievements`, `/wearables` | The Progress section |
+| `/ai-agent` | The coach |
+| `/community` | The community feed |
+| `/settings` | Profile, appearance, reminders, coach, sharing, AI model and account |
+| `/install` | How to install the app on a phone |
+| `/admin` | The admin panel (admins only) |
+
+On a phone the five sections sit in a bottom bar, icons only unless the member turns names on in **Settings → Appearance**.
+
+## How it works
+
+### Architecture
+
+```mermaid
+flowchart LR
+  B["Member's browser<br/>React PWA"]
+
+  subgraph Vercel
+    FE["guru-iam<br/>static build"]
+    BE["guru-iam-api<br/>FastAPI · region sin1"]
+  end
+
+  DB[("Neon Postgres<br/>ap-southeast-1")]
+  LLM["Groq · Gemini · SEA-LION"]
+  GH["Google Health API"]
+  GS["Google sign-in keys"]
+  PS["Web push services"]
+  CJ["cron-job.org"]
+  OP["Opik<br/>optional traces"]
+
+  B --> FE
+  B -- "REST, JWT" --> BE
+  BE --> DB
+  BE --> LLM
+  BE --> GH
+  BE --> GS
+  BE --> PS
+  CJ -- "CRON_SECRET" --> BE
+  BE -.-> OP
+```
+
+| Piece | Runs in | Job |
+| --- | --- | --- |
+| `src/` | Browser | The React app: pages, the coach chat, the bell and the service worker for push. |
+| `public/sw-push.js` | Service worker | Shows push notifications and opens the right page when one is tapped. |
+| `backend/main.py`, `backend/app/api/routers/` | Vercel Function | One router per area: `auth`, `profiles`, `recovery`, `goals`, `journal`, `wearables`, `chat`, `coach`, `ai`, `community`, `notifications`, `push`, `admin`, `cron`. All under `/api/v1`. |
+| `backend/app/services/` | Vercel Function | The work behind the routes: achievements, the coach, push encryption, scheduled notifications, moderation, Google Health. |
+| `backend/alembic/` | Run by hand | Schema migrations, starting from a baseline of the Supabase schema. |
+| cron-job.org | External | Calls the `/cron/*` routes on a schedule. Vercel Hobby crons run at most daily, and reminders need more often. |
+
+Live updates (the community feed, comments, the admin panel) come from React Query polling, refetch on focus and invalidation after the member's own writes. Serverless functions can't hold long-lived connections, and a few seconds' delay is fine here.
+
+### Sign-in and sessions
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant G as Google
+  participant A as API
+  participant D as Postgres
+
+  alt Email and password
+    B->>A: POST /auth/login
+    A->>D: check argon2 hash, rate limit
+  else Google
+    B->>G: Google's button
+    G-->>B: signed ID token
+    B->>A: POST /auth/google
+    A->>G: Google's public keys (cached)
+    A->>D: find or link the account
+  end
+  A-->>B: 15-minute access token + 30-day refresh token
+  B->>A: POST /auth/refresh when the access token runs out
+  A->>D: rotate the refresh token
+```
+
+- Passwords are hashed with argon2. Hashes copied from Supabase (bcrypt) still verify and are rehashed on the next login, so members kept their passwords.
+- Refresh tokens rotate on every use and only their SHA-256 hash is stored. A rotated-away token coming back is treated as stolen and ends every session of that user.
+- Login, sign-up and Google sign-in are rate-limited per email and per IP, in Postgres, because Vercel instances share no memory.
+- Google sign-in checks the token's signature, audience, issuer, expiry and verified email. A new email gets an account with the pseudonym "Anonymous" and goes to onboarding. An existing email is linked; if that account was never confirmed, it loses its password and sessions, so someone who registered an address they don't own can't stay in.
+- Every user-owned query filters on the signed-in user, and the tests check that one member can't read or change another's rows. This replaces the 66 row-level security policies Supabase had.
+
+### The AI coach
+
+The coach runs at `POST /api/v1/ai/chat` ([`backend/app/api/routers/coach.py`](backend/app/api/routers/coach.py)) The page sends only the new message. The server loads the conversation's last 10 messages itself, runs four layers, and saves both turns in one transaction.
 
 ```mermaid
 flowchart TD
@@ -50,254 +176,218 @@ flowchart TD
 ```
 
 | Layer | What it does | Why |
-|-------|--------------|-----|
-| **0. Safety** | Matches crisis phrases in English, Malay and Tamil. A match skips the router, logs one `ai_interventions` row and puts checked crisis lines under the reply. | It needs no model, so a crisis gets the lines even when no AI provider is set up. |
-| **1. Router** | A small model labels the message data, action, support, chat or all. When one route's keywords clearly match, the keywords decide and no model is called; they also take over when the model fails. | Each route offers only the tools it needs (data 9, action 13, support 5, chat none), which keeps prompts small. |
-| **2. Language** | A Malay or Tamil profile setting wins. Otherwise Tamil script, or whole-word Malay or Tanglish keywords, decide. Tamil typed in Latin letters gets a Tanglish reply, not Tamil script. | Malay and Tamil go to SEA-LION, which is trained on Southeast Asian languages. |
-| **3. Agent** | Chat turns make one call with no tools. Other routes run a tool loop: at most 4 steps, repeated calls cached, a tool that fails twice switched off, then one call without tools for the reply. | Cost and time stay bounded inside Vercel's 60 s limit. |
+| --- | --- | --- |
+| **0. Safety** | Matches crisis phrases in English, Malay and Tamil. A match skips the router, logs one `ai_interventions` row and puts checked crisis lines under the reply. | It needs no model, so a crisis gets the lines even when no AI provider answers. |
+| **1. Router** | A small model labels the message data, action, support, chat or all. When one route's keywords clearly match, the keywords decide and no model is called; they also take over when the model fails. | Each route offers only the tools it needs, which keeps prompts small. |
+| **2. Language** | A Malay or Tamil profile setting wins. Otherwise Tamil script, or whole-word Malay or Tanglish keywords, decide. Tamil typed in Latin letters gets a Tanglish reply. | Malay and Tamil go to SEA-LION, which is trained on Southeast Asian languages. |
+| **3. Agent** | Chat turns make one call with no tools. Other routes run a tool loop: at most 4 steps, repeated calls cached, a tool that fails twice switched off, then one call without tools for the reply. | Cost and time stay inside Vercel's 60 s limit. |
 
-### Models
-
-Each chain is a setting, tried in order. A model that errors, times out or reaches its free-tier limit hands the request to the next one. If every model fails, the reply is built in code: the tool results, coping steps on a support turn, or a line saying what couldn't be done.
-
-The free tiers are shared by everyone using the app. Groq allows 100 requests a day and 8,000 tokens a minute per model, and Gemini 3.5 Flash Lite 15 requests a minute (their own limits, seen 2026-12-17). A coach question about the user's data takes two gpt-oss-120b requests, so after about 50 of those in a day the coach answers on gpt-oss-20b and then Gemini, which in the evals took 8 to 9 s a turn instead of about 2 s. Anyone can avoid the shared limits with their own model (Settings → AI model).
+**Models.** Each use has a chain of `provider:model` entries, set by environment variable and tried in order. A model that errors, times out or hits its free-tier limit hands over to the next. If every model fails, the reply is built in code from the tool results or coping steps.
 
 | Use | Setting | Default chain |
-|-----|---------|---------------|
+| --- | --- | --- |
 | Router | `AI_CHAIN_ROUTER` | Groq gpt-oss-20b → Gemini 3.5 Flash Lite → keyword heuristic |
 | Tools, English | `AI_CHAIN_TOOLS_EN` | Groq gpt-oss-120b → Groq gpt-oss-20b → Gemini 3.5 Flash Lite |
 | Chat, English | `AI_CHAIN_CHAT_EN` | Groq gpt-oss-20b → Gemini 3.5 Flash Lite |
 | Tools, Malay and Tamil | `AI_CHAIN_TOOLS_REGIONAL` | Qwen SEA-LION v4.5 27B → Groq gpt-oss-120b → Gemini 3.5 Flash Lite |
 | Chat, Malay and Tamil | `AI_CHAIN_CHAT_REGIONAL` | Qwen SEA-LION v4.5 27B → Gemma SEA-LION v4 27B → Gemini 3.5 Flash Lite |
 
-The keys are `GROQ_API_KEY`, `GOOGLE_API_KEY` and `SEALION_API_KEY`. The full list of chains, including the ones for the smaller AI features, is in [`AI_PLAN.md`](AI_PLAN.md) §7.
+The free tiers are shared by everyone using the app, so a member can add their own model key in **Settings → AI model**; it's encrypted at rest. The smaller AI features (journal sentiment, meditations, moderation, voice transcription) have chains of their own, listed in [`AI_PLAN.md`](AI_PLAN.md) §7.
 
-### 25 Agent Tools
+**Tools (25).**
 
 | Kind | Tools | How they behave |
-|------|-------|-----------------|
-| **Read (10)** | `get_user_progress`, `get_recent_moods`, `get_active_goals`, `get_recent_journal_entries`, `get_biometric_data`, `get_conversation_context`, `analyze_mood_trend`, `fetch_wearable_insights`, `summarize_weekly_progress`, `generate_relapse_prevention_plan` | Read only the signed-in user's rows. |
-| **Write (7)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry` | Use the same services as the app's pages, so achievements are awarded the same way. An edit runs straight away only when the user wrote the new text. |
-| **Delete (2)** | `delete_goal`, `delete_journal_entry` | Never run on the first turn (see below). |
-| **Support (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `log_intervention`, `get_community_support_matches` | Peer matches only suggest people who already post in the community under a pseudonym. |
+| --- | --- | --- |
+| **Read (10)** | `get_user_progress`, `get_recent_moods`, `get_active_goals`, `get_recent_journal_entries`, `get_biometric_data`, `get_conversation_context`, `analyze_mood_trend`, `fetch_wearable_insights`, `summarize_weekly_progress`, `generate_relapse_prevention_plan` | Read only the signed-in member's rows. |
+| **Write (7)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry` | Use the same services as the pages. An edit runs straight away only when the member wrote the new text. |
+| **Delete (2)** | `delete_goal`, `delete_journal_entry` | Never run on the first turn. |
+| **Support (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `log_intervention`, `get_community_support_matches` | Peer matches only suggest people who already post under a pseudonym. |
 | **Other (1)** | `schedule_reminder` | Says that reminders can't be set from chat yet. |
 
-### Safety Features
+**Safety.**
 
-- **Crisis lines:** Befrienders KL (24 hours), Talian HEAL, 999 in Malaysia, 988 in the US and findahelpline.com elsewhere. The app adds the numbers; the model is told never to write numbers itself.
-- **Confirmation on the server:** a delete, or an edit whose new text the user didn't write, is saved as a pending action on the coach's reply. Only a plain yes on the next message runs it, and the server first checks again that the item belongs to the user. If the coach asked about that exact item in its own words, the user's yes counts as the confirmation.
-- **Ownership:** every tool filters on the signed-in user, so chat can't read or change anyone else's rows.
-- **Input and output:** messages are cleaned before use, emails and phone numbers are removed before any model call, and tool names or traces are stripped from replies.
-- **Limits:** 10 messages a minute and 200 a day per user.
+- Crisis lines: Befrienders KL (24 hours), Talian HEAL, 999 in Malaysia, 988 in the US and findahelpline.com elsewhere. The app adds the numbers; the model is told never to write numbers itself.
+- A delete, or an edit whose new text the member didn't write, is saved as a pending action. Only a plain yes on the next message runs it, after the server checks again that the item belongs to the member.
+- Emails and phone numbers are removed before any model call, and tool names or traces are stripped from replies.
+- Limits: 10 messages a minute and 200 a day per member.
 
----
+### Reminders and check-ins from the coach
 
-## 🔔 Proactive Intervention System
+| cron-job.org job | Schedule | Route | What it does |
+| --- | --- | --- | --- |
+| Notifications | `*/15 * * * *` | `POST /cron/notifications` | Sends the daily reminder, weekly report and milestone alerts chosen for the last 30 minutes, in each member's timezone and language. |
+| Proactive check | `0 */4 * * *` | `POST /cron/proactive-check` | For members with push on and coach check-ins allowed, looks for signs of a hard time (missed check-ins, falling mood, strong urges, poor sleep, a recent relapse) and opens a coach conversation with a check-in. |
+| Cleanup | `30 3 * * *` | `POST /cron/cleanup` | Removes old delivery rows, presence rows, login attempts and expired refresh-token chains. |
 
-4 scheduled cron jobs run 24/7 to provide proactive support:
+Every job sends `Authorization: Bearer <CRON_SECRET>`. Each reminder appears in the bell for everyone and as a push for members who turned push on. A run covers the last 30 minutes while running every 15, so one failed run is made up by the next, and `notification_deliveries` stops anything going out twice. Quiet hours skip a reminder, and discreet mode (on by default) hides the text on the lock screen.
 
-| Job | Schedule | Purpose |
-|-----|----------|---------|
-| Daily Reminder | Hourly (timezone-aware) | Morning motivation |
-| Weekly Report | Daily 10 AM UTC | Progress summary |
-| Milestone Alert | Daily 6 AM UTC | Celebrate 1/7/30/90/365 days |
-| **Proactive AI Check** | Every 4 hours | Adaptive risk detection |
+### AI observability
 
-### Adaptive Risk Signals
+Every AI call writes a row to `ai_observability_logs`: the function, the `provider:model` that answered and any that failed before it, tokens, response time, tools called, the router's choice next to what the keyword heuristic would have picked, interventions and errors. The admin panel and `/ai-observability` chart these. When `OPIK_ENABLED` is on, calls are also traced to Opik; message text is only sent there when `OPIK_INCLUDE_TEXT` is true.
 
-- Missed check-ins (2+ days)
-- Declining mood trend
-- High urge intensity (≥7)
-- Recent relapse (30 days)
-- Multiple relapses (90 days) → **CRITICAL**
-- Journal sentiment decline
-- Poor sleep / High stress from wearables
+## Tech stack
 
----
+| Layer | Choice | Why |
+| --- | --- | --- |
+| UI | React 19, TypeScript, react-router 7 | Typed components and the current router. |
+| Styling | Tailwind 4, shadcn/ui on Radix | Accessible primitives with one set of design tokens for light and dark. |
+| Data | TanStack Query 5 | Caching, polling and invalidation replace Supabase Realtime. |
+| Build | Vite 7, Bun, `vite-plugin-pwa` | Fast builds and an installable app with a push service worker. |
+| Charts | Recharts | The Progress page and admin charts. |
+| API | FastAPI, Pydantic 2 | Async handlers with typed request and response models. |
+| Database | Neon Postgres, SQLAlchemy 2 async, Alembic | Serverless Postgres in Singapore next to Vercel `sin1`, with versioned migrations. |
+| Auth | PyJWT, pwdlib (argon2 + bcrypt) | Own sessions; bcrypt hashes from Supabase still verify. |
+| AI | Groq, Google Gemini, SEA-LION | Free tiers with fallbacks, and SEA-LION for Malay and Tamil. |
+| Push | Web Push with VAPID, `http_ece` | Standard browser push without a third-party service. |
+| Hosting | Vercel (two projects), cron-job.org | Static frontend and Python functions; external cron for runs more often than daily. |
+| CI | GitHub Actions | Lint, type check, tests and build for both halves on every push. |
 
-## 📊 Opik Integration for Observability
+## Getting started
 
-### What We Track
+Requirements: [Bun](https://bun.sh), Python 3.12, and a Postgres for the backend tests (a local one is easiest).
 
-Every AI interaction is logged to the `ai_observability_logs` table with:
-
-| Metric | Description |
-|--------|-------------|
-| `function_name` | Which AI function was called |
-| `model_used` | `provider:model` that answered, for example `groq:openai/gpt-oss-120b` |
-| `fallback_from` | Models that failed before the one that answered |
-| `input_tokens` / `output_tokens` | Token usage for cost analysis |
-| `response_time_ms` | Latency monitoring |
-| `intervention_triggered` | Whether proactive support was activated |
-| `intervention_type` | Type of intervention (crisis, pattern, relapse, sentiment, etc.) |
-| `tools_called` | JSON array of tools the agent selected |
-| `router_category` | Intent classification (data/action/support/chat/all) |
-| `router_heuristic` | What the keyword heuristic would have chosen, to spot router mistakes |
-| `error_message` | Error tracking for debugging |
-
-### Observability Dashboard
-
-The `/ai-observability` page provides:
-
-- **Real-time metrics**: Response times, success rates, token usage
-- **Agent performance**: Tool selection accuracy, multi-step reasoning patterns
-- **Safety monitoring**: Crisis escalation tracking, intervention effectiveness
-- **Cost analysis**: Token consumption trends by function and model
-- **Intervention analytics**: Types breakdown (critical_outreach, recent_relapse, etc.)
-
-### Evaluation Criteria Alignment
-
-| Opik Criterion | Our Implementation |
-|----------------|-------------------|
-| Experiment tracking | All AI calls logged with timestamps, models, and parameters |
-| Model performance | Response time, token usage, error rates tracked |
-| Data-driven insights | Dashboard shows patterns, allows filtering by date/function |
-| Safety evaluation | Crisis detection rates, false positive tracking |
-
----
-
-## ✨ Features
-
-### Core Recovery Tools
-
-- **Sobriety Counter**: Real-time tracking with persistent storage
-- **Daily Check-ins**: Mood, urge intensity, and notes logging
-- **Goal Setting**: AI-suggested goals with progress tracking
-- **Journal**: Private entries with AI sentiment analysis
-- **Achievements**: Gamified milestones with XP and levels
-
-### AI-Powered Features
-
-- **24/7 AI Coach**: Conversational agent with tool-augmented reasoning
-- **Mood Pattern Detection**: Automated trend analysis
-- **Trigger Detection**: AI analysis of journal entries
-- **Personalized Coping Strategies**: Context-aware recommendations
-- **Guided Meditations**: AI-generated relaxation scripts
-- **Proactive Interventions**: Outreach based on behavioral signals
-
-### Community & Support
-
-- **Anonymous Milestone Sharing**: Celebrate achievements safely
-- **Reactions & Comments**: Peer support system
-- **Online Member Count**: Real-time community presence
-
-### Health Integration
-
-- **Wearable Data**: Fitbit integration for biometrics
-- **Sleep Analysis**: Sleep quality correlation with mood
-- **Stress Monitoring**: Heart rate variability tracking
-
----
-
-## 🛠 Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui |
-| **State** | TanStack React Query |
-| **Backend** | Supabase (PostgreSQL, Auth, Edge Functions, Storage, Cron) |
-| **AI Models** | Groq (gpt-oss-20b and 120b, Whisper), Gemini 3.5 Flash Lite, SEA-LION (Qwen v4.5 and Gemma v4) |
-| **Push** | Web Push API with VAPID, Service Workers |
-| **Charts** | Recharts, Chart.js |
-| **PWA** | Vite PWA Plugin with offline support |
-| **i18n** | Custom context with English, Malay, Tamil |
-
----
-
-## 📂 23 Edge Functions
-
-- **AI Coach**: `chat-with-ai`, kept for reference; the coach now runs in the API at `POST /api/v1/ai/chat`
-- **Proactive**: `proactive-check`, `proactive-check-scheduled`
-- **Notifications**: `send-daily-reminder`, `send-weekly-report`, `send-milestone-alert`, `send-push-notification`
-- **Analysis**: `analyze-journal-sentiment`, `detect-mood-patterns`, `detect-triggers`, `analyze-biometrics`
-- **Generation**: `generate-meditation`, `generate-motivation`, `suggest-coping-strategies`, `suggest-recovery-goals`
-- **Integrations**: `fitbit-auth`, `transcribe-audio`, `moderate-content`
-- **Admin**: `check-admin-status`, `check-ownership`, `reset-user-data`
-
----
-
-## 📁 Project Structure
-
-```
-src/
-├── components/          # Reusable UI components
-│   ├── ui/             # shadcn/ui primitives
-│   ├── chatbot/        # AI coach interface
-│   ├── community/      # Social features
-│   └── coping/         # Wellness tools
-├── pages/              # Route components
-│   ├── AIObservability.tsx  # Opik-style dashboard
-│   └── ...
-├── hooks/              # Custom React hooks
-├── contexts/           # React contexts (Language, Background)
-└── integrations/       # Supabase client
-
-supabase/
-├── functions/          # Edge functions
-│   ├── chat-with-ai/   # the old coach, kept for reference
-│   ├── proactive-check/# Intervention engine
-│   └── ...
-└── migrations/         # Database schema
-```
-
----
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- npm or bun
-
-### Local Development
+### Frontend
 
 ```bash
-# Clone the repository
-git clone https://github.com/PravinRaj01/guru-iam.git
-cd guru-iam
-
-# Install dependencies
-npm install
-
-# Start dev server
-npm run dev
-
-# Open http://localhost:8080
+bun install
+cp .env.example .env.local   # optional: the defaults point at a local API
+bun run dev                  # http://localhost:8080
 ```
 
----
+Other scripts: `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`.
 
-## 🏆 Hackathon Submission
+### Backend
 
-### Tracks
+```bash
+cd backend
+python -m venv .venv
+.venv/Scripts/activate        # macOS or Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env          # then fill in the values
+alembic upgrade head          # uses DATABASE_URL_DIRECT
+uvicorn main:app --reload     # http://localhost:8000, docs at /docs
+```
 
-- ✅ **Health, Fitness & Wellness**: AI-powered recovery and mental wellness support
-- ✅ **Best Use of Opik**: Comprehensive observability for AI agent evaluation
+### Environment variables
 
-### Judging Criteria Alignment
+Names only; real values live in `backend/.env` and `.env.local` (both gitignored) and on Vercel.
 
-| Criterion | How We Address It |
-|-----------|------------------|
-| **Functionality** | Fully working app with auth, data persistence, real-time features |
-| **Real-world relevance** | Addresses genuine need in addiction recovery space (21M Americans) |
-| **Use of LLMs/Agents** | ReAct architecture with 6-model router, 20 autonomous tools, multi-step reasoning |
-| **Evaluation & Observability** | Full logging of AI interactions, metrics dashboard, safety tracking |
-| **Goal Alignment** | Directly supports mental health, recovery, and wellness goals |
-| **Safety & Responsibility** | Crisis detection, hotline escalation, appropriate caveats, no medical claims |
+**Frontend** (`.env.example`)
 
----
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | In production | The API including `/api/v1`. Unset in development means `http://localhost:8000/api/v1`. |
+| `VITE_GOOGLE_CLIENT_ID` | No | Google sign-in client ID. The Google button hides itself while it's empty. |
 
-## 👥 Team
+**Backend** (`backend/.env.example`)
 
-- **PRAVIN RAJ** - Team Lead
-- **Lakxmita Pannirchelven** - Team Member
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Neon pooled connection, used by the app. |
+| `DATABASE_URL_DIRECT` | Yes | Neon direct connection, used by Alembic. |
+| `DATABASE_SSL` | No | `false` only for a local Postgres. |
+| `JWT_SECRET` | Yes | Signs access tokens. |
+| `CORS_ORIGINS`, `CORS_ORIGIN_REGEX` | Yes / No | Origins allowed to call the API. |
+| `ENVIRONMENT` | No | `production` hides `/docs`. |
+| `GROQ_API_KEY`, `GOOGLE_API_KEY`, `SEALION_API_KEY` | For AI | Model providers. A blank key leaves that provider out of every chain. |
+| `AI_CHAIN_*` | No | Override the model chains. |
+| `AI_KEYS_SECRET` | No | Encrypts members' own model keys; blank turns the feature off. |
+| `OPIK_ENABLED`, `OPIK_API_KEY`, `OPIK_WORKSPACE` | No | Optional Opik tracing. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | For push | Web push keys (`scripts/generate_vapid_keys.py`). |
+| `CRON_SECRET` | For cron | The bearer token cron-job.org sends. |
+| `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `GOOGLE_HEALTH_REDIRECT_URI`, `HEALTH_TOKEN_KEY` | For wearables | Google Health API connection and encryption of the stored tokens. |
+| `GOOGLE_SIGNIN_CLIENT_ID` | For Google sign-in | The same client ID as `VITE_GOOGLE_CLIENT_ID`. |
 
----
+Features whose settings are missing answer 503 instead of failing at startup.
 
-## 📄 License
+### Tests
 
-MIT License - See [LICENSE](LICENSE) for details.
+```bash
+bun run test                                        # Vitest, 279 tests
 
----
+cd backend
+export TEST_DATABASE_URL=postgresql://postgres@localhost:5432/guru_test
+pytest -q                                           # 895 tests
+```
 
-*Because for the battles no one talks about, you shouldn't have to fight alone*
+The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_URL` must point at a disposable one; `tests/conftest.py` refuses a Neon address. Tests never call a live AI provider, Google or a push service: they use fakes in `tests/`. The counts above were measured in December 2026.
+
+## Deployment
+
+| What | Where | How |
+| --- | --- | --- |
+| Frontend | Vercel project `guru-iam` | Builds from `main`. |
+| API | Vercel project `guru-iam-api`, root `backend/`, region `sin1`, 60 s limit | Builds from `main`. |
+| Database | Neon project `guru`, AWS ap-southeast-1 | Migrated by hand with Alembic. |
+| Scheduled jobs | cron-job.org | The three jobs in the table above, pointed at the production API. |
+
+Both `vercel.json` files turn off builds for every branch except `main`, so feature branches don't use the Hobby plan's daily deployment limit. A release goes in this order:
+
+1. `alembic upgrade head` against production, when the release adds a migration.
+2. Merge to `main`; Vercel builds the API and the frontend.
+3. Check `/health` on the API and sign in on the site.
+
+New environment variables only reach a deployment built after they're added, and `VITE_*` values are built into the page, so add them before the build.
+
+## Project structure
+
+```text
+.
+├── src/
+│   ├── pages/              # one file per route; admin screens in pages/admin/
+│   ├── components/         # UI by area: chatbot, community, coping, settings, layout, ui (shadcn)
+│   ├── contexts/           # auth, language, theme, chat head
+│   ├── hooks/              # data and device hooks (push, voice, level-up, ...)
+│   ├── services/           # apiClient and one client per API area
+│   ├── i18n/               # en.ts, ms.ts, ta.ts
+│   └── lib/                # navigation, notification wording, helpers
+├── public/                 # logo, backgrounds, PWA icons, sw-push.js
+├── backend/
+│   ├── main.py             # FastAPI app and router registration
+│   ├── app/api/routers/    # the HTTP routes
+│   ├── app/services/       # business logic; ai/ holds the coach
+│   ├── app/models/         # SQLAlchemy models
+│   ├── app/schemas/        # Pydantic request and response models
+│   ├── alembic/            # migrations, 0001 is the Supabase baseline
+│   ├── scripts/            # Supabase data copy, VAPID key generator
+│   └── tests/              # pytest suite and provider fakes
+├── supabase/               # the old Edge Functions and migrations, kept as reference
+├── MIGRATION_PLAN.md       # how the move off Supabase was designed
+├── MIGRATION_LOG.md        # what moved and what changed for members
+├── AI_PLAN.md              # the coach and AI features in detail
+└── DESIGN_PLAN.md          # the redesign's layout and components
+```
+
+## Security and privacy
+
+- **What's stored:** the account (email, password hash or Google link), the profile and pseudonym, and the recovery data the member enters: check-ins, journal, goals, relapses, coach conversations, and wearable readings if connected.
+- **What others see:** only community posts, under the member's pseudonym. Goal and milestone shares are opt-in each time.
+- **AI:** messages go to the model providers in the chains above, with emails and phone numbers removed first. Wearable data reaches the coach only after a separate consent. Opik never gets message text unless `OPIK_INCLUDE_TEXT` is set.
+- **Secrets at rest:** members' own model keys and Google Health tokens are encrypted; refresh tokens are stored as hashes.
+- **Notifications:** discreet mode is on by default and keeps recovery details off the lock screen.
+- **Deleting:** Settings → Account can reset the recovery data or delete the account and everything it owns.
+- **Third-party scripts:** Google's sign-in script loads only on `/auth`, and only when Google sign-in is configured.
+- **Not loaded:** analytics or ad trackers.
+
+## Limitations
+
+- Email addresses aren't confirmed yet and there's no "forgot password" email ([#145](https://github.com/PravinRaj01/guru-iam/issues/145)); this needs an email provider.
+- The AI providers' free tiers are shared by every member, so on a busy day the coach falls back to slower models. A member's own key avoids that.
+- Google sign-in works only on the listed origins, so Vercel preview builds have email sign-in only. Google doesn't translate its button into Tamil.
+- Web push on iPhone needs the app installed to the home screen.
+- Live updates are polling, so another member's post can take a few seconds to show.
+- On phones, sheets open at one height; swipe-to-close and snap points are planned ([#198](https://github.com/PravinRaj01/guru-iam/issues/198)).
+
+## Background and credits
+
+Guru began as an entry to the Commit To Change hackathon (Health, Fitness & Wellness track and Best Use of Opik), built by **Pravin Raj** (lead) and **Lakxmita Pannirchelven**.
+
+Thanks to the free tiers of Groq, Google Gemini, AI Singapore's SEA-LION, Neon, Vercel and cron-job.org, and to the shadcn/ui, Radix and Lucide projects.
+
+Bugs and ideas: [open an issue](https://github.com/PravinRaj01/guru-iam/issues).
+
+## License
+
+[MIT](LICENSE).
+
+*Because for the battles no one talks about, you shouldn't have to fight alone.*
