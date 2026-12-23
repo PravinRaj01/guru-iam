@@ -84,7 +84,7 @@ It should also do what a PWA can't do well:
 | Web app location | Stays at the repo root | Moving it to `apps/web` would touch every config and the Vercel setup for no gain. |
 | Shared code | `packages/shared/`: plain TypeScript, no React, no DOM | No React import means no duplicate-React risk between the web's React and the app's. |
 | Navigation | Expo Router (file-based), bottom tabs for the 5 sections | Matches the web's 5 sections. Deep links come free from the file routes. |
-| Styling | NativeWind (Tailwind classes on native) on the same tokens. Fallback: a small `StyleSheet` theme built from the same tokens. | Keeps the web's class vocabulary. Part M1 confirms the NativeWind version that matches Expo's current SDK and Tailwind 4, and falls back if it doesn't. |
+| Styling | NativeWind (Tailwind classes on native) on the same tokens. Fallback: a small `StyleSheet` theme built from the same tokens. | Keeps the web's class vocabulary. Part M1 confirms the NativeWind version that matches Expo's current SDK and Tailwind 4, and falls back if it doesn't. **M1 took the fallback** (see below). |
 | Platforms | Android first. iOS in Part M13. | iOS needs the paid Apple account and HealthKit work. Android covers most members first. |
 | Push | Expo Push Service (to FCM and APNs), called from FastAPI | No Firebase SDK in the app, one sender for both platforms, and receipts tell us when a device is gone. |
 
@@ -93,6 +93,12 @@ It should also do what a PWA can't do well:
 1. **App identifier: `app.guru.mobile`**, for the Android package name and the iOS bundle ID. It can never change once published. Play only checks that it is unused; owning a matching domain isn't required.
 2. **Health data:** Health Connect on the phone (later HealthKit) **as well as** the Google Health API connection the web uses.
 3. **App lock** with fingerprint or face: yes, off by default (Part M9).
+
+### Settled in Part M1
+
+1. **Styling: the `StyleSheet` theme.** NativeWind's stable release (4.2) needs Tailwind 3, and its Tailwind 4 support is still a release candidate (5.0 rc). The web is on Tailwind 4, so the app uses a small theme (`mobile/src/theme.ts`) built from the shared tokens instead. NativeWind can be revisited once 5.0 is stable.
+2. **Icons: `expo-symbols`**, not `lucide-react-native`. The native tab bar only takes SF Symbols (iOS) and Material Symbols (Android) names, so the rest of the app uses the same two sets through `SymbolView` for one consistent look, with no extra SVG dependency.
+3. **SDK 58** (React Native 0.88, React 19.3.0). The root `package.json` pins React to 19.3.0 for the web too, so the workspace has a single React.
 
 ### Still open (needed by Part M12)
 
@@ -142,7 +148,7 @@ flowchart LR
 
 ```text
 guru-iam/
-├── package.json              # web app + workspaces: ["packages/*"] ("mobile" joins in M1)
+├── package.json              # web app + workspaces: ["packages/*", "mobile"]
 ├── src/                      # the PWA (unchanged location)
 ├── backend/                  # FastAPI
 ├── packages/
@@ -155,18 +161,22 @@ guru-iam/
 │           └── theme/        # colour tokens as data (generated, §9)
 │   └── scripts/tokens.ts      # writes theme/tokens.ts from src/index.css
 └── mobile/
-    ├── app.config.ts         # name, identifier, plugins, scheme "guru"
+    ├── app.json              # name, identifier, plugins, scheme "guru"
     ├── eas.json              # development / preview / production profiles
-    ├── app/                  # Expo Router routes (§7)
-    ├── components/           # native building blocks
-    ├── hooks/
-    ├── lib/                  # storage adapter, push, health, deep links
-    └── assets/               # icon, splash, fonts
+    ├── assets/images/        # icon, adaptive icon, splash, logo
+    └── src/
+        ├── app/              # Expo Router routes only (§7)
+        ├── screens/          # screen bodies the routes render
+        ├── components/       # native building blocks
+        ├── providers/        # theme, language, React Query
+        ├── lib/              # storage adapter, API set-up, sections; later push, health, deep links
+        └── theme.ts          # shared tokens + spacing, fonts, touch size
 ```
 
-- **Bun stays the package manager** everywhere (the repo already uses `bun.lockb`).
-- **Each app pins its own React version.** The web keeps `react@^19`; the app uses the exact React version Expo's SDK asks for. `packages/shared` imports neither, which is why the two can differ.
-- **Vercel keeps building the web from the root.** Part M0 checks the build ignores `mobile/` (an `.vercelignore` entry if needed).
+- **Bun stays the package manager** everywhere (`bun.lock`, one lockfile for the workspace).
+- **One React for the workspace.** The root `package.json` pins `react` and `react-dom` to the version Expo's SDK asks for (19.3.0 for SDK 58), so Bun installs a single copy. `packages/shared` imports neither. Each SDK upgrade moves the pin.
+- **Vercel keeps building the web from the root.** Its install now includes the app's packages (about two minutes for a clean install); the web build doesn't read `mobile/`.
+- **Native folders aren't committed.** `android/` and `ios/` are generated by prebuild (or on EAS) from `app.json`.
 
 ---
 
@@ -346,13 +356,13 @@ The app follows `DESIGN_PLAN.md` (sections, tokens, the big sober-days hero, mix
 
   | Web | Native |
   |---|---|
-  | Card, Button, Input, Badge (shadcn) | `components/ui/*` with the same names and variants |
+  | Card, Button, Input, Badge (shadcn) | `mobile/src/components/*` with the same names and variants |
   | Dialog, AlertDialog | bottom sheet (`@gorhom/bottom-sheet`) |
   | vaul drawer | bottom sheet |
   | Tabs | top tabs (`@react-navigation/material-top-tabs` inside Expo Router) |
   | Toast (`use-toast`) | a small native toast (`burnt` or similar) |
   | Recharts | §10 |
-  | lucide-react | `lucide-react-native`, the same icon names |
+  | lucide-react | `expo-symbols` (SF Symbols on iOS, Material Symbols on Android; §2) |
 - **Accessibility:**
   - every control has `accessibilityLabel` and `accessibilityRole`;
   - touch targets at least 44 pt;
@@ -371,11 +381,11 @@ The app follows `DESIGN_PLAN.md` (sections, tokens, the big sober-days hero, mix
 | Navigation | Expo Router | file routes, typed links, deep links |
 | Server data | `@tanstack/react-query` 5 (as the web) with `focusManager` wired to `AppState` | the same hooks pattern as the web |
 | Persisted cache | `@tanstack/query-async-storage-persister` with MMKV or AsyncStorage | opens instantly with the last data (§11) |
-| Styling | NativeWind (or a token `StyleSheet` theme; §2) | shared vocabulary with the web |
+| Styling | a token `StyleSheet` theme (`mobile/src/theme.ts`; §2) | the same tokens as the web without a second Tailwind version |
 | Animation | `react-native-reanimated`, `react-native-gesture-handler` | breathing, sheets, level-up |
 | Sheets | `@gorhom/bottom-sheet` | swipe to close, snap points, keyboard handling |
 | Charts | `victory-native` (Skia) or `react-native-gifted-charts`, picked in M6 | the web's mood/urge/sleep/HR/steps small multiples, following the dataviz rules |
-| Icons | `lucide-react-native` | the same icons as the web |
+| Icons | `expo-symbols` | the names the native tab bar takes, used everywhere for one look (§2) |
 | Session | `expo-secure-store` | the Keystore or Keychain, not plain storage |
 | Google sign-in | `react-native-nitro-google-signin` or `@react-native-google-signin/google-signin`, picked in M2 | Expo's guide lists both. The first supports Android Credential Manager, which Google now recommends, without a paid tier. |
 | Push | `expo-notifications`, `expo-device` | Expo push tokens (B1) |

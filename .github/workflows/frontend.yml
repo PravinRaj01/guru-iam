@@ -2,10 +2,10 @@ name: Frontend
 
 on:
   pull_request:
-    paths-ignore: ["backend/**", "supabase/**", "**/*.md", ".github/workflows/backend.yml"]
+    paths-ignore: ["backend/**", "supabase/**", "mobile/**", "**/*.md", ".github/workflows/backend.yml", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
-    paths-ignore: ["backend/**", "supabase/**", "**/*.md", ".github/workflows/backend.yml"]
+    paths-ignore: ["backend/**", "supabase/**", "mobile/**", "**/*.md", ".github/workflows/backend.yml", ".github/workflows/mobile.yml"]
 
 permissions:
   contents: read

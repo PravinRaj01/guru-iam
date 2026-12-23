@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Guru",
+    "slug": "guru",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "guru",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "app.guru.mobile",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "app.guru.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#e3f2f2",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f5f8f9",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 140,
+          "dark": {
+            "backgroundColor": "#0d1316",
+            "image": "./assets/images/splash-icon.png"
+          }
+        }
+      ],
+      "expo-secure-store",
+      "expo-localization",
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

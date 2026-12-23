@@ -1344,4 +1344,8 @@ export const ta: Record<TranslationKey, string> = {
   "communityCard.viewAll": "அனைத்தையும் காண்",
   "communityCard.anonymous": "அநாமதேயம்",
   "communityCard.member": "சமூக உறுப்பினர்",
+  // The phone app (MOBILE_PLAN.md)
+  "mobile.placeholder.title": "விரைவில் பயன்பாட்டில்",
+  "mobile.placeholder.hint": "இந்தப் பக்கங்கள் பயன்பாட்டுக்காக உருவாக்கப்படுகின்றன. அதுவரை, அதே கணக்குடன் இணையதளத்தில் இவற்றைப் பயன்படுத்தலாம்.",
+  "mobile.placeholder.openWeb": "இணையதளத்தைத் திற",
 };
