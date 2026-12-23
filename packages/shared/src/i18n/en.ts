@@ -1342,6 +1342,10 @@ export const en = {
   "communityCard.viewAll": "View All",
   "communityCard.anonymous": "Anonymous",
   "communityCard.member": "Community Member",
+  // The phone app (MOBILE_PLAN.md)
+  "mobile.placeholder.title": "On its way to the app",
+  "mobile.placeholder.hint": "These pages are being built for the app. Until then, you can use them on the website with the same account.",
+  "mobile.placeholder.openWeb": "Open the website",
 } as const;
 
 export type TranslationKey = keyof typeof en;

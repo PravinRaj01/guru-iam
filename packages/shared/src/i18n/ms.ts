@@ -1344,4 +1344,8 @@ export const ms: Record<TranslationKey, string> = {
   "communityCard.viewAll": "Lihat Semua",
   "communityCard.anonymous": "Tanpa Nama",
   "communityCard.member": "Ahli Komuniti",
+  // The phone app (MOBILE_PLAN.md)
+  "mobile.placeholder.title": "Akan tiba dalam aplikasi",
+  "mobile.placeholder.hint": "Halaman ini sedang dibina untuk aplikasi. Buat masa ini, anda boleh menggunakannya di laman web dengan akaun yang sama.",
+  "mobile.placeholder.openWeb": "Buka laman web",
 };
