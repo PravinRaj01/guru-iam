@@ -6,6 +6,7 @@ keys, that it was issued for our client ID, by Google, hasn't expired, and
 that Google has verified the email. No client secret and no redirect.
 """
 
+import math
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -30,7 +31,10 @@ _REFETCH_SECONDS = 60
 _CLOCK_LEEWAY_SECONDS = 60
 
 _keys: dict[str, Any] = {}
-_fetched_at = 0.0
+# None until the first fetch. Not 0.0: time.monotonic() counts from when the
+# machine booted, so on a fresh server it is small, and an age measured from
+# 0.0 looked too young to fetch, refusing every token for a minute (#232).
+_fetched_at: float | None = None
 
 
 class InvalidGoogleToken(Exception):
@@ -55,7 +59,7 @@ async def _fetch_keys() -> dict[str, Any]:
 
 async def _key_for(kid: str) -> Any:
     global _keys, _fetched_at
-    age = time.monotonic() - _fetched_at
+    age = math.inf if _fetched_at is None else time.monotonic() - _fetched_at
     if age > _CACHE_SECONDS or (kid not in _keys and age > _REFETCH_SECONDS):
         try:
             _keys = await _fetch_keys()

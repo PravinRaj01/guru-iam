@@ -35,7 +35,7 @@ def google(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
     monkeypatch.setattr(google_signin, "_fetch_keys", fake_keys)
     monkeypatch.setattr(google_signin, "_keys", {})
-    monkeypatch.setattr(google_signin, "_fetched_at", 0.0)
+    monkeypatch.setattr(google_signin, "_fetched_at", None)
     yield
 
 
@@ -243,6 +243,14 @@ async def test_made_up_key_ids_dont_refetch_googles_keys_every_time(
     for _ in range(3):
         assert (await _google(client, forged)).status_code == 401
     assert calls == 1
+
+
+async def test_a_freshly_booted_server_fetches_googles_keys(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # time.monotonic() counts from boot: a few seconds on a new server (#232).
+    monkeypatch.setattr(google_signin.time, "monotonic", lambda: 5.0)
+    assert (await _google(client, id_token())).status_code == 200
 
 
 # --- display name from Google (#204) ------------------------------------------------
