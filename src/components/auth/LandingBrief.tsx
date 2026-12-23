@@ -20,7 +20,7 @@ export function LandingBrief({
   // The chapter in view is the last one past the reading line.
   const current = Math.min(passed, total);
 
-  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
 
   return (
     <section

@@ -52,6 +52,13 @@ describe("Auth brief on a desktop", () => {
     expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
   });
 
+  it("offers the language and light or dark at the top", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    expect(screen.getByRole("radiogroup", { name: "Language" })).toBeInTheDocument();
+    const mode = screen.getByRole("radiogroup", { name: "Mode" });
+    expect(within(mode).getAllByRole("radio").map((r) => r.getAttribute("aria-label"))).toEqual(["Light", "Dark"]);
+  });
+
   it("skips to the sign-in form and the end of the story", async () => {
     renderWithApp(<Auth />, { path: "/auth" });
     fireEvent.click(within(brief()).getByRole("button", { name: "Sign in" }));
@@ -91,6 +98,12 @@ describe("Auth brief on a desktop", () => {
     renderWithApp(<Auth />, { path: "/auth" });
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Welcome to Guru" })).not.toBeInTheDocument();
+  });
+
+  it("still shows the brief to someone who opened the site itself", () => {
+    // Opening the site redirects from "/" to here: that's a visitor.
+    renderWithApp(<Auth />, { path: "/auth", state: { from: "/" } });
+    expect(brief()).toBeInTheDocument();
   });
 
   it("gives someone sent here from another page the form straight away", () => {

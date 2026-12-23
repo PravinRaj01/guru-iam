@@ -83,12 +83,25 @@ const Auth = () => {
   const { signIn, signUp, signInWithGoogle } = useAuth();
 
   // The brief or the form in the left column (desktop only; a phone always has
-  // the form). Anyone sent here from a page that needs an account, or who has
-  // signed in on this device before, starts on the form.
+  // the form). Anyone sent here from a deeper page (a notification link to the
+  // journal, say), or who has signed in on this device before, starts on the
+  // form. Opening the site itself redirects from "/": that's a visitor, so they
+  // get the brief.
   const isDesktop = useIsDesktop();
-  const [view, setView] = useState<"brief" | "form">(() =>
-    location.state && (location.state as { from?: string }).from ? "form" : isReturning() ? "form" : "brief",
-  );
+  const [view, setView] = useState<"brief" | "form">(() => {
+    const from = (location.state as { from?: string } | null)?.from;
+    return (from && from !== "/") || isReturning() ? "form" : "brief";
+  });
+
+  // The story's slides snap gently into place on a desktop.
+  useEffect(() => {
+    if (!isDesktop) return;
+    const root = document.documentElement;
+    root.style.scrollSnapType = "y proximity";
+    return () => {
+      root.style.scrollSnapType = "";
+    };
+  }, [isDesktop]);
   const showBrief = isDesktop && view === "brief";
   const passed = useStoryProgress(isDesktop);
   const briefRef = useRef<HTMLDivElement>(null);
@@ -258,11 +271,16 @@ const Auth = () => {
             "linear-gradient(hsl(var(--background) / var(--wash)), hsl(var(--background) / var(--wash))), url(/backgrounds/mist.svg)",
         }}
       />
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-10">
-        <div className="flex flex-col py-5 sm:py-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
-          <PublicHeader />
-
-          <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8 lg:py-6">
+      {/* The wordmark, language and light/dark, centred at the top. On a
+          desktop the bar floats there while the slides pass beneath it. */}
+      <div className="pointer-events-none flex justify-center px-4 pt-4 lg:fixed lg:inset-x-0 lg:top-3 lg:z-40 lg:pt-0">
+        <div className="pointer-events-auto max-w-full">
+          <PublicHeader centered />
+        </div>
+      </div>
+      <div className="mx-auto grid max-w-[96rem] gap-6 px-4 sm:px-6 lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-12 xl:px-10">
+        <div className="flex flex-col py-5 sm:py-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:py-16">
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 lg:py-0">
             {showBrief ? (
               <div ref={briefRef} className="contents">
                 <LandingBrief passed={passed} onChoose={openForm} />

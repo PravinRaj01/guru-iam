@@ -66,6 +66,11 @@ const VOICES: { lang: "en" | "ms" | "ta"; tag: string; text: string }[] = [
   { lang: "ta", tag: "தமிழ்", text: "இன்றைய நாளை நான் கடந்துவிட்டேன்." },
 ];
 
+// On a desktop every part of the story is a slide of the same height: a
+// little taller than the card on the left, and centred beside it when it's the
+// one in view. The page snaps gently to each (#209).
+const SLIDE = "lg:flex lg:min-h-[min(calc(100dvh-8rem),46rem)] lg:snap-center lg:flex-col lg:justify-center";
+
 function Region({
   section,
   id,
@@ -85,7 +90,7 @@ function Region({
       id={section}
       data-chapter=""
       aria-labelledby={id}
-      className="scroll-mt-6 rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8"
+      className={cn("scroll-mt-6 rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8 lg:p-10", SLIDE)}
     >
       <h2 id={id} className="text-title font-semibold tracking-tight">
         {t(title)}
@@ -140,25 +145,28 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
   const { t } = useLanguage();
   return (
     <div id="about-guru" role="region" aria-label={t("landing.label")} className="scroll-mt-4">
-      <div className="space-y-6 pb-10 sm:pb-12 lg:py-10">
+      {/* lg:py-16 centres the first and last slides in the window. */}
+      <div className="space-y-6 pb-10 sm:pb-12 lg:space-y-8 lg:py-16">
         {/* Hero */}
-        <header className="flex flex-col gap-8 pb-4 pt-4 xl:flex-row xl:items-end xl:justify-between">
-          <div className="max-w-xl space-y-5">
-            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-card/90 shadow-soft">
-              <img src="/logos/logo.webp" alt="" className="h-12 w-12" decoding="async" />
-            </span>
-            <h2 className="font-alfa-slab text-4xl leading-tight text-foreground sm:text-display">{t("auth.tagline")}</h2>
-            <p className="text-body leading-relaxed text-foreground/85">{t("landing.intro")}</p>
+        <header className={cn("pb-4 pt-4 lg:py-0", SLIDE)}>
+          <div className="flex flex-col gap-8 xl:flex-row xl:items-center xl:justify-between">
+            <div className="max-w-xl space-y-5">
+              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-card/90 shadow-soft">
+                <img src="/logos/logo.webp" alt="" className="h-12 w-12" decoding="async" />
+              </span>
+              <h2 className="font-alfa-slab text-4xl leading-tight text-foreground sm:text-display">{t("auth.tagline")}</h2>
+              <p className="text-body leading-relaxed text-foreground/85">{t("landing.intro")}</p>
+            </div>
+            <CounterPreview />
           </div>
-          <CounterPreview />
+          <a
+            href="#landing-features"
+            className="mx-auto mt-6 flex w-fit items-center gap-1.5 rounded-full bg-card/80 px-3 py-1.5 text-sm text-muted-foreground shadow-soft hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:mt-10"
+          >
+            {t("landing.scroll")}
+            <ChevronDown className="h-4 w-4 motion-safe:animate-bounce" aria-hidden />
+          </a>
         </header>
-        <a
-          href="#landing-features"
-          className="mx-auto flex w-fit items-center gap-1.5 rounded-full bg-card/80 px-3 py-1.5 text-sm text-muted-foreground shadow-soft hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {t("landing.scroll")}
-          <ChevronDown className="h-4 w-4 motion-safe:animate-bounce" aria-hidden />
-        </a>
 
         <Region section="landing-features" id="landing-features-title" title="landing.featuresTitle" hint="landing.featuresHint">
           <ItemGrid items={FEATURES} />
@@ -185,13 +193,13 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chart-2/15 text-chart-2">
               <Languages className="h-5 w-5" aria-hidden />
             </span>
-            <ul className="flex min-w-0 flex-1 flex-col gap-2">
+            <ul className="flex min-w-0 flex-1 flex-col gap-2 lg:gap-3">
               {VOICES.map(({ lang, tag, text }, index) => (
                 <li
                   key={lang}
                   lang={lang}
                   className={cn(
-                    "flex w-fit max-w-full items-center gap-2 rounded-2xl rounded-tl-sm border bg-background/80 px-3 py-2 text-sm",
+                    "flex w-fit max-w-full items-center gap-2 rounded-2xl rounded-tl-sm border bg-background/80 px-3 py-2 text-sm lg:px-4 lg:py-3 lg:text-base",
                     index === 1 && "ml-4",
                     index === 2 && "ml-8",
                   )}
@@ -224,18 +232,18 @@ export function LandingStory({ onStart }: { onStart: () => void }) {
           id="landing-start"
           data-chapter=""
           aria-labelledby="landing-start-title"
-          className="scroll-mt-6 rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <HeartHandshake className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
+          className={cn("scroll-mt-6 rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8 lg:p-10", SLIDE)}>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:justify-center lg:gap-8 lg:text-center">
+            <div className="flex items-start gap-3 lg:flex-col lg:items-center lg:gap-5">
+              <HeartHandshake className="mt-0.5 h-6 w-6 shrink-0 lg:mt-0 lg:h-12 lg:w-12" aria-hidden />
               <div>
-                <h2 id="landing-start-title" className="text-title font-semibold tracking-tight">
+                <h2 id="landing-start-title" className="text-title font-semibold tracking-tight lg:text-3xl">
                   {t("landing.startTitle")}
                 </h2>
                 <p className="mt-1 text-sm text-band-muted-foreground">{t("landing.startHint")}</p>
               </div>
             </div>
-            <Button type="button" className="min-h-11 shrink-0" onClick={onStart}>
+            <Button type="button" className="min-h-11 shrink-0 lg:min-w-56" onClick={onStart}>
               {t("landing.startButton")}
             </Button>
           </div>
