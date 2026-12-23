@@ -23,7 +23,7 @@ beforeEach(() => {
 // Navigation: screens call router and Link; the tests check what they asked for.
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock("expo-router/react-navigation", () => ({
@@ -36,3 +36,23 @@ jest.mock("react-native-safe-area-context", () => ({
 }));
 // The native date picker has no Jest renderer.
 jest.mock("@expo/ui/community/datetime-picker", () => ({ DateTimePicker: () => null }));
+
+// Haptics do nothing in tests; the saved query cache lives in memory.
+jest.mock("expo-haptics", () => ({
+  impactAsync: jest.fn(async () => {}),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy" },
+}));
+jest.mock("@react-native-async-storage/async-storage", () =>
+  require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
+);
+// Native @expo/ui controls: a plain view standing in for the host, and a
+// slider a test can move with fireEvent(slider, "valueChange", n).
+jest.mock("@expo/ui", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return {
+    Host: ({ children }: { children: unknown }) => children,
+    Slider: ({ onValueChange, value }: { onValueChange: (v: number) => void; value: number }) =>
+      createElement(View, { testID: "slider", accessibilityValue: { now: value }, onValueChange }),
+  };
+});

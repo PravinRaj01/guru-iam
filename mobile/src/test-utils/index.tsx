@@ -81,9 +81,12 @@ export function fakeApi(routes: Record<string, Reply | Handler>) {
   return mock;
 }
 
-/** The app's providers, with a fresh query cache for each test. */
-export function Providers({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+/** A query cache like each test gets; pass one in to start with data already there. */
+export const testQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/** The app's providers, with a fresh query cache for each test unless one is given. */
+export function Providers({ children, queryClient }: { children: ReactNode; queryClient?: QueryClient }) {
+  const [client] = useState(() => queryClient ?? testQueryClient());
   return (
     <QueryClientProvider client={client}>
       <LanguageProvider>
@@ -95,6 +98,6 @@ export function Providers({ children }: { children: ReactNode }) {
   );
 }
 
-export function renderWithProviders(ui: ReactElement) {
-  return render(<Providers>{ui}</Providers>);
+export function renderWithProviders(ui: ReactElement, { queryClient }: { queryClient?: QueryClient } = {}) {
+  return render(<Providers queryClient={queryClient}>{ui}</Providers>);
 }

@@ -11,6 +11,7 @@ import { getStoredSession, getValidSession, onSessionChange, type AuthUser, type
 import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
 
 import { forgetGoogleAccount, getGoogleIdToken } from "@/lib/google-sign-in";
+import { clearSavedData } from "@/lib/query-cache";
 
 /** The React Query key for the signed-in member's profile. */
 export const PROFILE_KEY = ["profile", "me"] as const;
@@ -48,7 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (next: Session | null) => {
       pending.current = (async () => {
         if (!next) {
+          // Nothing of theirs stays on the phone: not in memory, not saved.
           queryClient.clear();
+          await clearSavedData();
           setSession(null);
           setStatus("signedOut");
           return;
