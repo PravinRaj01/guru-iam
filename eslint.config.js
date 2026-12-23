@@ -28,7 +28,7 @@ export default tseslint.config(
   // §5): no browser-only globals, no Vite env, no React. Whatever differs per
   // app is passed in, like the API client's storage and lock.
   {
-    files: ["packages/shared/**/*.ts"],
+    files: ["packages/shared/src/**/*.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
