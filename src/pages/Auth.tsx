@@ -9,7 +9,7 @@ import { AlertCircle, ArrowLeft, ChevronDown, Loader2 } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { LandingBrief } from "@/components/auth/LandingBrief";
 import { LandingStory } from "@/components/auth/LandingStory";
-import { CHAPTERS, scrollBehavior, useStoryProgress } from "@/components/auth/storyProgress";
+import { CHAPTERS, scrollStory, storyElement, useStoryProgress } from "@/components/auth/storyProgress";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
 import { PublicHeader } from "@/components/layout/PublicHeader";
@@ -93,15 +93,6 @@ const Auth = () => {
     return (from && from !== "/") || isReturning() ? "form" : "brief";
   });
 
-  // The story's slides snap gently into place on a desktop.
-  useEffect(() => {
-    if (!isDesktop) return;
-    const root = document.documentElement;
-    root.style.scrollSnapType = "y proximity";
-    return () => {
-      root.style.scrollSnapType = "";
-    };
-  }, [isDesktop]);
   const showBrief = isDesktop && view === "brief";
   const passed = useStoryProgress(isDesktop);
   const briefRef = useRef<HTMLDivElement>(null);
@@ -125,13 +116,13 @@ const Auth = () => {
   const openForm = (mode: "signin" | "signup") => {
     if ((mode === "signin") !== isLogin) switchMode();
     setView("form");
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: scrollBehavior() });
+    scrollStory("end");
     focusEmail();
   };
 
   const backToBrief = () => {
     setView("brief");
-    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    scrollStory("top");
     setTimeout(() => document.getElementById("brief-title")?.focus({ preventScroll: true }), 0);
   };
 
@@ -141,6 +132,29 @@ const Auth = () => {
     if (isLogin) switchMode();
     setView("form");
     setTimeout(() => document.getElementById("email")?.focus(), 0);
+  };
+
+  // "Already have an account? Sign in" at the end of the story.
+  const startSignIn = () => {
+    if (!isLogin) switchMode();
+    setView("form");
+    setTimeout(() => document.getElementById("email")?.focus(), 0);
+  };
+
+  // On a desktop the page doesn't scroll; the story does. A wheel anywhere
+  // else moves the story, unless the form column itself can still scroll that
+  // way (a short window).
+  const forwardWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const story = isDesktop ? storyElement() : null;
+    // React events bubble through portals: a wheel inside a dialog is not for the story.
+    if (!story || story.contains(e.target as Node) || !e.currentTarget.contains(e.target as Node)) return;
+    const column = (e.target as HTMLElement).closest<HTMLElement>("[data-auth-column]");
+    if (column) {
+      const canDown = column.scrollTop + column.clientHeight < column.scrollHeight - 1;
+      const canUp = column.scrollTop > 0;
+      if ((e.deltaY > 0 && canDown) || (e.deltaY < 0 && canUp)) return;
+    }
+    story.scrollBy?.({ top: e.deltaY });
   };
 
   const validateEmail = (value: string) => {
@@ -259,10 +273,14 @@ const Auth = () => {
   };
 
   return (
-    // One page (#207): the background runs behind everything and stays still,
-    // the page itself scrolls the story, and on a desktop the form column is
-    // sticky, so it stays in view. A short window scrolls the form column first.
-    <div className="relative isolate min-h-dvh w-full">
+    // One page (#207, #213): the background runs behind everything and stays
+    // still. On a desktop the page itself doesn't scroll: the story scrolls in
+    // its own area (--slide high, a little taller than the left card), fading
+    // into the background at its edges, and the form column stays put.
+    <div
+      onWheel={forwardWheel}
+      className="relative isolate min-h-dvh w-full [--slide:min(calc(100dvh-8rem),48rem)] lg:h-dvh lg:overflow-hidden"
+    >
       <div
         aria-hidden
         className="fixed inset-0 -z-10 bg-gradient-calm bg-cover bg-center [--wash:0.15] dark:[--wash:0.8]"
@@ -278,8 +296,8 @@ const Auth = () => {
           <PublicHeader centered />
         </div>
       </div>
-      <div className="mx-auto grid max-w-[96rem] gap-6 px-4 sm:px-6 lg:grid-cols-[25rem_minmax(0,1fr)] lg:gap-12 xl:px-10">
-        <div className="flex flex-col py-5 sm:py-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:py-16">
+      <div className="mx-auto grid max-w-[96rem] gap-6 px-4 sm:px-6 lg:h-full lg:grid-cols-[25rem_minmax(0,1fr)] lg:items-center lg:gap-12 xl:px-10">
+        <div data-auth-column className="flex flex-col py-5 sm:py-6 lg:h-full lg:overflow-y-auto lg:py-16 lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
           <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 lg:py-0">
             {showBrief ? (
               <div ref={briefRef} className="contents">
@@ -507,7 +525,7 @@ const Auth = () => {
           </div>
         </div>
 
-        <LandingStory onStart={startSignUp} />
+        <LandingStory scrollable={isDesktop} onStart={startSignUp} onSignIn={startSignIn} />
       </div>
     </div>
   );

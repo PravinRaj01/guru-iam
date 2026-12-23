@@ -20,6 +20,8 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+const storyScroll = vi.fn();
+
 // Where the story's sections sit: below the reading line until "scrolled".
 const page = { scrolled: false };
 
@@ -30,7 +32,9 @@ beforeEach(() => {
   const noop = () => {};
   window.matchMedia = (query: string) =>
     ({ matches: query === "(min-width: 1024px)", media: query, addEventListener: noop, removeEventListener: noop }) as unknown as MediaQueryList;
-  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  // On a desktop the story scrolls in its own area (#213); jsdom has no scrollTo on elements.
+  HTMLElement.prototype.scrollTo = storyScroll as unknown as typeof HTMLElement.prototype.scrollTo;
+  storyScroll.mockClear();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const top = this.hasAttribute("data-chapter") ? (page.scrolled ? -50 : 2000) : 0;
     return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
@@ -64,7 +68,7 @@ describe("Auth brief on a desktop", () => {
     fireEvent.click(within(brief()).getByRole("button", { name: "Sign in" }));
 
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
-    expect(window.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
+    expect(storyScroll).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
     await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
   });
 
@@ -80,9 +84,16 @@ describe("Auth brief on a desktop", () => {
     expect(brief()).toBeInTheDocument();
 
     page.scrolled = true;
-    fireEvent.scroll(window);
+    fireEvent.scroll(screen.getByRole("region", { name: "About Guru" }));
     expect(await screen.findByLabelText("Email")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Welcome to Guru" })).not.toBeInTheDocument();
+  });
+
+  it("opens sign-in from the story's last slide", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    const story = screen.getByRole("region", { name: "About Guru" });
+    fireEvent.click(within(story).getByRole("button", { name: /Already have an account\?/ }));
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
 
   it("goes back to the overview from the form", () => {
@@ -90,7 +101,7 @@ describe("Auth brief on a desktop", () => {
     fireEvent.click(within(brief()).getByRole("button", { name: "Sign in" }));
     fireEvent.click(screen.getByRole("button", { name: "Back to the overview" }));
     expect(brief()).toBeInTheDocument();
-    expect(window.scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "smooth" });
+    expect(storyScroll).toHaveBeenLastCalledWith({ top: 0, behavior: "smooth" });
   });
 
   it("gives a returning member the form straight away", () => {
