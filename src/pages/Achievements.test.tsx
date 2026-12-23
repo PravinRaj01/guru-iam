@@ -12,12 +12,12 @@ const catalogue = [
 ];
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   // Level 2 starts at 200 XP and the step to level 3 is 300.
   getMyProfile: async () => ({ id: "user-a", xp: 260, level: 2 }),
   updateMyProfile: async () => ({}),
 }));
-vi.mock("@/services/goalsService", () => ({
+vi.mock("@guru/shared/api/goalsService", () => ({
   evaluateAchievements: async () => [],
   listAchievements: async () => catalogue,
   getAchievementProgress: async () => ({ check_ins: 4, completed_goals: 0, journal_entries: 1, days_sober: 12, streak: 5 }),

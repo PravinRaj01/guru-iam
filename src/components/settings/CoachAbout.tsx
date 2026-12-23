@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDevUnlocked } from "@/hooks/useDevUnlocked";
 import { useToast } from "@/hooks/use-toast";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 
 const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];

@@ -6,9 +6,9 @@ import { addDays, addWeeks, isAfter, isSameDay, startOfDay, startOfWeek } from "
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales } from "@/i18n";
-import { dayKey } from "@/lib/dates";
-import { moodFor } from "@/lib/mood";
+import { dateLocales } from "@guru/shared/i18n";
+import { dayKey } from "@guru/shared/logic/dates";
+import { moodFor } from "@guru/shared/logic/mood";
 import { cn } from "@/lib/utils";
 
 export interface WeekStripDay {

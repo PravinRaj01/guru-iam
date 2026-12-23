@@ -5,7 +5,7 @@ import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { CHAPTERS, scrollBehavior } from "@/components/auth/storyProgress";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill } from "@/i18n";
+import { fill } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 
 export function LandingBrief({

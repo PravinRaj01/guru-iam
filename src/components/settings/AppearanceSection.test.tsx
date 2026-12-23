@@ -4,11 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ThemeProvider, THEME_STORAGE_KEY } from "@/contexts/ThemeContext";
-import { getMyProfile, updateMyProfile } from "@/services/profileService";
+import { getMyProfile, updateMyProfile } from "@guru/shared/api/profileService";
 import AppearanceSection from "./AppearanceSection";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: vi.fn(),
   updateMyProfile: vi.fn(),
 }));

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { suggestRecoveryGoals } from "@/services/aiService";
-import { createGoal } from "@/services/goalsService";
-import { auth } from "@/services/authService";
+import { suggestRecoveryGoals } from "@guru/shared/api/aiService";
+import { createGoal } from "@guru/shared/api/goalsService";
+import { auth } from "@guru/shared/api/authService";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AISuggestionsSkeleton } from "./AISuggestionsSkeleton";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 
 interface AISuggestDialogProps {
   open: boolean;

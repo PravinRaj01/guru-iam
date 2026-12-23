@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCopingToday } from "@/hooks/useCopingToday";
-import { fill, type TranslationKey } from "@/i18n";
+import { fill, type TranslationKey } from "@guru/shared/i18n";
 import { segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
 

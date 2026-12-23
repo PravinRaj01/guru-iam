@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { getValidSession } from "@/services/apiClient";
-import { signIn, signOut } from "@/services/authService";
+import { signIn, signOut } from "@guru/shared/api/authService";
 import { checkIsAdmin } from "@/hooks/useAdminAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

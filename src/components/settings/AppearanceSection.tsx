@@ -11,10 +11,10 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { useNavLabels } from "@/hooks/useNavLabels";
 import { Switch } from "@/components/ui/switch";
-import { languageNames, type Language } from "@/i18n";
+import { languageNames, type Language } from "@guru/shared/i18n";
 import { backgroundKey, useBackground } from "@/hooks/useBackground";
 import { BACKGROUNDS } from "@/lib/backgrounds";
-import { updateMyProfile } from "@/services/profileService";
+import { updateMyProfile } from "@guru/shared/api/profileService";
 import { cn } from "@/lib/utils";
 
 const MODES = [

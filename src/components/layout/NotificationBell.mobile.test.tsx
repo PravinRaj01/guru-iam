@@ -6,7 +6,7 @@ import { NotificationBell } from "./NotificationBell";
 
 // A phone width: the bell opens a bottom sheet (#198), not the popover.
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => true }));
-vi.mock("@/services/notificationService", () => ({
+vi.mock("@guru/shared/api/notificationService", () => ({
   listNotifications: async () => ({ items: [], unread: 0 }),
   markNotificationsRead: async () => ({ unread: 0 }),
   markNotificationsUnread: async () => ({ unread: 0 }),

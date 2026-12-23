@@ -9,7 +9,7 @@ const resendConfirmation = vi.fn();
 const refreshUser = vi.fn();
 let user: { id: string } | null = null;
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, refreshUser }) }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   confirmEmail: (token: string) => confirmEmail(token),
   resendConfirmation: () => resendConfirmation(),

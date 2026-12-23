@@ -6,7 +6,7 @@ import CopingTools from "./CopingTools";
 
 const api = vi.hoisted(() => ({ uses: [] as unknown[], record: vi.fn() }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/recoveryService", () => ({
+vi.mock("@guru/shared/api/recoveryService", () => ({
   listCopingUses: async () => api.uses,
   // Stored like the server does, so the refetch after a use still has it.
   recordCopingUse: (use: object) => {

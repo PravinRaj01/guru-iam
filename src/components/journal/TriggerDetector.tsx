@@ -3,7 +3,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, Shield, Brain, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { getAddictionContent } from "@/utils/addictionContent";
-import { detectTriggers } from "@/services/aiService";
+import { detectTriggers } from "@guru/shared/api/aiService";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface TriggerDetectorProps {

@@ -2,7 +2,7 @@
 // DESIGN_PLAN.md §6): onboarding, check-in, Google Health connect.
 import type { ReactNode } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill } from "@/i18n";
+import { fill } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 import { ProgressBar } from "./ProgressBar";
 

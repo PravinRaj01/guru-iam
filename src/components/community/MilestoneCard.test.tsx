@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
 import MilestoneCard from "./MilestoneCard";
 
-vi.mock("@/services/communityService", () => ({
+vi.mock("@guru/shared/api/communityService", () => ({
   deletePost: vi.fn(),
   lovePost: vi.fn(),
   unlovePost: vi.fn(),

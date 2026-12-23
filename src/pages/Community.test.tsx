@@ -2,16 +2,16 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import * as community from "@/services/communityService";
+import * as community from "@guru/shared/api/communityService";
 import Community from "./Community";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/profileService", () => ({ getMyProfile: async () => ({ id: "user-a", sobriety_start_date: null }) }));
+vi.mock("@guru/shared/api/profileService", () => ({ getMyProfile: async () => ({ id: "user-a", sobriety_start_date: null }) }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({
   default: ({ open }: { open: boolean }) => (open ? <div role="dialog">Share dialog</div> : null),
 }));
 vi.mock("@/components/community/MilestoneCard", () => ({ default: ({ milestone }: { milestone: string }) => <article>{milestone}</article> }));
-vi.mock("@/services/communityService", () => ({
+vi.mock("@guru/shared/api/communityService", () => ({
   COMMUNITY_POLL_MS: 15_000,
   CELEBRATIONS: ["milestone", "goal_completed"],
   listPosts: vi.fn(),

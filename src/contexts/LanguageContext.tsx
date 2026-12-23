@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
-import { translations, type Language, type TranslationKey } from "@/i18n";
-import { auth } from "@/services/authService";
-import { getMyProfile, updateMyProfile } from "@/services/profileService";
+import { translations, type Language, type TranslationKey } from "@guru/shared/i18n";
+import { auth } from "@guru/shared/api/authService";
+import { getMyProfile, updateMyProfile } from "@guru/shared/api/profileService";
 
 interface LanguageContextType {
   language: Language;

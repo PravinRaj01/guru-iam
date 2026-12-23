@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { auth } from "@/services/authService";
-import { updateMyProfile } from "@/services/profileService";
+import { auth } from "@guru/shared/api/authService";
+import { updateMyProfile } from "@guru/shared/api/profileService";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface Profile {

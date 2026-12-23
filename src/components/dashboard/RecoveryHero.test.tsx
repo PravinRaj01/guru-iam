@@ -7,12 +7,12 @@ import { RecoveryHero } from "./RecoveryHero";
 
 const shareMilestone = vi.fn(async (..._args: unknown[]) => ({ success: true }));
 vi.mock("@/utils/shareMilestone", () => ({ shareMilestone: (...args: unknown[]) => shareMilestone(...args) }));
-vi.mock("@/services/aiService", () => ({ getMotivation: async () => ({ message: "One day at a time.", from_ai: false }) }));
+vi.mock("@guru/shared/api/aiService", () => ({ getMotivation: async () => ({ message: "One day at a time.", from_ai: false }) }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({ default: () => null }));
 const createRelapse = vi.fn(async () => ({}));
-vi.mock("@/services/recoveryService", () => ({ createRelapse: () => createRelapse() }));
+vi.mock("@guru/shared/api/recoveryService", () => ({ createRelapse: () => createRelapse() }));
 const updateMyProfile = vi.fn();
-vi.mock("@/services/profileService", () => ({ updateMyProfile: (...a: unknown[]) => updateMyProfile(...a) }));
+vi.mock("@guru/shared/api/profileService", () => ({ updateMyProfile: (...a: unknown[]) => updateMyProfile(...a) }));
 
 const show = (daysAgo: number, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
   renderWithApp(

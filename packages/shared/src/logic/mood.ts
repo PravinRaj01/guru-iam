@@ -1,4 +1,4 @@
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "../i18n";
 
 /**
  * A check-in mood on a 1–5 scale (5 = Great, 1 = Difficult), the same scores

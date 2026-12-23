@@ -1,5 +1,5 @@
-import { createPost } from "@/services/communityService";
-import { errorMessage } from "@/lib/errors";
+import { createPost } from "@guru/shared/api/communityService";
+import { errorMessage } from "@guru/shared/logic/errors";
 
 export async function shareMilestone(days: number, isAnonymous: boolean = false) {
   try {

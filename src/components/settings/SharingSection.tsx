@@ -5,7 +5,7 @@ import { EyeOff } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { NotificationPreferences, PrivacySettings, Profile } from "@/services/profileService";
+import type { NotificationPreferences, PrivacySettings, Profile } from "@guru/shared/api/profileService";
 import { SaveRow, SwitchRow } from "./parts";
 import { useSaveProfile } from "./useSaveProfile";
 

@@ -11,7 +11,7 @@ import { LandingBrief } from "@/components/auth/LandingBrief";
 import { LandingStory } from "@/components/auth/LandingStory";
 import { CHAPTERS, scrollStory, storyElement, useStoryProgress } from "@/components/auth/storyProgress";
 import { PasswordInput } from "@/components/auth/PasswordInput";
-import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
+import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@guru/shared/logic/passwordStrength";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,10 +21,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { setSessionInfo } from "@/hooks/useSessionManager";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/services/apiClient";
-import { getMyProfile } from "@/services/profileService";
+import { getMyProfile } from "@guru/shared/api/profileService";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

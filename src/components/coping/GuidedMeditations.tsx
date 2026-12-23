@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { PlayCircle, PauseCircle, Loader2, Info, Play, Pause, RotateCcw, Forward } from "lucide-react";
-import { generateMeditation } from "@/services/aiService";
+import { generateMeditation } from "@guru/shared/api/aiService";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
@@ -12,7 +12,7 @@ import { Section } from "@/components/blocks/Section";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCopingToday } from "@/hooks/useCopingToday";
 import { DoneToday } from "@/components/coping/DoneToday";
-import { fill, type TranslationKey } from "@/i18n";
+import { fill, type TranslationKey } from "@guru/shared/i18n";
 
 // title and description stay in English: they are what the script is
 // written from, and the spoken voice is English (#181). The card shows the

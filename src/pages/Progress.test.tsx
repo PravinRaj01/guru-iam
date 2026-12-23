@@ -20,16 +20,16 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/recoveryService", () => ({
+vi.mock("@guru/shared/api/recoveryService", () => ({
   listCheckIns: async (options: { since?: string }) => {
     api.checkInCalls.push(options);
     return api.checkIns;
   },
   listRelapses: async () => api.relapses,
 }));
-vi.mock("@/services/wearablesService", () => ({ listBiometricLogs: async () => api.logs }));
-vi.mock("@/services/goalsService", () => ({ listGoalCompletions: async () => api.completions }));
-vi.mock("@/services/journalService", () => ({ listJournalEntries: async () => [] }));
+vi.mock("@guru/shared/api/wearablesService", () => ({ listBiometricLogs: async () => api.logs }));
+vi.mock("@guru/shared/api/goalsService", () => ({ listGoalCompletions: async () => api.completions }));
+vi.mock("@guru/shared/api/journalService", () => ({ listJournalEntries: async () => [] }));
 
 // Recharts' ResponsiveContainer measures itself; jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {

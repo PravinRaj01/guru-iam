@@ -3,13 +3,13 @@
 // made-up number.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { addDays, isAfter, startOfDay, startOfWeek, subDays } from "date-fns";
-import { getMoodPatterns } from "@/services/aiService";
-import { listGoalCompletions, listGoals } from "@/services/goalsService";
+import { getMoodPatterns } from "@guru/shared/api/aiService";
+import { listGoalCompletions, listGoals } from "@guru/shared/api/goalsService";
 import { copingTodayKey } from "@/hooks/useCopingToday";
-import { listCheckIns, listCopingUses, type CheckIn } from "@/services/recoveryService";
-import { listBiometricLogs } from "@/services/wearablesService";
-import { dayKey } from "@/lib/dates";
-import { moodScore } from "@/lib/mood";
+import { listCheckIns, listCopingUses, type CheckIn } from "@guru/shared/api/recoveryService";
+import { listBiometricLogs } from "@guru/shared/api/wearablesService";
+import { dayKey } from "@guru/shared/logic/dates";
+import { moodScore } from "@guru/shared/logic/mood";
 
 /** How far back the cards look; the week strip may ask for older weeks too. */
 const RECENT_DAYS = 14;

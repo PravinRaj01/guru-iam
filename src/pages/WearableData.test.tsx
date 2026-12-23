@@ -2,8 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import * as ai from "@/services/aiService";
-import * as wearables from "@/services/wearablesService";
+import * as ai from "@guru/shared/api/aiService";
+import * as wearables from "@guru/shared/api/wearablesService";
 import WearableData from "./WearableData";
 
 const log = (id: string, day: number, values: Partial<wearables.BiometricLog>): wearables.BiometricLog => ({
@@ -30,7 +30,7 @@ const logs = [
 ];
 
 vi.mock("@/components/wearables/GoogleHealthCard", () => ({ GoogleHealthCard: () => <div>Google Health connection</div> }));
-vi.mock("@/services/wearablesService", () => ({
+vi.mock("@guru/shared/api/wearablesService", () => ({
   listBiometricLogs: vi.fn(),
   createBiometricLog: vi.fn(),
 }));
@@ -44,7 +44,7 @@ const analysed = {
   historical_count: 3,
   from_ai: true,
 };
-vi.mock("@/services/aiService", () => ({ analyzeBiometrics: vi.fn() }));
+vi.mock("@guru/shared/api/aiService", () => ({ analyzeBiometrics: vi.fn() }));
 
 beforeAll(() => {
   // The stress slider measures itself.

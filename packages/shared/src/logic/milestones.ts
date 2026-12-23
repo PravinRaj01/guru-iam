@@ -1,5 +1,5 @@
 // The sobriety milestones, in days, and where a member stands against them.
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "../i18n";
 
 export const MILESTONES: readonly { days: number; labelKey: TranslationKey }[] = [
   { days: 1, labelKey: "milestones.1day" },

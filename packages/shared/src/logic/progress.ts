@@ -1,7 +1,7 @@
 // Date ranges and per-day (or per-week) series for the Progress page (#128).
 // Pure functions, so the charts and the summary agree and tests can pin them.
 import { addDays, addWeeks, endOfDay, startOfDay, startOfWeek, subDays } from "date-fns";
-import { dayKey } from "@/lib/dates";
+import { dayKey } from "./dates";
 
 export type RangeKey = "7d" | "30d" | "90d" | "12m";
 export const RANGE_KEYS: readonly RangeKey[] = ["7d", "30d", "90d", "12m"];

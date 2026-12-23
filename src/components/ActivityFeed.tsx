@@ -4,12 +4,12 @@ import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { Trophy, Heart, BookOpen, Target, AlertCircle, MessageSquare, Users, type LucideIcon } from "lucide-react";
 import { CommunityMilestone } from "./CommunityMilestone";
 import { useQuery } from "@tanstack/react-query";
-import { listPosts } from "@/services/communityService";
-import { listGoals } from "@/services/goalsService";
-import { listCheckIns, listRelapses } from "@/services/recoveryService";
-import { listJournalEntries } from "@/services/journalService";
-import { auth } from "@/services/authService";
-import { getMyProfile } from "@/services/profileService";
+import { listPosts } from "@guru/shared/api/communityService";
+import { listGoals } from "@guru/shared/api/goalsService";
+import { listCheckIns, listRelapses } from "@guru/shared/api/recoveryService";
+import { listJournalEntries } from "@guru/shared/api/journalService";
+import { auth } from "@guru/shared/api/authService";
+import { getMyProfile } from "@guru/shared/api/profileService";
 import { formatDistanceToNow, differenceInDays } from "date-fns";
 import { useLanguage } from "@/contexts/LanguageContext";
 

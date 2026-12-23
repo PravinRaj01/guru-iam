@@ -1,12 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Language } from "@/i18n";
+import type { Language } from "@guru/shared/i18n";
 import { renderWithApp } from "@/test/renderWithApp";
-import { answerIntervention } from "@/services/aiService";
+import { answerIntervention } from "@guru/shared/api/aiService";
 import { ProactiveIntervention } from "./ProactiveIntervention";
 
-vi.mock("@/services/aiService", () => ({
+vi.mock("@guru/shared/api/aiService", () => ({
   proactiveCheck: async () => ({
     needs_intervention: true,
     intervention: {
@@ -20,7 +20,7 @@ vi.mock("@/services/aiService", () => ({
   }),
   answerIntervention: vi.fn(async () => ({})),
 }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
 }));
 

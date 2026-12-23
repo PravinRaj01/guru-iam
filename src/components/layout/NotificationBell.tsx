@@ -45,11 +45,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useNotifications } from "@/hooks/useNotifications";
-import { dateLocales, fill } from "@/i18n";
-import { notificationText } from "@/lib/notificationText";
-import { relativeTime } from "@/lib/relativeTime";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { notificationText } from "@guru/shared/logic/notificationText";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { cn } from "@/lib/utils";
-import type { AppNotification, NotificationType } from "@/services/notificationService";
+import type { AppNotification, NotificationType } from "@guru/shared/api/notificationService";
 
 const ICONS: Record<NotificationType, { icon: LucideIcon; chip: string }> = {
   daily_reminder: { icon: CalendarCheck, chip: "bg-primary/15 text-primary" },

@@ -22,12 +22,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, fill } from "@/i18n";
-import { errorMessage } from "@/lib/errors";
-import { isMilestone, nextMilestone } from "@/lib/milestones";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { isMilestone, nextMilestone } from "@guru/shared/logic/milestones";
 import { refreshAfterRelapse } from "@/lib/refreshAfterSave";
-import { getMotivation } from "@/services/aiService";
-import { createRelapse } from "@/services/recoveryService";
+import { getMotivation } from "@guru/shared/api/aiService";
+import { createRelapse } from "@guru/shared/api/recoveryService";
 import { getAddictionContent } from "@/utils/addictionContent";
 import { shareMilestone } from "@/utils/shareMilestone";
 

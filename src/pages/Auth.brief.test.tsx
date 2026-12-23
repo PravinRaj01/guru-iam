@@ -6,7 +6,7 @@ import Auth from "./Auth";
 // The brief in the left column on a desktop (#209).
 const signIn = vi.fn();
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signIn, signUp: vi.fn(), signInWithGoogle: vi.fn() }) }));
-vi.mock("@/services/profileService", () => ({ getMyProfile: vi.fn() }));
+vi.mock("@guru/shared/api/profileService", () => ({ getMyProfile: vi.fn() }));
 vi.mock("@/components/auth/GoogleSignIn", () => ({ GoogleSignIn: () => null }));
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),

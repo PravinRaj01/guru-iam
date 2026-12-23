@@ -1,6 +1,6 @@
 // Biometric readings of the signed-in user. Rows keep the table's column
 // names, as the old queries returned them.
-import { apiClient } from "@/services/apiClient";
+import { apiClient } from "./client";
 
 export interface BiometricLog {
   id: string;

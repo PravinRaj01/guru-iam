@@ -8,7 +8,7 @@ import { AppShell } from "./AppShell";
 import { PageHeader } from "./PageHeader";
 
 vi.mock("@/components/AppBackground", () => ({ AppBackground: () => null }));
-vi.mock("@/services/notificationService", () => ({
+vi.mock("@guru/shared/api/notificationService", () => ({
   listNotifications: vi.fn(async () => ({ items: [], unread: 0 })),
   markNotificationsRead: vi.fn(async () => ({ unread: 0 })),
   markNotificationsUnread: vi.fn(async () => ({ unread: 0 })),

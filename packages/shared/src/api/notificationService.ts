@@ -1,6 +1,6 @@
 // The in-app notification list behind the top-bar bell (#143). The server
 // stores the type and its numbers; notificationText words them.
-import { apiClient } from "@/services/apiClient";
+import { apiClient } from "./client";
 
 export type NotificationType = "daily_reminder" | "weekly_report" | "milestone_alert" | "coach_check_in";
 

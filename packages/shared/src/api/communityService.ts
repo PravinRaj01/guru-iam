@@ -1,7 +1,7 @@
 // The community feed: posts, loves, comments, stats and the online heartbeat.
 // Field names match the table columns, as the old queries returned them;
 // the author sits under `public_profiles`, as the old join named it.
-import { ApiError, apiClient } from "@/services/apiClient";
+import { ApiError, apiClient } from "./client";
 
 export type PostType = "milestone" | "milestone_share" | "support_given" | "goal_completed";
 

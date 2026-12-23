@@ -5,7 +5,7 @@ import type { ReactElement } from "react";
 import { render } from "@testing-library/react";
 import { MemoryRouter, parsePath } from "react-router";
 import { LanguageProvider } from "@/contexts/LanguageContext";
-import type { Language } from "@/i18n";
+import type { Language } from "@guru/shared/i18n";
 
 export function renderWithApp(
   ui: ReactElement,

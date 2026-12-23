@@ -25,9 +25,9 @@ import { SharingSection } from "@/components/settings/SharingSection";
 import { profileKey } from "@/components/settings/useSaveProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
-import { getMyProfile, type Profile } from "@/services/profileService";
+import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
 
 type SectionId = "profile" | "appearance" | "reminders" | "coach" | "sharing" | "ai" | "account";
 

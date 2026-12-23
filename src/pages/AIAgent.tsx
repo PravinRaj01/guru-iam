@@ -9,8 +9,8 @@ import {
   listConversations,
   listMessages,
   renameConversation,
-} from "@/services/chatService";
-import { auth } from "@/services/authService";
+} from "@guru/shared/api/chatService";
+import { auth } from "@guru/shared/api/authService";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ import {
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useVoiceDestination } from "@/hooks/useAiModel";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill } from "@/i18n";
+import { fill } from "@guru/shared/i18n";
 import ConversationList from "@/components/ai-agent/ConversationList";
 import ChatView from "@/components/ai-agent/ChatView";
 

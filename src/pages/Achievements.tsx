@@ -13,11 +13,11 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useLevelUp } from "@/hooks/useLevelUp";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
-import { levelProgress, nextUp, progressOf, ruleOf } from "@/lib/achievements";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
+import { levelProgress, nextUp, progressOf, ruleOf } from "@guru/shared/logic/achievements";
 import { cn } from "@/lib/utils";
-import { evaluateAchievements, getAchievementProgress, listAchievements, type Achievement } from "@/services/goalsService";
-import { getMyProfile } from "@/services/profileService";
+import { evaluateAchievements, getAchievementProgress, listAchievements, type Achievement } from "@guru/shared/api/goalsService";
+import { getMyProfile } from "@guru/shared/api/profileService";
 
 const ICONS: Record<string, LucideIcon> = { Star, Target, Award, BookOpen, BookMarked, Medal, Flame, Trophy };
 

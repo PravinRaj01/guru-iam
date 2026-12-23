@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { auth } from "@/services/authService";
-import { getMyProfile, type NotificationPreferences } from "@/services/profileService";
+import { auth } from "@guru/shared/api/authService";
+import { getMyProfile, type NotificationPreferences } from "@guru/shared/api/profileService";
 import { useQuery } from "@tanstack/react-query";
 import type { ChatbotState } from "@/components/chatbot/ChatbotDrawer";
 

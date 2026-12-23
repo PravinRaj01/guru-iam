@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Target, Trash2 } from "lucide-react";
-import { deletePost, lovePost, unlovePost } from "@/services/communityService";
+import { deletePost, lovePost, unlovePost } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
 import {
   DropdownMenu,
@@ -25,11 +25,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import CommentsDialog from "./CommentsDialog";
 import EditMilestoneDialog from "./EditMilestoneDialog";
-import { errorMessage } from "@/lib/errors";
-import { relativeTime } from "@/lib/relativeTime";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill } from "@/i18n";
-import { daysInPost } from "@/lib/milestones";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { daysInPost } from "@guru/shared/logic/milestones";
 
 interface MilestoneCardProps {
   interactionId: string;

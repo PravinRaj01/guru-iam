@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiClient } from '@/services/apiClient';
 import { useToast } from '@/hooks/use-toast';
-import { errorMessage, errorName } from "@/lib/errors";
+import { errorMessage, errorName } from "@guru/shared/logic/errors";
 
 /**
  * Convert a URL-safe base64 VAPID key to a Uint8Array for pushManager.subscribe()

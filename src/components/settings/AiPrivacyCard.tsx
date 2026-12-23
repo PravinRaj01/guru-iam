@@ -7,7 +7,7 @@ import { ChevronDown, ExternalLink } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 
 // What each part puts in its prompt (backend/app/services/ai/features.py,
 // proactive.py, agent.py). Keep it in step when a prompt changes.

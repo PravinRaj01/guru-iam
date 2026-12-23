@@ -338,9 +338,14 @@ New environment variables only reach a deployment built after they're added, and
 │   ├── components/         # UI by area: chatbot, community, coping, settings, layout, ui (shadcn)
 │   ├── contexts/           # auth, language, theme, chat head
 │   ├── hooks/              # data and device hooks (push, voice, level-up, ...)
-│   ├── services/           # apiClient and one client per API area
-│   ├── i18n/               # en.ts, ms.ts, ta.ts
-│   └── lib/                # navigation, notification wording, helpers
+│   ├── services/           # apiClient.ts: the shared API client set up for the browser
+│   └── lib/                # web-only helpers: navigation, class names, tabs
+├── packages/shared/        # @guru/shared: code the web and the phone app share
+│   ├── src/api/            # API client and one service per API area
+│   ├── src/i18n/           # en.ts, ms.ts, ta.ts
+│   ├── src/logic/          # pure helpers: dates, progress, milestones, mood, ...
+│   ├── src/theme/          # design tokens generated from src/index.css
+│   └── scripts/tokens.ts   # regenerates the tokens
 ├── public/                 # logo, backgrounds, PWA icons, sw-push.js
 ├── backend/
 │   ├── main.py             # FastAPI app and router registration
@@ -355,7 +360,8 @@ New environment variables only reach a deployment built after they're added, and
 ├── MIGRATION_PLAN.md       # how the move off Supabase was designed
 ├── MIGRATION_LOG.md        # what moved and what changed for members
 ├── AI_PLAN.md              # the coach and AI features in detail
-└── DESIGN_PLAN.md          # the redesign's layout and components
+├── DESIGN_PLAN.md          # the redesign's layout and components
+└── MOBILE_PLAN.md          # the native app with Expo
 ```
 
 ## Security and privacy

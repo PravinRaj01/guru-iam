@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { languageNames, type Language } from "@/i18n";
+import { languageNames, type Language } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "./Wordmark";
 

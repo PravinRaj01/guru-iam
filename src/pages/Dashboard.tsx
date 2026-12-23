@@ -21,10 +21,10 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { thisWeekStart, useDashboardData } from "@/hooks/useDashboardData";
 import { useLevelUp } from "@/hooks/useLevelUp";
 import { useSessionManager } from "@/hooks/useSessionManager";
-import { fill, type TranslationKey } from "@/i18n";
-import { dayKey } from "@/lib/dates";
-import { MOODS, moodFor } from "@/lib/mood";
-import { getMyProfile, type PrivacySettings } from "@/services/profileService";
+import { fill, type TranslationKey } from "@guru/shared/i18n";
+import { dayKey } from "@guru/shared/logic/dates";
+import { MOODS, moodFor } from "@guru/shared/logic/mood";
+import { getMyProfile, type PrivacySettings } from "@guru/shared/api/profileService";
 
 const TRENDS: Record<string, TranslationKey> = {
   positive: "dashboard.trend.positive",

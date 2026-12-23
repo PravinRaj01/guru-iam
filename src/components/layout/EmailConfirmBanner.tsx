@@ -7,9 +7,9 @@ import { Loader2, Mail, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill, type TranslationKey } from "@/i18n";
+import { fill, type TranslationKey } from "@guru/shared/i18n";
 import { ApiError } from "@/services/apiClient";
-import { resendConfirmation } from "@/services/authService";
+import { resendConfirmation } from "@guru/shared/api/authService";
 
 const HIDDEN_KEY = "guru_confirm_banner_hidden";
 

@@ -18,12 +18,12 @@ import {
   deleteComment,
   needsConfirmedEmail,
   listComments,
-} from "@/services/communityService";
+} from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
-import { relativeTime } from "@/lib/relativeTime";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill } from "@/i18n";
+import { dateLocales, fill } from "@guru/shared/i18n";
 
 interface CommentsDialogProps {
   open: boolean;

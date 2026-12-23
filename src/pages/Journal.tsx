@@ -30,23 +30,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, fill } from "@/i18n";
-import { dayKey } from "@/lib/dates";
-import { errorMessage } from "@/lib/errors";
-import { moodFor } from "@/lib/mood";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { dayKey } from "@guru/shared/logic/dates";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { moodFor } from "@guru/shared/logic/mood";
 import { EARNINGS_KEYS } from "@/lib/refreshAfterSave";
-import { TONE_KEYS, TONES, toneOf, type Tone } from "@/lib/sentiment";
+import { TONE_KEYS, TONES, toneOf, type Tone } from "@guru/shared/logic/sentiment";
 import { cn } from "@/lib/utils";
-import { analyzeJournalSentiment } from "@/services/aiService";
-import { getMyProfile } from "@/services/profileService";
-import { listCheckIns } from "@/services/recoveryService";
+import { analyzeJournalSentiment } from "@guru/shared/api/aiService";
+import { getMyProfile } from "@guru/shared/api/profileService";
+import { listCheckIns } from "@guru/shared/api/recoveryService";
 import {
   createJournalEntry,
   deleteJournalEntry,
   listJournalEntries,
   updateJournalEntry,
   type JournalEntry,
-} from "@/services/journalService";
+} from "@guru/shared/api/journalService";
 
 /** Entries shown at a time; "Show older entries" adds this many more. */
 const PAGE = 6;

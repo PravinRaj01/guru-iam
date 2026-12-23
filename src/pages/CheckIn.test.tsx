@@ -17,13 +17,13 @@ vi.mock("react-router", async (importOriginal) => ({
   useNavigate: () => (to: string) => api.navigate.push(to),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: async () => {
     if (api.profileFails) throw new Error("offline");
     return { id: "user-a", current_streak: 4, longest_streak: 9 };
   },
 }));
-vi.mock("@/services/recoveryService", () => ({
+vi.mock("@guru/shared/api/recoveryService", () => ({
   listCheckIns: async () => api.latest,
   createCheckIn: async (body: unknown) => {
     api.created.push(body);

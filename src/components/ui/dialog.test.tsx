@@ -4,7 +4,7 @@ import { renderWithApp } from "@/test/renderWithApp";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./sheet";
 
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
 }));
 
