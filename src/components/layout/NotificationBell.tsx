@@ -40,7 +40,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -101,17 +101,13 @@ export function NotificationBell() {
 
   if (isMobile) {
     return (
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetTrigger asChild>{trigger}</SheetTrigger>
-        {/* The panel has its own close button, beside its menu: the sheet's is hidden. */}
-        <SheetContent
-          side="bottom"
-          onOpenAutoFocus={focusPanel}
-          className="max-h-[85dvh] overflow-y-auto rounded-t-2xl p-0 pb-[env(safe-area-inset-bottom)] outline-hidden [&>button:last-child]:hidden"
-        >
-          {panel}
-        </SheetContent>
-      </Sheet>
+      // A bottom sheet (#198): swipe it down to close; the list scrolls first.
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+        <DrawerContent onOpenAutoFocus={focusPanel} className="max-h-[85dvh] pb-[env(safe-area-inset-bottom)]">
+          <div className="min-h-0 overflow-y-auto">{panel}</div>
+        </DrawerContent>
+      </Drawer>
     );
   }
   return (
@@ -135,8 +131,8 @@ function Panel({ bell, onClose }: { bell: Bell; onClose: () => void }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const fresh = bell.items.filter((n) => !n.read_at).slice(0, PER_GROUP);
   const earlier = bell.items.filter((n) => n.read_at).slice(0, PER_GROUP);
-  const Title = isMobile ? SheetTitle : "h2";
-  const Hint = isMobile ? SheetDescription : "p";
+  const Title = isMobile ? DrawerTitle : "h2";
+  const Hint = isMobile ? DrawerDescription : "p";
 
   const open = (n: AppNotification) => {
     if (!n.read_at) bell.markRead([n.id]);
