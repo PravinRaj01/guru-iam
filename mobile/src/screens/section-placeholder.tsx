@@ -1,5 +1,6 @@
 // What each tab shows until its part is built (M3–M7): the section's name,
-// the pages coming to it, and a way to use them on the website meanwhile.
+// the pages coming to it, each opening on the website meanwhile.
+import { SymbolView } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
@@ -16,6 +17,7 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
   const { t } = useLanguage();
   const { colors } = useTheme();
   const { labelKey, pages } = section(id);
+  const openOnWeb = (path: string) => WebBrowser.openBrowserAsync(new URL(path, WEB_URL).toString());
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -27,15 +29,29 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
         <Card title={t("mobile.placeholder.title")} hint={t("mobile.placeholder.hint")}>
           <View style={styles.pages}>
             {pages.map((page) => (
-              <View key={page} style={styles.page}>
+              <Pressable
+                key={page.webPath}
+                accessibilityRole="link"
+                accessibilityLabel={t(page.labelKey)}
+                onPress={() => openOnWeb(page.webPath)}
+                style={({ pressed }) => [
+                  styles.page,
+                  { borderColor: colors.border, backgroundColor: pressed ? colors.muted : "transparent" },
+                ]}
+              >
                 <View style={[styles.dot, { backgroundColor: colors.brand }]} />
-                <AppText>{t(page)}</AppText>
-              </View>
+                <AppText style={styles.pageLabel}>{t(page.labelKey)}</AppText>
+                <SymbolView
+                  name={{ ios: "arrow.up.right.square", android: "open_in_new", web: "open_in_new" }}
+                  size={18}
+                  tintColor={colors["muted-foreground"]}
+                />
+              </Pressable>
             ))}
           </View>
           <Pressable
             accessibilityRole="link"
-            onPress={() => WebBrowser.openBrowserAsync(WEB_URL)}
+            onPress={() => openOnWeb(pages[0].webPath)}
             style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}
           >
             <AppText weight="600" style={{ color: colors["primary-foreground"] }}>
@@ -52,7 +68,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg },
   pages: { gap: spacing.sm, marginVertical: spacing.xs },
-  page: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  page: {
+    minHeight: MIN_TOUCH,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderRadius: radius.md,
+  },
+  pageLabel: { flex: 1 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   button: {
     minHeight: MIN_TOUCH,
