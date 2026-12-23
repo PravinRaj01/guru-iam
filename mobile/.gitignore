@@ -41,3 +41,6 @@ example
 # generated native folders
 /ios
 /android
+# @generated expo skills start
+.claude/skills/react-native-nitro-google-signin
+# @generated expo skills end
