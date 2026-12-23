@@ -1,0 +1,117 @@
+// Who is signed in, and where that sends them (MOBILE_PLAN.md §11). The
+// session lives in SecureStore through the shared client, which renews it and
+// tells us when the user changes. After a sign-in the profile is loaded before
+// the status changes, so a new account goes straight to onboarding without the
+// tabs flashing first.
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import * as authService from "@guru/shared/api/authService";
+import { getStoredSession, getValidSession, onSessionChange, type AuthUser, type Session } from "@guru/shared/api/client";
+import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
+
+/** The React Query key for the signed-in member's profile. */
+export const PROFILE_KEY = ["profile", "me"] as const;
+
+/**
+ * - loading: a saved session is being checked (the splash stays up)
+ * - signedOut: the welcome screens
+ * - onboarding: signed in, the two questions not answered yet
+ * - signedIn: the app
+ */
+export type AuthStatus = "loading" | "signedOut" | "onboarding" | "signedIn";
+
+interface AuthValue {
+  status: AuthStatus;
+  user: AuthUser | null;
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, pseudonym: string | undefined, language: string) => Promise<AuthUser>;
+  signOut: () => Promise<void>;
+  /** Onboarding saved: into the app. */
+  finishOnboarding: (profile: Profile) => void;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState<Session | null>(getStoredSession);
+  const [status, setStatus] = useState<AuthStatus>(() => (getStoredSession() ? "loading" : "signedOut"));
+  // The latest check, so a sign-in can wait for the status it leads to.
+  const pending = useRef<Promise<void>>(Promise.resolve());
+
+  const settle = useCallback(
+    (next: Session | null) => {
+      pending.current = (async () => {
+        if (!next) {
+          queryClient.clear();
+          setSession(null);
+          setStatus("signedOut");
+          return;
+        }
+        setSession(next);
+        try {
+          const profile = await queryClient.fetchQuery({ queryKey: PROFILE_KEY, queryFn: getMyProfile, staleTime: 0 });
+          setStatus(profile.onboarding_completed ? "signedIn" : "onboarding");
+        } catch {
+          // Offline, or the server is down: someone with a session gets into
+          // the app, which says what it can't load (onboarding stays where it
+          // is). A refused session is cleared by the client, and the listener
+          // below signs them out.
+          if (getStoredSession()) setStatus((current) => (current === "onboarding" ? current : "signedIn"));
+        }
+      })();
+      return pending.current;
+    },
+    [queryClient],
+  );
+
+  useEffect(() => {
+    const unsubscribe = onSessionChange((next) => void settle(next));
+    // A saved session may have expired while the app was closed: renew it
+    // first (or find it refused) before deciding where to go.
+    if (getStoredSession()) {
+      void getValidSession().then((valid) => {
+        if (valid) void settle(valid);
+      });
+    }
+    return unsubscribe;
+  }, [settle]);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    await authService.signIn(email, password);
+    // saveSession told the listener, which is now loading the profile.
+    await pending.current;
+  }, []);
+
+  const signUp = useCallback(async (email: string, password: string, pseudonym: string | undefined, language: string) => {
+    const created = await authService.signUp(email, password, pseudonym, language);
+    await pending.current;
+    return created.user;
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await authService.signOut();
+    await pending.current;
+  }, []);
+
+  const finishOnboarding = useCallback(
+    (profile: Profile) => {
+      queryClient.setQueryData(PROFILE_KEY, profile);
+      setStatus("signedIn");
+    },
+    [queryClient],
+  );
+
+  const value = useMemo(
+    () => ({ status, user: session?.user ?? null, signIn, signUp, signOut, finishOnboarding }),
+    [status, session, signIn, signUp, signOut, finishOnboarding],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("useAuth must be used inside <AuthProvider>");
+  return value;
+}
