@@ -6,7 +6,8 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   // supabase/ is the old Deno backend, kept on disk as reference and never built.
-  { ignores: ["dist", "supabase"] },
+  // mobile/ has its own config (expo lint).
+  { ignores: ["dist", "supabase", "mobile"] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ["**/*.{ts,tsx}"],
