@@ -1348,4 +1348,7 @@ export const ta: Record<TranslationKey, string> = {
   "mobile.placeholder.title": "விரைவில் பயன்பாட்டில்",
   "mobile.placeholder.hint": "இந்தப் பக்கங்கள் பயன்பாட்டுக்காக உருவாக்கப்படுகின்றன. அதுவரை, அதே கணக்குடன் இணையதளத்தில் இவற்றைப் பயன்படுத்தலாம்.",
   "mobile.placeholder.openWeb": "இணையதளத்தைத் திற",
+  "mobile.offlineData": "நீங்கள் இணைப்பில் இல்லை. இந்தத் தொலைபேசியில் சேமிக்கப்பட்டவை இவை.",
+  "mobile.needsConnection": "சேமிக்க இணைப்பு தேவை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",
+  "mobile.opensWebsite": "இணையதளத்தைத் திறக்கும்",
 };

@@ -1348,4 +1348,7 @@ export const ms: Record<TranslationKey, string> = {
   "mobile.placeholder.title": "Akan tiba dalam aplikasi",
   "mobile.placeholder.hint": "Halaman ini sedang dibina untuk aplikasi. Buat masa ini, anda boleh menggunakannya di laman web dengan akaun yang sama.",
   "mobile.placeholder.openWeb": "Buka laman web",
+  "mobile.offlineData": "Anda di luar talian. Ini yang disimpan pada telefon ini.",
+  "mobile.needsConnection": "Menyimpan memerlukan sambungan. Semak sambungan anda dan cuba lagi.",
+  "mobile.opensWebsite": "Membuka laman web",
 };
