@@ -240,6 +240,7 @@ Today `push_subscriptions` holds one **web push** subscription per user (`user_i
 - The app's native Google sign-in passes that same **web client ID** as its server client ID, so the ID token's `aud` is still the web client and the backend needs no change.
 - Android also needs an **Android OAuth client** in the same Google Cloud project: package name plus the SHA-1 fingerprints of the EAS upload key and the Play app-signing key. iOS needs an iOS client.
 - If a token arrives with a platform client as its audience instead, accept a list: `GOOGLE_SIGNIN_CLIENT_IDS`, comma-separated, with the old name still read.
+- **Built (#226, Android):** `react-native-nitro-google-signin` with the web client ID; tokens arrive with the web client as audience, so the backend is unchanged. Its config plugin is left out of `app.json` for now: on Android it does nothing without Firebase files, and it refuses to run without an iOS URL scheme. It goes in with the iOS client.
 
 ### B3. Links that open the app (Part M11)
 
@@ -387,7 +388,7 @@ The app follows `DESIGN_PLAN.md` (sections, tokens, the big sober-days hero, mix
 | Charts | `victory-native` (Skia) or `react-native-gifted-charts`, picked in M6 | the web's mood/urge/sleep/HR/steps small multiples, following the dataviz rules |
 | Icons | `expo-symbols` | the names the native tab bar takes, used everywhere for one look (§2) |
 | Session | `expo-secure-store` | the Keystore or Keychain, not plain storage |
-| Google sign-in | `react-native-nitro-google-signin` or `@react-native-google-signin/google-signin`, picked in M2 | Expo's guide lists both. The first supports Android Credential Manager, which Google now recommends, without a paid tier. |
+| Google sign-in | `react-native-nitro-google-signin` (picked in #226) | Android Credential Manager, which Google now recommends, without a paid tier. Expo's guide also lists `@react-native-google-signin/google-signin`. |
 | Push | `expo-notifications`, `expo-device` | Expo push tokens (B1) |
 | Audio | `expo-audio` | voice notes |
 | Health | `react-native-health-connect` (Android), `@kingstinct/react-native-healthkit` (iOS), with their config plugins | read on-device health data. Check both are maintained for the SDK in use when M10 starts. |
