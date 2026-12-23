@@ -1,19 +1,28 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Appearance } from "react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { Appearance, Text } from "react-native";
 
 import { deviceStorage } from "@/lib/storage";
-import { LANGUAGE_KEY, LanguageProvider } from "@/providers/language-provider";
-import { THEME_KEY, ThemeProvider } from "@/providers/theme-provider";
+import { useAuth } from "@/providers/auth-provider";
+import { LANGUAGE_KEY } from "@/providers/language-provider";
+import { THEME_KEY } from "@/providers/theme-provider";
 import { Settings } from "@/screens/settings";
+import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
 
-async function renderSettings() {
-  return await render(
-    <LanguageProvider>
-      <ThemeProvider>
-        <Settings />
-      </ThemeProvider>
-    </LanguageProvider>,
+function Status() {
+  return <Text testID="status">{useAuth().status}</Text>;
+}
+
+async function renderSettings(routes: Parameters<typeof fakeApi>[0] = {}) {
+  saveSession();
+  const api = fakeApi({ "GET /profiles/me": { body: profile() }, ...routes });
+  await renderWithProviders(
+    <>
+      <Status />
+      <Settings />
+    </>,
   );
+  await waitFor(() => expect(screen.getByTestId("status").props.children).toBe("signedIn"));
+  return api;
 }
 
 describe("Settings", () => {
@@ -44,5 +53,14 @@ describe("Settings", () => {
     expect(deviceStorage.getItem(LANGUAGE_KEY)).toBe("ta");
     expect(screen.getByRole("header", { name: "மொழி" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "இருள்" })).toBeTruthy();
+  });
+
+  it("shows who is signed in and signs out", async () => {
+    await renderSettings({ "POST /auth/logout": { status: 204 } });
+    expect(screen.getByText("kavi@example.com")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
+
+    await waitFor(() => expect(screen.getByTestId("status").props.children).toBe("signedOut"));
   });
 });
