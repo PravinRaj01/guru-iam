@@ -67,7 +67,11 @@ function useMilestoneAutoShare(userId: string, days: number, anonymous: boolean)
     const key = `guru_milestone_shared:${userId}:${days}`;
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, new Date().toISOString());
-    void shareMilestone(days, anonymous);
+    // A refused post (offline, or an email not confirmed yet, #145) clears the
+    // mark, so the next visit that day tries again.
+    void shareMilestone(days, anonymous).then((result) => {
+      if (!result.success) localStorage.removeItem(key);
+    });
   }, [userId, days, anonymous]);
 }
 

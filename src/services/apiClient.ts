@@ -25,6 +25,8 @@ export interface AuthUser {
   created_at: string;
   /** False for an account that only signs in with Google (#168). */
   has_password?: boolean;
+  /** True while email is set up on the server and this address isn't confirmed (#145). */
+  needs_email_confirmation?: boolean;
 }
 
 // Same field names as the backend's SessionResponse, plus expires_at (seconds since
@@ -94,6 +96,16 @@ export const saveSession = (response: SessionResponse): Session => {
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   if (before?.user.id !== session.user.id) notify(session);
   return session;
+};
+
+/** Swaps in a fresher copy of the signed-in user, e.g. once their email is
+ * confirmed, and tells the listeners even though the id is the same. */
+export const updateStoredUser = (user: AuthUser): void => {
+  const session = getStoredSession();
+  if (!session || session.user.id !== user.id) return;
+  const updated = { ...session, user };
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(updated));
+  notify(updated);
 };
 
 export const clearSession = (): void => {

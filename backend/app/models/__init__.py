@@ -19,6 +19,7 @@ from app.models.recovery import (
 )
 from app.models.users import (
     AppRole,
+    EmailToken,
     GoogleAccount,
     LoginAttempt,
     RefreshToken,
@@ -42,6 +43,7 @@ __all__ = [
     "CommunityReaction",
     "Conversation",
     "CopingActivity",
+    "EmailToken",
     "Goal",
     "GoalCompletion",
     "GoogleAccount",

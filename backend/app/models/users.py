@@ -11,7 +11,16 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Index, Text, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Enum,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import CITEXT, TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -58,6 +67,29 @@ class GoogleAccount(Base):
         unique=True,
     )
     email: Mapped[str] = mapped_column(CITEXT, nullable=False)
+    created_at: Mapped[datetime] = created_at_required()
+
+
+class EmailToken(UUIDPk, Base):
+    """A single-use link sent by email (#145): `confirm` proves the address,
+    `reset` sets a new password. Only a SHA-256 hash of the token is kept.
+    `email` is the address it was sent to, so a link stops working if the
+    account's email changes."""
+
+    __tablename__ = "email_tokens"
+    __table_args__ = (
+        CheckConstraint("purpose IN ('confirm', 'reset')", name="purpose"),
+        Index("idx_email_tokens_user_purpose", "user_id", "purpose"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    purpose: Mapped[str] = mapped_column(Text, nullable=False)
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    email: Mapped[str] = mapped_column(CITEXT, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     created_at: Mapped[datetime] = created_at_required()
 
 

@@ -30,6 +30,7 @@ from app.schemas.community import (
     PostType,
     PostUpdate,
 )
+from app.services import mailer
 from app.services.moderation import moderate
 
 router = APIRouter(prefix="/community", tags=["community"])
@@ -40,6 +41,16 @@ _POST_NOT_FOUND = HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="P
 _COMMENT_NOT_FOUND = HTTPException(
     status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found"
 )
+
+
+def _require_confirmed(user: CurrentUser) -> None:
+    """#145: posting and commenting wait until the email is confirmed, but
+    only while the server can send the link, so nobody is locked out."""
+    if mailer.configured() and user.email_confirmed_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Confirm your email address to post in the community.",
+        )
 
 
 async def _moderate(db: DbSession, user: CurrentUser, text: str) -> None:
@@ -161,6 +172,7 @@ async def list_posts(
 
 @router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
 async def create_post(payload: PostCreate, current_user: CurrentUser, db: DbSession) -> PostRead:
+    _require_confirmed(current_user)
     await _moderate(db, current_user, payload.message)
     post = CommunityInteraction(
         user_id=current_user.id,
@@ -257,6 +269,7 @@ async def list_comments(
 async def add_comment(
     post_id: uuid.UUID, payload: CommentCreate, current_user: CurrentUser, db: DbSession
 ) -> CommentRead:
+    _require_confirmed(current_user)
     await _post_exists(db, post_id)
     await _moderate(db, current_user, payload.content)
     comment = CommunityComment(

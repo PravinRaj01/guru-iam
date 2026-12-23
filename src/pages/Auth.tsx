@@ -3,8 +3,10 @@
 // one column: the header, the tagline, then the form.
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertCircle, CalendarCheck, Eye, EyeOff, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
+import { AlertCircle, CalendarCheck, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,72 +28,8 @@ const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
 ];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// The same minimum as the backend's sign-up (schemas/auth.py). Sign-in has none,
-// so passwords made under the old 6-character rule still work.
-const PASSWORD_MIN = 8;
-
-// Length matters most; mixing kinds of character and avoiding repeats help.
-// "aaaaaaaaaa" is weak however long it is.
-function passwordStrength(value: string): "weak" | "medium" | "strong" {
-  if (value.length < PASSWORD_MIN || new Set(value).size < 4) return "weak";
-  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(value)).length;
-  const score = Number(value.length >= 12) + Number(value.length >= 16) + Number(kinds >= 2) + Number(kinds >= 3);
-  return score >= 3 ? "strong" : score >= 1 ? "medium" : "weak";
-}
-
-const STRENGTH = {
-  weak: { label: "auth.passwordWeak", color: "text-destructive" },
-  medium: { label: "auth.passwordMedium", color: "text-warning-strong" },
-  strong: { label: "auth.passwordStrong", color: "text-success" },
-} as const;
 
 type FormError = { text: TranslationKey; offerSignIn?: boolean };
-
-function PasswordInput({
-  id,
-  value,
-  onChange,
-  onBlur,
-  invalid,
-  describedBy,
-  autoComplete,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  onBlur?: () => void;
-  invalid?: boolean;
-  describedBy?: string;
-  autoComplete: string;
-}) {
-  const { t } = useLanguage();
-  const [shown, setShown] = useState(false);
-  return (
-    <div className="relative">
-      <Input
-        id={id}
-        type={shown ? "text" : "password"}
-        placeholder="••••••••"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        autoComplete={autoComplete}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        className={cn("pr-10", invalid && "border-destructive")}
-        required
-      />
-      <button
-        type="button"
-        onClick={() => setShown(!shown)}
-        aria-label={shown ? t("auth.hidePassword") : t("auth.showPassword")}
-        className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {shown ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
-      </button>
-    </div>
-  );
-}
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -111,7 +49,7 @@ const Auth = () => {
   const location = useLocation();
   // Where RequireAuth was sending the visitor before it asked them to sign in.
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { signIn, signUp, signInWithGoogle } = useAuth();
 
   const validateEmail = (value: string) => {
@@ -165,10 +103,14 @@ const Auth = () => {
         toast({ title: t("auth.welcomeBack") });
         navigate(returnTo, { replace: true });
       } else {
-        // The backend signs the new account in straight away (no confirmation email).
-        await signUp(cleanEmail, password, pseudonym.trim() || undefined);
+        // The backend signs the new account in straight away. When email is set
+        // up it also sends a confirmation link, in the language chosen here (#145).
+        const user = await signUp(cleanEmail, password, pseudonym.trim() || undefined, language);
         setSessionInfo(true);
-        toast({ title: t("auth.accountCreated"), description: t("auth.accountCreatedDesc") });
+        toast({
+          title: t("auth.accountCreated"),
+          description: t(user?.needs_email_confirmation ? "auth.accountCreatedCheckEmail" : "auth.accountCreatedDesc"),
+        });
         setTimeout(() => navigate("/onboarding"), 500);
       }
     } catch (error: unknown) {
@@ -275,7 +217,18 @@ const Auth = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="password">{t("auth.password")}</Label>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Label htmlFor="password">{t("auth.password")}</Label>
+                    {isLogin && (
+                      <Link
+                        to="/reset-password"
+                        state={{ email: email.trim() }}
+                        className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {t("auth.forgotPassword")}
+                      </Link>
+                    )}
+                  </div>
                   <PasswordInput
                     id="password"
                     value={password}

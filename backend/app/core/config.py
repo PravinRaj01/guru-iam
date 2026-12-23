@@ -154,6 +154,23 @@ class Settings(BaseSettings):
     # /auth/google answers 503 while it's empty.
     google_signin_client_id: str = ""
 
+    # Email over SMTP (#145; services/mailer.py): confirmation links after
+    # sign-up and password-reset links. Until SMTP_HOST and SMTP_FROM are set
+    # nothing is sent and nobody is asked to confirm. SMTP_SECURITY is
+    # "starttls" (port 587) or "ssl" (port 465). APP_URL is the site the
+    # links open, without a trailing slash.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_security: str = "starttls"
+    app_url: str = "http://localhost:8080"
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
+
     @field_validator("opik_url", "opik_project_name", mode="before")
     @classmethod
     def _blank_opik_text_uses_default(cls, v: object, info) -> object:

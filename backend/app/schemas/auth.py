@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -19,6 +20,8 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
     pseudonym: str | None = Field(default=None, max_length=100)
+    # The language the page was in, for the confirmation email and profile.
+    language: Literal["en", "ms", "ta"] | None = None
 
 
 class LoginRequest(BaseModel):
@@ -30,6 +33,20 @@ class LoginRequest(BaseModel):
 class GoogleSignInRequest(BaseModel):
     # The ID token Google's sign-in button gives the page (#168).
     credential: str = Field(min_length=1, max_length=4096)
+
+
+class EmailTokenRequest(BaseModel):
+    # The token from a confirmation or reset link (#145).
+    token: str = Field(min_length=1, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+    password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
 class RefreshRequest(BaseModel):
@@ -45,6 +62,9 @@ class UserRead(BaseModel):
     created_at: datetime
     # False for an account that only signs in with Google (#168).
     has_password: bool = True
+    # #145: true while the address is unconfirmed and the server can send
+    # the link; the app then shows a banner and the community asks first.
+    needs_email_confirmation: bool = False
 
 
 class SessionResponse(BaseModel):

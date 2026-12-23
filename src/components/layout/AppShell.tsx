@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { AppBackground } from "@/components/AppBackground";
 import { AccountMenu } from "@/components/layout/AccountMenu";
+import { EmailConfirmBanner } from "@/components/layout/EmailConfirmBanner";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { Wordmark } from "@/components/layout/Wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -128,6 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-gradient-calm">
       <AppBackground />
       <TopBar activeId={activeId} devUnlocked={devUnlocked} />
+      <EmailConfirmBanner />
       {/* The scrollbar's space is kept even on short pages, so moving between
           pages never shifts the content sideways (#159). On phones the room at
           the bottom lets the last item scroll clear of the floating bar. */}

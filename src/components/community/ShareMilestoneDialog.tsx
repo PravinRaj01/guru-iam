@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Share2, Loader2 } from "lucide-react";
 import { ApiError } from "@/services/apiClient";
-import { createPost } from "@/services/communityService";
+import { createPost, needsConfirmedEmail } from "@/services/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@/lib/errors";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -63,9 +63,10 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnony
       onClose();
     } catch (error) {
       const refused = error instanceof ApiError && error.status === 422;
+      const unconfirmed = needsConfirmedEmail(error);
       toast({
-        title: t(refused ? "community.notAllowed" : "community.share.failed"),
-        description: errorMessage(error),
+        title: t(unconfirmed ? "community.confirmFirst" : refused ? "community.notAllowed" : "community.share.failed"),
+        description: unconfirmed ? t("community.confirmFirstDesc") : errorMessage(error),
         variant: "destructive",
       });
     } finally {
