@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 
 import { LanguageProvider } from "@/providers/language-provider";
@@ -25,9 +26,18 @@ describe("SectionPlaceholder", () => {
   it("lists the section's pages", async () => {
     await renderSection();
     expect(screen.getByRole("header", { name: "Recovery" })).toBeTruthy();
-    for (const name of ["Check In", "Journal", "Goals", "Coping Tools"]) {
+    for (const name of ["Journal", "Goals", "Coping Tools"]) {
       expect(screen.getByRole("link", { name })).toBeTruthy();
     }
+    // Built in the app (M3): a button, not a link to the website.
+    expect(screen.getByRole("button", { name: "Check In" })).toBeTruthy();
+  });
+
+  it("opens a page the app has in the app", async () => {
+    await renderSection();
+    await fireEvent.press(screen.getByRole("button", { name: "Check In" }));
+    expect(router.push).toHaveBeenCalledWith("/check-in");
+    expect(openBrowser).not.toHaveBeenCalled();
   });
 
   it("opens a page at its own address on the website", async () => {
@@ -36,9 +46,9 @@ describe("SectionPlaceholder", () => {
     expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/journal");
   });
 
-  it("opens the section's first page from the main button", async () => {
+  it("opens the first page still on the website from the main button", async () => {
     await renderSection();
     await fireEvent.press(screen.getByRole("link", { name: "Open the website" }));
-    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/check-in");
+    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/journal");
   });
 });
