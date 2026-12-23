@@ -867,6 +867,9 @@ export const ta: Record<TranslationKey, string> = {
 
   // Auth
   "auth.tagline": "நீங்கள் விரும்பும் நபராக மாறுங்கள்.",
+  "auth.point.track": "தினமும் செக் இன் செய்து உங்கள் தொடர் வளர்வதைப் பாருங்கள்",
+  "auth.point.coach": "எந்த நேரத்திலும் பேச ஒரு பயிற்சியாளர்",
+  "auth.point.community": "உங்கள் சாதனைகளைக் கொண்டாடும் சமூகம்",
   "auth.email": "மின்னஞ்சல்",
   "auth.emailPlaceholder": "ungal@email.com",
   "auth.password": "கடவுச்சொல்",
@@ -918,7 +921,6 @@ export const ta: Record<TranslationKey, string> = {
   "landing.previewLabel": "நிதான நாட்கள்",
   "landing.previewNext": "அடுத்து: 90 நாட்கள்",
   "landing.scroll": "உள்ளே என்ன உள்ளது",
-  "landing.whatIs": "Guru என்றால் என்ன?",
   "landing.featuresTitle": "இன்றைய நாளுக்குத் தேவையான அனைத்தும்",
   "landing.featuresHint": "நீங்கள் சொல்வதைப் பகிர்ந்துகொள்ளும் ஆறு கருவிகள், அதனால் ஒவ்வொன்றும் உங்கள் நிலையை அறியும்.",
   "landing.feature.checkin": "தினசரி பதிவு",

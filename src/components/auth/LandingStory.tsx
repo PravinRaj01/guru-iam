@@ -170,13 +170,12 @@ function PhonePreview() {
   );
 }
 
+// Desktop only (#215): the story scrolls in its own area, so it takes
+// keyboard focus.
 export function LandingStory({
-  scrollable,
   onStart,
   onSignIn,
 }: {
-  /** Desktop: the story scrolls on its own, so it takes keyboard focus. */
-  scrollable: boolean;
   onStart: () => void;
   onSignIn: () => void;
 }) {
@@ -186,7 +185,7 @@ export function LandingStory({
       id={STORY_ID}
       role="region"
       aria-label={t("landing.label")}
-      tabIndex={scrollable ? 0 : undefined}
+      tabIndex={0}
       className={cn(
         "min-w-0 scroll-mt-4 rounded-3xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40",
         "lg:h-(--slide) lg:snap-y lg:snap-proximity lg:overflow-y-auto lg:overscroll-contain",

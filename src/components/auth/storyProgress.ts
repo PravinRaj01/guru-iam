@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { HeartHandshake, Languages, LayoutGrid, ListChecks, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import type { TranslationKey } from "@/i18n";
 
-/** The story's element. On a desktop it scrolls on its own; on a phone the page does. */
+/** The story's element: it scrolls on its own, and is only shown on a desktop (#215). */
 export const STORY_ID = "about-guru";
 
 export const storyElement = () => document.getElementById(STORY_ID);
