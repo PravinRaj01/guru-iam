@@ -8,10 +8,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill } from "@/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { cn } from "@/lib/utils";
-import { customTitle } from "@/services/chatService";
+import { customTitle } from "@guru/shared/api/chatService";
 
 interface Conversation {
   id: string;

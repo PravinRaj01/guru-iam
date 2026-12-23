@@ -1,16 +1,16 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import { updateMyProfile } from "@/services/profileService";
+import { updateMyProfile } from "@guru/shared/api/profileService";
 import { OnboardingWizard } from "./OnboardingWizard";
 
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: {
     getUser: async () => ({ data: { user: null }, error: null }),
     getSession: async () => ({ data: { session: { user: { id: "user-a" } } }, error: null }),
   },
 }));
-vi.mock("@/services/profileService", () => ({ updateMyProfile: vi.fn(), getMyProfile: vi.fn() }));
+vi.mock("@guru/shared/api/profileService", () => ({ updateMyProfile: vi.fn(), getMyProfile: vi.fn() }));
 
 beforeEach(() => {
   vi.mocked(updateMyProfile).mockResolvedValue({} as Awaited<ReturnType<typeof updateMyProfile>>);

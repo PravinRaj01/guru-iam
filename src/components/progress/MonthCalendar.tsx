@@ -7,12 +7,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill } from "@/i18n";
-import { dayKey } from "@/lib/dates";
-import { moodFor } from "@/lib/mood";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { dayKey } from "@guru/shared/logic/dates";
+import { moodFor } from "@guru/shared/logic/mood";
 import { cn } from "@/lib/utils";
-import { listJournalEntries } from "@/services/journalService";
-import { listCheckIns, type CheckIn, type Relapse } from "@/services/recoveryService";
+import { listJournalEntries } from "@guru/shared/api/journalService";
+import { listCheckIns, type CheckIn, type Relapse } from "@guru/shared/api/recoveryService";
 
 interface MonthCalendarProps {
   userId: string | undefined;

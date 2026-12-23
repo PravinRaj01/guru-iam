@@ -8,7 +8,7 @@ import { TimePickerWheel } from "@/components/ui/time-picker-wheel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { NotificationPreferences, Profile } from "@/services/profileService";
+import type { NotificationPreferences, Profile } from "@guru/shared/api/profileService";
 import { Field, SaveRow, SwitchRow } from "./parts";
 import { useSaveProfile } from "./useSaveProfile";
 

@@ -34,11 +34,11 @@ import { ToastAction } from "@/components/ui/toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, fill } from "@/i18n";
-import { errorMessage } from "@/lib/errors";
+import { dateLocales, fill } from "@guru/shared/i18n";
+import { errorMessage } from "@guru/shared/logic/errors";
 import { refreshEarnings } from "@/lib/refreshAfterSave";
 import { cn } from "@/lib/utils";
-import { getMyProfile, type PrivacySettings } from "@/services/profileService";
+import { getMyProfile, type PrivacySettings } from "@guru/shared/api/profileService";
 import {
   completeGoalDay,
   createGoal,
@@ -48,7 +48,7 @@ import {
   undoGoalDay,
   updateGoal,
   type Goal,
-} from "@/services/goalsService";
+} from "@guru/shared/api/goalsService";
 
 /** The day tracker shows at most this many days. */
 const MAX_DAYS = 30;

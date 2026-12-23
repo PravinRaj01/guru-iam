@@ -2,9 +2,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Trophy, Heart, Share2 } from "lucide-react";
 import { useState } from "react";
-import { createPost } from "@/services/communityService";
+import { createPost } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 
 interface CommunityMilestoneProps {
   days: number;

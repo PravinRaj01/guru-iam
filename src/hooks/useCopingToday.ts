@@ -5,9 +5,9 @@ import { startOfDay } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
-import { dayKey } from "@/lib/dates";
-import { listCopingUses, recordCopingUse, type CopingTool, type CopingUse } from "@/services/recoveryService";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { dayKey } from "@guru/shared/logic/dates";
+import { listCopingUses, recordCopingUse, type CopingTool, type CopingUse } from "@guru/shared/api/recoveryService";
 
 export const copingTodayKey = (userId: string | undefined, now = new Date()) =>
   ["coping-uses", userId, dayKey(now)] as const;

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import { getMyProfile } from "@/services/profileService";
+import { getMyProfile } from "@guru/shared/api/profileService";
 import { backgroundSrc } from "@/lib/backgrounds";
 
 /**

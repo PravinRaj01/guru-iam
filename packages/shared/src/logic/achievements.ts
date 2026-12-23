@@ -1,6 +1,6 @@
 // Reading the achievement catalogue for the Achievements page (#128): which
 // rule each one has, how close the user is, and the XP level maths.
-import type { Achievement, AchievementProgress } from "@/services/goalsService";
+import type { Achievement, AchievementProgress } from "../api/goalsService";
 
 /** The rules the server awards on, all "at least N" (backend services/achievements.py). */
 export type RuleKey = keyof AchievementProgress;

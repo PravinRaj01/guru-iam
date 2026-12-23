@@ -2,17 +2,17 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import { getMyProfile, updateMyProfile, type Profile } from "@/services/profileService";
+import { getMyProfile, updateMyProfile, type Profile } from "@guru/shared/api/profileService";
 import Settings from "./Settings";
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a", email: "member@example.com" } }) }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: vi.fn(),
   updateMyProfile: vi.fn(),
   resetMyData: vi.fn(),
   deleteMyAccount: vi.fn(),
 }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { signOut: vi.fn(), getUser: async () => ({ data: { user: null }, error: null }) },
 }));
 vi.mock("@/hooks/usePushNotifications", () => ({

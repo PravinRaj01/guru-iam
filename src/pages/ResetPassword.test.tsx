@@ -7,7 +7,7 @@ import ResetPassword from "./ResetPassword";
 const resetPassword = vi.fn();
 const requestPasswordReset = vi.fn();
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ resetPassword }) }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   requestPasswordReset: (email: string) => requestPasswordReset(email) }));
 vi.mock("@/hooks/useSessionManager", () => ({ setSessionInfo: vi.fn() }));

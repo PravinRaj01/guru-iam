@@ -17,13 +17,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
-import { errorMessage } from "@/lib/errors";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
+import { errorMessage } from "@guru/shared/logic/errors";
 import { refreshEarnings } from "@/lib/refreshAfterSave";
-import { MOODS, moodFor } from "@/lib/mood";
+import { MOODS, moodFor } from "@guru/shared/logic/mood";
 import { cn } from "@/lib/utils";
-import { getMyProfile } from "@/services/profileService";
-import { createCheckIn, listCheckIns } from "@/services/recoveryService";
+import { getMyProfile } from "@guru/shared/api/profileService";
+import { createCheckIn, listCheckIns } from "@guru/shared/api/recoveryService";
 
 const STEPS: TranslationKey[] = ["checkIn.step.mood", "checkIn.step.urge", "checkIn.step.notes"];
 

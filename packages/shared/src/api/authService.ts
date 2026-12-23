@@ -12,9 +12,9 @@ import {
   type AuthUser,
   type Session,
   type SessionResponse,
-} from "@/services/apiClient";
+} from "./client";
 
-export type { AuthUser, Session } from "@/services/apiClient";
+export type { AuthUser, Session } from "./client";
 
 export const signIn = async (email: string, password: string): Promise<Session> => {
   const response = await apiClient.post<SessionResponse>(

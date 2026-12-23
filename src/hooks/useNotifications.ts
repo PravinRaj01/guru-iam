@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 import {
   clearNotifications,
   listNotifications,
@@ -14,7 +14,7 @@ import {
   removeNotification,
   type AppNotification,
   type NotificationList,
-} from "@/services/notificationService";
+} from "@guru/shared/api/notificationService";
 
 export const notificationsKey = (userId: string | undefined) => ["notifications", userId] as const;
 

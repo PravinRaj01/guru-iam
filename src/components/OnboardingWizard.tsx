@@ -11,10 +11,10 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, type TranslationKey } from "@/i18n";
+import { dateLocales, type TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
-import { auth } from "@/services/authService";
-import { updateMyProfile } from "@/services/profileService";
+import { auth } from "@guru/shared/api/authService";
+import { updateMyProfile } from "@guru/shared/api/profileService";
 
 const TYPES: { value: string; label: TranslationKey; icon: LucideIcon }[] = [
   { value: "alcohol", label: "onboarding.addiction.alcohol", icon: Wine },

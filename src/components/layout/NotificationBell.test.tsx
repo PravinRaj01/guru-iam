@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Language } from "@/i18n";
-import { notificationText } from "@/lib/notificationText";
-import { en } from "@/i18n/en";
-import type { AppNotification } from "@/services/notificationService";
+import type { Language } from "@guru/shared/i18n";
+import { notificationText } from "@guru/shared/logic/notificationText";
+import { en } from "@guru/shared/i18n/en";
+import type { AppNotification } from "@guru/shared/api/notificationService";
 import { renderWithApp } from "@/test/renderWithApp";
 import { NotificationBell } from "./NotificationBell";
 
@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   clear: vi.fn(),
 }));
 
-vi.mock("@/services/notificationService", () => ({
+vi.mock("@guru/shared/api/notificationService", () => ({
   listNotifications: api.list,
   markNotificationsRead: api.markRead,
   markNotificationsUnread: api.markUnread,

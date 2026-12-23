@@ -16,11 +16,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
 import { segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
-import { CELEBRATIONS, COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@/services/communityService";
-import { getMyProfile } from "@/services/profileService";
+import { CELEBRATIONS, COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@guru/shared/api/communityService";
+import { getMyProfile } from "@guru/shared/api/profileService";
 
 type Tab = "latest" | "most-supported" | "week" | "my-posts";
 

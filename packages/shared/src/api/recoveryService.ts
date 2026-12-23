@@ -1,6 +1,6 @@
 // Check-ins, relapses and coping activities of the signed-in user. Rows keep
 // the table's column names, as the old queries returned them.
-import { apiClient } from "@/services/apiClient";
+import { apiClient } from "./client";
 
 type Order = "asc" | "desc";
 

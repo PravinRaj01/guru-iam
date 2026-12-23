@@ -14,8 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useToast } from "@/hooks/use-toast";
 import { aiModelKey, useAiModel } from "@/hooks/useAiModel";
 import {
@@ -26,7 +26,7 @@ import {
   type OwnModelCheck,
   type OwnModelIn,
   type OwnModelTest,
-} from "@/services/aiService";
+} from "@guru/shared/api/aiService";
 
 interface Preset {
   id: string;

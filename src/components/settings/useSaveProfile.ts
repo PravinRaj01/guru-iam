@@ -6,14 +6,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 import {
   getMyProfile,
   updateMyProfile,
   type NotificationPreferences,
   type Profile,
   type ProfileUpdate,
-} from "@/services/profileService";
+} from "@guru/shared/api/profileService";
 
 export const profileKey = (userId: string | undefined) => ["profile", userId] as const;
 

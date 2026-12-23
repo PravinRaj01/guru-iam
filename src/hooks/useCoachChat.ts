@@ -5,8 +5,8 @@
 import { useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getStoredSession } from "@/services/apiClient";
-import { chatWithCoach, type CoachReply } from "@/services/aiService";
-import type { ChatMessage } from "@/services/chatService";
+import { chatWithCoach, type CoachReply } from "@guru/shared/api/aiService";
+import type { ChatMessage } from "@guru/shared/api/chatService";
 
 // Not refetched after a tool runs: the chat updates itself, and these two
 // would each spend another model call (the motivation card, the proactive check).

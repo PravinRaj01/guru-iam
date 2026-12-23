@@ -8,7 +8,7 @@ const resendConfirmation = vi.fn();
 const refreshUser = vi.fn();
 let user: { id: string; email: string; needs_email_confirmation?: boolean } | null = null;
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user, refreshUser }) }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
   resendConfirmation: () => resendConfirmation() }));
 

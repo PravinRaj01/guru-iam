@@ -7,9 +7,9 @@ import { AccountLinkCard } from "@/components/auth/AccountLinkCard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { ApiError } from "@/services/apiClient";
-import { confirmEmail, resendConfirmation } from "@/services/authService";
+import { confirmEmail, resendConfirmation } from "@guru/shared/api/authService";
 
 // A link works once, and React runs effects twice in development: every
 // mount for the same token shares the one request.

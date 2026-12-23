@@ -8,9 +8,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/services/apiClient";
-import { editPost } from "@/services/communityService";
+import { editPost } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 interface EditMilestoneDialogProps {

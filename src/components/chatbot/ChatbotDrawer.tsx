@@ -7,8 +7,8 @@ import {
   listConversations,
   listMessages,
   type Conversation,
-} from "@/services/chatService";
-import { auth } from "@/services/authService";
+} from "@guru/shared/api/chatService";
+import { auth } from "@guru/shared/api/authService";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";

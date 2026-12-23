@@ -1,15 +1,15 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import { generateMeditation } from "@/services/aiService";
+import { generateMeditation } from "@guru/shared/api/aiService";
 import { GuidedMeditations } from "./GuidedMeditations";
 import { PersonalizedStrategies } from "./PersonalizedStrategies";
 
-vi.mock("@/services/aiService", () => ({
+vi.mock("@guru/shared/api/aiService", () => ({
   generateMeditation: vi.fn(async () => ({ script: "Breathe in. [pause] Breathe out." })),
   suggestCopingStrategies: vi.fn(),
 }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
 }));
 vi.mock("@/hooks/useCopingToday", () => ({

@@ -20,7 +20,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { clearSessionInfo } from "@/hooks/useSessionManager";
-import { languageNames, type Language } from "@/i18n";
+import { languageNames, type Language } from "@guru/shared/i18n";
 
 const MODES = [
   { id: "system", icon: Monitor, labelKey: "settings.mode.system" },

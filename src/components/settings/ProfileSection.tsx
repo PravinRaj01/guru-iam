@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
-import { COMMON_TIMEZONES } from "@/lib/timezones";
-import type { NotificationPreferences, Profile } from "@/services/profileService";
+import type { TranslationKey } from "@guru/shared/i18n";
+import { COMMON_TIMEZONES } from "@guru/shared/logic/timezones";
+import type { NotificationPreferences, Profile } from "@guru/shared/api/profileService";
 import { SaveRow } from "./parts";
 import { useSaveProfile } from "./useSaveProfile";
 

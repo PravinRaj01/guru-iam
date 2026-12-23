@@ -20,7 +20,7 @@ vi.mock("@/components/ActivityFeed", () => ({ default: () => null }));
 vi.mock("@/components/community/RecentCommunityCard", () => ({ default: () => null }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({ default: () => null }));
 vi.mock("@/utils/shareMilestone", () => ({ shareMilestone: vi.fn() }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: async () => ({
     id: "user-a",
     pseudonym: "Tester",
@@ -34,16 +34,16 @@ vi.mock("@/services/profileService", () => ({
     privacy_settings: null,
   }),
 }));
-vi.mock("@/services/recoveryService", () => ({
+vi.mock("@guru/shared/api/recoveryService", () => ({
   listCheckIns: async () => api.checkIns,
   listCopingUses: async () => api.copingUses,
 }));
-vi.mock("@/services/wearablesService", () => ({ listBiometricLogs: async () => [] }));
-vi.mock("@/services/goalsService", () => ({
+vi.mock("@guru/shared/api/wearablesService", () => ({ listBiometricLogs: async () => [] }));
+vi.mock("@guru/shared/api/goalsService", () => ({
   listGoals: async () => api.goals,
   listGoalCompletions: async () => [],
 }));
-vi.mock("@/services/aiService", () => ({
+vi.mock("@guru/shared/api/aiService", () => ({
   getMotivation: async () => ({ message: "Keep going.", from_ai: false }),
   getMoodPatterns: async () =>
     api.checkIns.length

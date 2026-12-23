@@ -17,14 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
-import { MOODS, moodScore } from "@/lib/mood";
-import { averageSeries, inRange, mean, RANGE_KEYS, rangeFor, type Point, type RangeKey } from "@/lib/progress";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
+import { MOODS, moodScore } from "@guru/shared/logic/mood";
+import { averageSeries, inRange, mean, RANGE_KEYS, rangeFor, type Point, type RangeKey } from "@guru/shared/logic/progress";
 import { segmentedActive, segmentedColumns, segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
-import { listGoalCompletions } from "@/services/goalsService";
-import { listCheckIns, listRelapses } from "@/services/recoveryService";
-import { listBiometricLogs, type BiometricLog } from "@/services/wearablesService";
+import { listGoalCompletions } from "@guru/shared/api/goalsService";
+import { listCheckIns, listRelapses } from "@guru/shared/api/recoveryService";
+import { listBiometricLogs, type BiometricLog } from "@guru/shared/api/wearablesService";
 
 const RELAPSES_SHOWN = 3;
 

@@ -1,7 +1,7 @@
 // One measure over time: one series, one axis, a hover tooltip (#128).
 // Colour only says which chart this is; values and labels use the text inks.
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { Point } from "@/lib/progress";
+import type { Point } from "@guru/shared/logic/progress";
 
 export interface TrendChartProps {
   title: string;

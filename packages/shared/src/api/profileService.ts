@@ -1,6 +1,6 @@
 // The signed-in user's profile, from /profiles/me. Field names are the
 // `profiles` columns, as the old queries returned them.
-import { apiClient, clearSession } from "@/services/apiClient";
+import { apiClient, clearSession } from "./client";
 
 export interface Profile {
   id: string;

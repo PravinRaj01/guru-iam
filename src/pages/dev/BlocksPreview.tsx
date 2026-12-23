@@ -12,8 +12,8 @@ import { Section } from "@/components/blocks/Section";
 import { Stepper } from "@/components/blocks/Stepper";
 import { WeekStrip } from "@/components/blocks/WeekStrip";
 import { Button } from "@/components/ui/button";
-import { dayKey } from "@/lib/dates";
-import { MOODS } from "@/lib/mood";
+import { dayKey } from "@guru/shared/logic/dates";
+import { MOODS } from "@guru/shared/logic/mood";
 
 const daysAgo = (n: number) => {
   const d = new Date();

@@ -14,7 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAiModel } from "@/hooks/useAiModel";
 import { cn } from "@/lib/utils";
-import { customTitle } from "@/services/chatService";
+import { customTitle } from "@guru/shared/api/chatService";
 
 interface ChatMessage {
   id: string;

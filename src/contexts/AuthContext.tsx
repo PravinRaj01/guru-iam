@@ -8,7 +8,7 @@ import {
   signOut as signOutRequest,
   signUp as signUpRequest,
   type AuthUser,
-} from "@/services/authService";
+} from "@guru/shared/api/authService";
 
 interface AuthContextValue {
   user: AuthUser | null;

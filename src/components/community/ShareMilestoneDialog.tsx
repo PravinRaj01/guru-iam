@@ -7,11 +7,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Share2, Loader2 } from "lucide-react";
 import { ApiError } from "@/services/apiClient";
-import { createPost, needsConfirmedEmail } from "@/services/communityService";
+import { createPost, needsConfirmedEmail } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill } from "@/i18n";
+import { fill } from "@guru/shared/i18n";
 
 interface ShareMilestoneDialogProps {
   open: boolean;

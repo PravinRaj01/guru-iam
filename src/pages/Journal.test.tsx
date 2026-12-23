@@ -12,15 +12,15 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: async () => ({ id: "user-a", addiction_type: "alcohol" }),
 }));
-vi.mock("@/services/aiService", () => ({
+vi.mock("@guru/shared/api/aiService", () => ({
   analyzeJournalSentiment: async () => ({ sentiment: { label: "positive" } }),
   detectTriggers: async () => ({ trigger: null }),
 }));
-vi.mock("@/services/recoveryService", () => ({ listCheckIns: async () => api.checkIns }));
-vi.mock("@/services/journalService", () => ({
+vi.mock("@guru/shared/api/recoveryService", () => ({ listCheckIns: async () => api.checkIns }));
+vi.mock("@guru/shared/api/journalService", () => ({
   listJournalEntries: async () => {
     if (api.fail) throw new Error("offline");
     return api.entries;

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { onSessionChange } from "@/services/apiClient";
-import { fetchCurrentUser } from "@/services/authService";
+import { fetchCurrentUser } from "@guru/shared/api/authService";
 
 interface AdminAuthState {
   isAdmin: boolean;

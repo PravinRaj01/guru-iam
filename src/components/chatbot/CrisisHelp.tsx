@@ -5,7 +5,7 @@ import { ExternalLink, LifeBuoy, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 
 const LINES: { name: string; hours: TranslationKey; number: string; tel: string }[] = [

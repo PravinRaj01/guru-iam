@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { transcribeAudio } from '@/services/aiService';
+import { transcribeAudio } from '@guru/shared/api/aiService';
 import { ApiError } from '@/services/apiClient';
 import { useToast } from '@/hooks/use-toast';
 

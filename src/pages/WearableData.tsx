@@ -17,10 +17,10 @@ import { Slider } from "@/components/ui/slider";
 import { GoogleHealthCard } from "@/components/wearables/GoogleHealthCard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
-import { analyzeBiometrics, type BiometricsAnalysis } from "@/services/aiService";
-import { createBiometricLog, listBiometricLogs, type BiometricLog, type BiometricReading } from "@/services/wearablesService";
+import { analyzeBiometrics, type BiometricsAnalysis } from "@guru/shared/api/aiService";
+import { createBiometricLog, listBiometricLogs, type BiometricLog, type BiometricReading } from "@guru/shared/api/wearablesService";
 
 type Field = "sleep_hours" | "heart_rate" | "steps" | "stress_level";
 

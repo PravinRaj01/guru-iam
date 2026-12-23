@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowRight, Check, Circle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { fill } from "@/i18n";
+import { fill } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 import { ProgressBar } from "./ProgressBar";
 

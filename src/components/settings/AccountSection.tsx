@@ -20,10 +20,10 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import type { TranslationKey } from "@/i18n";
-import { errorMessage } from "@/lib/errors";
-import { auth } from "@/services/authService";
-import { deleteMyAccount, resetMyData } from "@/services/profileService";
+import type { TranslationKey } from "@guru/shared/i18n";
+import { errorMessage } from "@guru/shared/logic/errors";
+import { auth } from "@guru/shared/api/authService";
+import { deleteMyAccount, resetMyData } from "@guru/shared/api/profileService";
 
 const RESET_LOSES: TranslationKey[] = [
   "settings.reset.streak",

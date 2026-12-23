@@ -16,7 +16,7 @@ import {
   Watch,
   type LucideIcon,
 } from "lucide-react";
-import type { TranslationKey } from "@/i18n/en";
+import type { TranslationKey } from "@guru/shared/i18n/en";
 
 export interface NavPage {
   path: string;

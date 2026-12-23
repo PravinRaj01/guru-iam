@@ -2,8 +2,8 @@
 // function returns the shape the Edge Function did, so the components read the
 // same fields. On failure they throw ApiError with the server's message: 429
 // when the hourly limit is reached, 503 when no model could answer.
-import { apiClient } from "@/services/apiClient";
-import type { ChatMessage } from "@/services/chatService";
+import { apiClient } from "./client";
+import type { ChatMessage } from "./chatService";
 
 export interface Sentiment {
   label: "positive" | "negative" | "neutral";

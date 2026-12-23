@@ -34,19 +34,19 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@/components/goals/AISuggestDialog", () => ({ default: () => null }));
-vi.mock("@/services/profileService", () => ({
+vi.mock("@guru/shared/api/profileService", () => ({
   getMyProfile: async () => ({ id: "user-a", privacy_settings: { share_milestones: api.shareMilestones } }),
 }));
-vi.mock("@/services/communityService", () => ({
+vi.mock("@guru/shared/api/communityService", () => ({
   createPost: async (body: unknown) => {
     api.posts.push(body);
     return body;
   },
 }));
-vi.mock("@/services/authService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({
   auth: { getUser: async () => ({ data: { user: null }, error: null }) },
 }));
-vi.mock("@/services/goalsService", () => ({
+vi.mock("@guru/shared/api/goalsService", () => ({
   listGoals: async () => {
     if (api.fail) throw new Error("down");
     return api.goals;

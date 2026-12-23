@@ -3,7 +3,7 @@
 // visitor has scrolled through them.
 import { useEffect, useState } from "react";
 import { HeartHandshake, Languages, LayoutGrid, ListChecks, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 
 /** The story's element: it scrolls on its own, and is only shown on a desktop (#215). */
 export const STORY_ID = "about-guru";

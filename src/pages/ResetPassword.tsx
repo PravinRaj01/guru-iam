@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { AlertCircle, KeyRound, Loader2, MailCheck } from "lucide-react";
 import { AccountLinkCard } from "@/components/auth/AccountLinkCard";
 import { PasswordInput } from "@/components/auth/PasswordInput";
-import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
+import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@guru/shared/logic/passwordStrength";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,10 +14,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
 import { setSessionInfo } from "@/hooks/useSessionManager";
-import { fill, type TranslationKey } from "@/i18n";
+import { fill, type TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/services/apiClient";
-import { requestPasswordReset } from "@/services/authService";
+import { requestPasswordReset } from "@guru/shared/api/authService";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

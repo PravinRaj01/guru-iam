@@ -23,12 +23,12 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import {
   answerIntervention,
   proactiveCheck,
   type InterventionAction,
-} from "@/services/aiService";
+} from "@guru/shared/api/aiService";
 
 interface ProactiveInterventionProps {
   onOpenChat?: () => void;

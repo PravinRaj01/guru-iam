@@ -1,0 +1,20 @@
+{
+  "name": "@guru/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Code the Guru web app and phone app share: API client and services, translations, pure logic and design tokens. No React and no browser-only APIs.",
+  "exports": {
+    "./api/*": "./src/api/*.ts",
+    "./i18n": "./src/i18n/index.ts",
+    "./i18n/*": "./src/i18n/*.ts",
+    "./logic/*": "./src/logic/*.ts",
+    "./theme": "./src/theme/tokens.ts"
+  },
+  "scripts": {
+    "tokens": "bun scripts/tokens.ts"
+  },
+  "dependencies": {
+    "date-fns": "^3.6.0"
+  }
+}

@@ -3,8 +3,8 @@
 // recording goes.
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
-import type { TranslationKey } from "@/i18n";
-import { getAiModel } from "@/services/aiService";
+import type { TranslationKey } from "@guru/shared/i18n";
+import { getAiModel } from "@guru/shared/api/aiService";
 
 /** Keyed by user, so a second account on the device never sees the first one's setting. */
 export const aiModelKey = (userId: string | undefined) => ["ai-model", userId] as const;

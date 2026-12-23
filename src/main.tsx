@@ -1,3 +1,5 @@
+// Sets up the shared API client for the browser before anything uses it.
+import "./services/apiClient";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";

@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { getValidSession } from "@/services/apiClient";
-import { signOut } from "@/services/authService";
+import { signOut } from "@guru/shared/api/authService";
 import { checkIsAdmin } from "@/hooks/useAdminAuth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Shield, AlertCircle, Menu } from "lucide-react";

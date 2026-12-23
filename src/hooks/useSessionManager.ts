@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
-import { auth } from "@/services/authService";
+import { auth } from "@guru/shared/api/authService";
 import { useToast } from "@/hooks/use-toast";
 
 const SESSION_KEY = "auth_session_info";

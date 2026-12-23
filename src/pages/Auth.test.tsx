@@ -9,7 +9,7 @@ const signUp = vi.fn();
 const signInWithGoogle = vi.fn();
 const getMyProfile = vi.fn();
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ signIn, signUp, signInWithGoogle }) }));
-vi.mock("@/services/profileService", () => ({ getMyProfile: () => getMyProfile() }));
+vi.mock("@guru/shared/api/profileService", () => ({ getMyProfile: () => getMyProfile() }));
 // Google's real button is an iframe from Google; this stand-in hands over a token.
 vi.mock("@/components/auth/GoogleSignIn", () => ({
   GoogleSignIn: ({ onCredential }: { onCredential: (credential: string) => void }) => (
@@ -23,7 +23,7 @@ vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
   useNavigate: () => navigate,
 }));
-vi.mock("@/services/authService", () => ({ auth: { getUser: async () => ({ data: { user: null }, error: null }) } }));
+vi.mock("@guru/shared/api/authService", () => ({ auth: { getUser: async () => ({ data: { user: null }, error: null }) } }));
 vi.mock("@/hooks/useSessionManager", () => ({ setSessionInfo: vi.fn() }));
 
 // Radix's checkbox measures itself; jsdom has no ResizeObserver.

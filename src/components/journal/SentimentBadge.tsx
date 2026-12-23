@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Frown, Loader2, Meh, Smile } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { TONE_KEYS, toneOf } from "@/lib/sentiment";
+import { TONE_KEYS, toneOf } from "@guru/shared/logic/sentiment";
 
 interface SentimentBadgeProps {
   sentiment: string | null | undefined;

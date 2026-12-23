@@ -10,8 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
-import { dateLocales } from "@/i18n";
-import type { NotificationPreferences, Profile } from "@/services/profileService";
+import { dateLocales } from "@guru/shared/i18n";
+import type { NotificationPreferences, Profile } from "@guru/shared/api/profileService";
 import { Field, SaveRow, SwitchRow } from "./parts";
 import { useSaveProfile } from "./useSaveProfile";
 

@@ -1,6 +1,6 @@
 // AI chat history of the signed-in user: conversations and their messages.
 // Rows keep the table's column names, as the old queries returned them.
-import { apiClient } from "@/services/apiClient";
+import { apiClient } from "./client";
 
 export interface Conversation {
   id: string;

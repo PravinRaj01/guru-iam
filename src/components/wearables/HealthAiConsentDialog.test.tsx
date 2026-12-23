@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
-import type { Language } from "@/i18n";
+import type { Language } from "@guru/shared/i18n";
 import { HealthAiConsentDialog } from "./HealthAiConsentDialog";
 
 const Where = () => {

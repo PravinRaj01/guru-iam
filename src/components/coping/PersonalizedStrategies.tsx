@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { suggestCopingStrategies } from "@/services/aiService";
+import { suggestCopingStrategies } from "@guru/shared/api/aiService";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { Sparkles, ChevronRight } from "lucide-react";
 import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
-import { errorMessage } from "@/lib/errors";
+import { errorMessage } from "@guru/shared/logic/errors";
 import { Section } from "@/components/blocks/Section";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCopingToday } from "@/hooks/useCopingToday";

@@ -26,7 +26,7 @@ import {
 import { CHAPTERS, STORY_ID } from "@/components/auth/storyProgress";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import type { TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@guru/shared/i18n";
 import { cn } from "@/lib/utils";
 
 type Item = { icon: LucideIcon; title: TranslationKey; text: TranslationKey; tone: string };

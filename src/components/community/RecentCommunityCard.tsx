@@ -10,7 +10,7 @@ import { ListSkeleton } from "@/components/blocks/PageLoading";
 import { Section } from "@/components/blocks/Section";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { CELEBRATIONS, listPosts } from "@/services/communityService";
+import { CELEBRATIONS, listPosts } from "@guru/shared/api/communityService";
 
 const RecentCommunityCard = ({ className }: { className?: string }) => {
   const { t } = useLanguage();

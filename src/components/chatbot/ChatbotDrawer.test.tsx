@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
 import ChatbotDrawer from "./ChatbotDrawer";
 
-vi.mock("@/services/authService", () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }));
-vi.mock("@/services/chatService", () => ({
+vi.mock("@guru/shared/api/authService", () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }));
+vi.mock("@guru/shared/api/chatService", () => ({
   listConversations: async () => [],
   createConversation: async () => null,
   listMessages: async () => [],

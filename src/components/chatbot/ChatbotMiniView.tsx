@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Maximize2, X, Send, Loader2 } from "lucide-react";
 import { CrisisHelp } from "./CrisisHelp";
 import ChatMessage from "./ChatMessage";
-import type { ChatMessage as ChatRow } from "@/services/chatService";
+import type { ChatMessage as ChatRow } from "@guru/shared/api/chatService";
 import QuickActions from "./QuickActions";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StorageImage from "@/components/StorageImage";

@@ -23,8 +23,8 @@ import { useToast } from "@/hooks/use-toast";
 import { aiModelKey, useAiModel } from "@/hooks/useAiModel";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { dateLocales, fill, type TranslationKey } from "@/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
+import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { ApiError } from "@/services/apiClient";
 import { HealthAiConsentDialog } from "@/components/wearables/HealthAiConsentDialog";
 import {
@@ -37,7 +37,7 @@ import {
   type HealthConnection,
   type HealthReading,
   type HealthSync,
-} from "@/services/wearablesService";
+} from "@guru/shared/api/wearablesService";
 
 type T = (key: TranslationKey) => string;
 
