@@ -3,6 +3,8 @@ import { getValidSession, onSessionChange } from "@/services/apiClient";
 import {
   signIn as signInRequest,
   signInWithGoogle as signInWithGoogleRequest,
+  refreshCurrentUser,
+  resetPassword as resetPasswordRequest,
   signOut as signOutRequest,
   signUp as signUpRequest,
   type AuthUser,
@@ -15,9 +17,13 @@ interface AuthContextValue {
   isAdmin: boolean;
   isModerator: boolean;
   signIn: (email: string, password: string) => Promise<AuthUser>;
-  signUp: (email: string, password: string, pseudonym?: string) => Promise<AuthUser>;
+  signUp: (email: string, password: string, pseudonym?: string, language?: string) => Promise<AuthUser>;
   signInWithGoogle: (credential: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
+  /** Sets a new password from an emailed link and signs in (#145). */
+  resetPassword: (token: string, password: string) => Promise<AuthUser>;
+  /** Reloads the user from the server, e.g. after confirming the email. */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,8 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return session.user;
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, pseudonym?: string) => {
-    const session = await signUpRequest(email, password, pseudonym);
+  const signUp = useCallback(async (email: string, password: string, pseudonym?: string, language?: string) => {
+    const session = await signUpRequest(email, password, pseudonym, language);
     setUser(session.user);
     return session.user;
   }, []);
@@ -56,6 +62,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const session = await signInWithGoogleRequest(credential);
     setUser(session.user);
     return session.user;
+  }, []);
+
+  const resetPassword = useCallback(async (token: string, password: string) => {
+    const session = await resetPasswordRequest(token, password);
+    setUser(session.user);
+    return session.user;
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    // updateStoredUser tells onSessionChange, which sets the user above.
+    await refreshCurrentUser().catch(() => null);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -74,8 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       signInWithGoogle,
       signOut,
+      resetPassword,
+      refreshUser,
     };
-  }, [user, loading, signIn, signUp, signInWithGoogle, signOut]);
+  }, [user, loading, signIn, signUp, signInWithGoogle, signOut, resetPassword, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

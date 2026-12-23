@@ -8,6 +8,7 @@ import {
   getValidSession,
   onSessionChange,
   saveSession,
+  updateStoredUser,
   type AuthUser,
   type Session,
   type SessionResponse,
@@ -28,10 +29,12 @@ export const signUp = async (
   email: string,
   password: string,
   pseudonym?: string,
+  language?: string,
 ): Promise<Session> => {
   const response = await apiClient.post<SessionResponse>(
     "/auth/signup",
-    { email, password, pseudonym: pseudonym?.trim() || null },
+    // The language picks the wording of the confirmation email (#145).
+    { email, password, pseudonym: pseudonym?.trim() || null, language: language ?? null },
     { auth: false },
   );
   return saveSession(response);
@@ -63,6 +66,40 @@ export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
   if (!session) return null;
   const user = await apiClient.get<AuthUser>("/auth/me");
   return user;
+};
+
+/** Reloads the signed-in user from the server and keeps the stored copy in step. */
+export const refreshCurrentUser = async (): Promise<AuthUser | null> => {
+  const user = await fetchCurrentUser();
+  if (user) updateStoredUser(user);
+  return user;
+};
+
+// --- emailed links (#145) ---------------------------------------------------
+
+/** Confirms the address the link was sent to. Works signed in or not. */
+export const confirmEmail = async (token: string): Promise<void> => {
+  await apiClient.post("/auth/email/confirm", { token }, { auth: false });
+};
+
+/** Emails the signed-in member a new confirmation link. */
+export const resendConfirmation = async (): Promise<void> => {
+  await apiClient.post("/auth/email/resend", {});
+};
+
+/** Emails a reset link if the address has an account. The answer is the same either way. */
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  await apiClient.post("/auth/password/forgot", { email }, { auth: false });
+};
+
+/** Sets a new password from a reset link and signs in; every other session ends. */
+export const resetPassword = async (token: string, password: string): Promise<Session> => {
+  const response = await apiClient.post<SessionResponse>(
+    "/auth/password/reset",
+    { token, password },
+    { auth: false },
+  );
+  return saveSession(response);
 };
 
 type AuthEvent = "SIGNED_IN" | "SIGNED_OUT";
