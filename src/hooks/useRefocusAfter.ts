@@ -15,7 +15,13 @@ export function useRefocusAfter<T extends HTMLElement = HTMLTextAreaElement>(bus
     wasBusy.current = busy;
     if (!finished) return;
     // After the render that re-enables the box.
-    const timer = setTimeout(() => ref.current?.focus(), 0);
+    // Only if nothing else took focus meanwhile (a menu, a link): a disabled
+    // box drops focus to <body>, and that's the case to undo.
+    const timer = setTimeout(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== ref.current) return;
+      ref.current?.focus();
+    }, 0);
     return () => clearTimeout(timer);
   }, [busy]);
 

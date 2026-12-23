@@ -40,6 +40,21 @@ describe("ChatbotMiniView", () => {
     await waitFor(() => expect(box).toHaveFocus());
   });
 
+  it("leaves focus alone if the member moved it while the reply came in", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <MemoryRouter>
+        <LanguageProvider>{children}</LanguageProvider>
+      </MemoryRouter>
+    );
+    const { rerender } = render(view(true), { wrapper });
+    const close = screen.getAllByRole("button")[0];
+    close.focus();
+    rerender(view(false));
+    await new Promise((r) => setTimeout(r, 10));
+    expect(close).toHaveFocus();
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
+  });
+
   it("keeps crisis help one tap away in the floating chat too", () => {
     renderWithApp(
       <ChatbotMiniView
