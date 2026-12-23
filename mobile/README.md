@@ -2,7 +2,10 @@
 
 The native Guru app, built with Expo (SDK 58) and React Native. It talks to the same FastAPI backend as the web app and shares its words, API client and design tokens through [`@guru/shared`](../packages/shared). The plan, decisions and parts are in [`MOBILE_PLAN.md`](../MOBILE_PLAN.md).
 
-Part M1 is the shell: five tabs (Today, Recovery, Progress, Coach, Community) with placeholder screens that link to the website, and a Settings screen for light, dark or system appearance and English, Malay or Tamil.
+What it does so far:
+
+- **Signing in (M2):** a welcome screen, sign in, sign up and forgot password with email; onboarding (what you're recovering from, the start date). The session is kept in SecureStore and the app stays signed in. Native Google sign-in follows in #226.
+- **The shell (M1):** five tabs (Today, Recovery, Progress, Coach, Community) with placeholder screens that open each page on the website, and Settings for appearance, language and signing out.
 
 ## Running it
 
@@ -59,16 +62,19 @@ Both values have production defaults in `src/lib/api.ts` and are set per build p
 mobile/
 ├── app.json              # name, app ID, icons, splash, plugins
 ├── eas.json              # build profiles
-├── jest.setup.ts         # SecureStore and localization mocks
+├── jest.setup.ts         # mocks for native modules and navigation
 ├── assets/images/        # icon, adaptive icon layers, splash, logo
 └── src/
     ├── app/              # Expo Router routes only
-    │   ├── _layout.tsx   # fonts, providers, the root stack
+    │   ├── _layout.tsx   # fonts, providers, and the gate: signed out, onboarding or the app
+    │   ├── (auth)/       # welcome, sign-in, sign-up, forgot-password
+    │   ├── onboarding.tsx
     │   ├── (tabs)/       # the five sections (native bottom tabs)
     │   └── settings.tsx
     ├── screens/          # screen bodies the routes render
-    ├── components/       # AppText, Card, AppHeader, ChoiceList
-    ├── providers/        # theme, language, React Query
+    ├── components/       # AppText, Button, Card, TextField, FormAlert, Stepper, …
+    ├── providers/        # auth, theme, language, React Query
+    ├── test-utils/       # a fake API and the providers, for tests
     ├── lib/              # device storage, API set-up, the section list
     └── theme.ts          # shared tokens + spacing, fonts, touch size
 ```
