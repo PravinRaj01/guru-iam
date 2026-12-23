@@ -17,6 +17,7 @@ from sqlalchemy import delete
 from app.api.deps import DbSession, require_cron
 from app.models.notifications import Notification, NotificationDelivery
 from app.models.profile import OnlineMember
+from app.models.users import EmailToken
 from app.schemas.cron import CleanupRun, NotificationRun, ProactiveRun
 from app.services import login_throttle, push, scheduled_notifications, token_cleanup
 from app.services.ai import scheduled_check
@@ -94,6 +95,8 @@ async def cleanup(db: DbSession) -> CleanupRun:
     # Whole token chains only, 30 days after their newest token expired, so
     # a stolen token coming back is still caught (token_cleanup, #73).
     tokens = await token_cleanup.cleanup(db, now)
+    # Email links (#145) a day after they expired.
+    links = await db.execute(delete(EmailToken).where(EmailToken.expires_at < now - KEEP_ONLINE))
     await db.commit()
     return CleanupRun(
         notification_deliveries=deliveries.rowcount,
@@ -101,4 +104,5 @@ async def cleanup(db: DbSession) -> CleanupRun:
         online_members=online.rowcount,
         login_attempts=attempts,
         refresh_tokens=tokens,
+        email_tokens=links.rowcount,
     )

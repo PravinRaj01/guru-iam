@@ -31,3 +31,4 @@ class CleanupRun(BaseModel):
     online_members: int
     login_attempts: int
     refresh_tokens: int
+    email_tokens: int = 0

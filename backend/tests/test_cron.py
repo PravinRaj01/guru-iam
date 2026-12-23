@@ -557,6 +557,19 @@ async def test_cleanup_deletes_only_what_nothing_reads(
                 ),
                 {"at": now - timedelta(hours=hours)},
             )
+        for hours, digest in ((30, "old"), (1, "live")):
+            await conn.execute(
+                text(
+                    "INSERT INTO email_tokens (user_id, purpose, token_hash, email, expires_at)"
+                    " VALUES (:u, 'confirm', :h, :e, :at)"
+                ),
+                {
+                    "u": uid,
+                    "h": digest,
+                    "e": me["user"]["email"],
+                    "at": now - timedelta(hours=hours),
+                },
+            )
 
     response = await client.post(f"{API}/cron/cleanup", headers=cron)
 
@@ -567,6 +580,7 @@ async def test_cleanup_deletes_only_what_nothing_reads(
         "online_members": 1,
         "login_attempts": 1,
         "refresh_tokens": 0,  # every chain here is younger than the 30-day window
+        "email_tokens": 1,  # a link a few hours past expiry stays a day
     }
     assert await deliveries(engine, me) == ["recent"]
     assert [n["dedupe_key"] for n in await bell(engine, me)] == ["recent"]

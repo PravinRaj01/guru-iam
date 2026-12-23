@@ -10,7 +10,7 @@ or was replayed, so every session of that user is revoked.
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -30,14 +30,17 @@ from app.models.notifications import NotificationDelivery
 from app.models.profile import Profile
 from app.models.users import GoogleAccount, RefreshToken, User
 from app.schemas.auth import (
+    EmailTokenRequest,
+    ForgotPasswordRequest,
     GoogleSignInRequest,
     LoginRequest,
     RefreshRequest,
+    ResetPasswordRequest,
     SessionResponse,
     SignupRequest,
     UserRead,
 )
-from app.services import google_signin, login_throttle
+from app.services import account_email, google_signin, login_throttle, mailer
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -98,11 +101,14 @@ async def _user_read(db: DbSession, user: User) -> UserRead:
         roles=await user_roles(db, user),
         created_at=user.created_at,
         has_password=user.password_hash is not None,
+        needs_email_confirmation=mailer.configured() and user.email_confirmed_at is None,
     )
 
 
 @router.post("/signup", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
-async def signup(payload: SignupRequest, request: Request, db: DbSession) -> SessionResponse:
+async def signup(
+    payload: SignupRequest, request: Request, db: DbSession, background: BackgroundTasks
+) -> SessionResponse:
     ip = login_throttle.client_ip(request)
     if await login_throttle.is_limited(db, email=payload.email, ip=ip):
         raise _TOO_MANY
@@ -119,10 +125,20 @@ async def signup(payload: SignupRequest, request: Request, db: DbSession) -> Ses
         ) from exc
 
     # What Supabase's handle_new_user trigger did.
-    db.add(Profile(id=user.id, pseudonym=(payload.pseudonym or "").strip() or "Anonymous"))
+    profile = Profile(id=user.id, pseudonym=(payload.pseudonym or "").strip() or "Anonymous")
+    if payload.language:
+        profile.preferred_language = payload.language
+    db.add(profile)
     login_throttle.record(db, email=payload.email, ip=ip, succeeded=True)
+    # The confirmation link (#145) goes out after the response, so a slow
+    # mail server never holds up sign-up.
+    link = account_email.issue(db, user, account_email.CONFIRM) if mailer.configured() else None
     session, _ = await _start_session(db, user, request)
     await db.commit()
+    if link:
+        background.add_task(
+            account_email.send, user.email, account_email.CONFIRM, link, payload.language
+        )
     return session
 
 
@@ -246,6 +262,117 @@ async def _user_for_new_link(db: DbSession, email: str, now: datetime) -> User:
         )
         user.email_confirmed_at = now
     return user
+
+
+_BAD_LINK = HTTPException(
+    status_code=status.HTTP_400_BAD_REQUEST,
+    detail="This link has expired or was already used.",
+)
+_NO_EMAIL = HTTPException(
+    status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Email isn't set up on this server."
+)
+
+
+async def _language(db: DbSession, user: User) -> str | None:
+    return await db.scalar(select(Profile.preferred_language).where(Profile.id == user.id))
+
+
+@router.post("/email/confirm", status_code=status.HTTP_204_NO_CONTENT)
+async def confirm_email(payload: EmailTokenRequest, db: DbSession) -> Response:
+    """Opens from the link in the confirmation email (#145). Works signed in
+    or not: the link itself proves the address."""
+    user = await account_email.use(db, payload.token, account_email.CONFIRM)
+    if user is None:
+        await db.rollback()
+        raise _BAD_LINK
+    if user.email_confirmed_at is None:
+        user.email_confirmed_at = datetime.now(UTC)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/email/resend", status_code=status.HTTP_202_ACCEPTED)
+async def resend_confirmation(
+    current_user: CurrentUser, db: DbSession, background: BackgroundTasks
+) -> Response:
+    """Sends a new confirmation link, a few times per quarter hour at most."""
+    if not mailer.configured():
+        raise _NO_EMAIL
+    if current_user.email_confirmed_at is not None:
+        return Response(status_code=status.HTTP_202_ACCEPTED)
+    now = datetime.now(UTC)
+    if (
+        await account_email.recent_count(db, current_user, account_email.CONFIRM, now)
+        >= account_email.RESEND_LIMIT
+    ):
+        raise _TOO_MANY
+    link = account_email.issue(db, current_user, account_email.CONFIRM, now)
+    language = await _language(db, current_user)
+    await db.commit()
+    background.add_task(
+        account_email.send, current_user.email, account_email.CONFIRM, link, language
+    )
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post("/password/forgot", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: DbSession,
+    background: BackgroundTasks,
+) -> Response:
+    """Emails a reset link if the address has an account. The answer is the
+    same either way, so it never tells anyone whether an email is registered."""
+    if not mailer.configured():
+        raise _NO_EMAIL
+    ip = login_throttle.client_ip(request)
+    # Counted under a key of its own, so reset requests never lock sign-in.
+    key = f"reset:{payload.email}"
+    if await login_throttle.is_limited(db, email=key, ip=ip):
+        raise _TOO_MANY
+    login_throttle.record(db, email=key, ip=ip, succeeded=False)
+
+    now = datetime.now(UTC)
+    user = await db.scalar(select(User).where(User.email == payload.email))
+    link = language = None
+    if (
+        user is not None
+        and user.is_active
+        and await account_email.recent_count(db, user, account_email.RESET, now)
+        < account_email.RESEND_LIMIT
+    ):
+        link = account_email.issue(db, user, account_email.RESET, now)
+        language = await _language(db, user)
+    await db.commit()
+    if link and user is not None:
+        background.add_task(account_email.send, user.email, account_email.RESET, link, language)
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.post("/password/reset", response_model=SessionResponse)
+async def reset_password(
+    payload: ResetPasswordRequest, request: Request, db: DbSession
+) -> SessionResponse:
+    """Sets a new password from a reset link and signs in. Every other
+    session ends, and the link counts as proof of the address."""
+    user = await account_email.use(db, payload.token, account_email.RESET)
+    if user is None:
+        await db.rollback()
+        raise _BAD_LINK
+    now = datetime.now(UTC)
+    user.password_hash = hash_password(payload.password)
+    if user.email_confirmed_at is None:
+        user.email_confirmed_at = now
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    user.last_sign_in_at = now
+    session, _ = await _start_session(db, user, request)
+    await db.commit()
+    return session
 
 
 @router.post("/refresh", response_model=SessionResponse)
