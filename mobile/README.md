@@ -4,6 +4,7 @@ The native Guru app, built with Expo (SDK 58) and React Native. It talks to the 
 
 What it does so far:
 
+- **Today and Check-in (M3):** Today greets you and shows your days sober (with a live clock and the next milestone), today's plan, your check-in streak and last mood; you can record a relapse there. The check-in is mood, urges and notes in three steps, with a light tap on save. The last data is kept on the phone, so Today opens without signal and says it's offline; saving needs a connection.
 - **Signing in (M2):** a welcome screen, sign in, sign up and forgot password with email, plus Google sign-in on Android through the phone's own account picker; onboarding (what you're recovering from, the start date). The session is kept in SecureStore and the app stays signed in.
 - **The shell (M1):** five tabs (Today, Recovery, Progress, Coach, Community) with placeholder screens that open each page on the website, and Settings for appearance, language and signing out.
 
@@ -34,6 +35,16 @@ bunx eas-cli build --profile development --platform android   # installable APK
 | `bun run test` | Jest with `jest-expo` and React Native Testing Library |
 
 CI (`.github/workflows/mobile.yml`) runs lint, typecheck and tests on changes under `mobile/` or `packages/`. Native builds run on EAS, not in CI.
+
+### End-to-end flows (Maestro)
+
+`.maestro/check-in.yaml` signs in, checks in, looks for it on Today and signs out. It needs [Maestro](https://maestro.mobile.dev), an Android emulator or phone with the app installed (a `preview` build, so it doesn't wait for Metro), the phone in English, and a **test** account that has finished onboarding. The flow saves a real check-in for that account.
+
+```bash
+maestro test -e MAESTRO_EMAIL=... -e MAESTRO_PASSWORD=... .maestro/check-in.yaml
+```
+
+The account is passed in, never written in the file. Maestro isn't in CI yet.
 
 ## Environment
 
@@ -72,13 +83,14 @@ mobile/
     │   ├── _layout.tsx   # fonts, providers, and the gate: signed out, onboarding or the app
     │   ├── (auth)/       # welcome, sign-in, sign-up, forgot-password
     │   ├── onboarding.tsx
+    │   ├── check-in.tsx  # over the tabs, so Today, Recovery and reminders can open it
     │   ├── (tabs)/       # the five sections (native bottom tabs)
     │   └── settings.tsx
     ├── screens/          # screen bodies the routes render
-    ├── components/       # AppText, Button, Card, TextField, FormAlert, Stepper, …
+    ├── components/       # AppText, Button, Card, TextField, FormAlert, Stepper, loading/error/offline states, …
     ├── providers/        # auth, theme, language, React Query
     ├── test-utils/       # a fake API and the providers, for tests
-    ├── lib/              # device storage, API set-up, Google sign-in, auth errors, the section list
+    ├── lib/              # device storage, API set-up, saved query cache, haptics, Google sign-in, auth errors, the section list
     └── theme.ts          # shared tokens + spacing, fonts, touch size
 ```
 
@@ -88,4 +100,6 @@ mobile/
 - **Icons** are `expo-symbols`: an SF Symbol name for iOS and a Material Symbol name for Android.
 - **Words** come from `@guru/shared/i18n`. Add a key to `en.ts`, `ms.ts` and `ta.ts` together.
 - **Storage** (`src/lib/storage.ts`) is SecureStore with synchronous calls, so the shared API client can read the session without waiting.
+- **Saved data** (`src/lib/query-cache.ts`): React Query's cache is kept in AsyncStorage for up to 7 days, so screens open with the last data. Sign-out removes it. Data screens show `OfflineNote` when what they show came from there because a refresh failed.
+- **Haptics** go through `src/lib/haptics.ts`, which skips them when the system asks for reduced motion.
 - **Install packages** with `bunx @expo/agent-cli install <package>` so versions match the SDK. Put test and lint tools in `devDependencies`.

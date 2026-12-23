@@ -1,0 +1,45 @@
+# Sign in, check in, see it on Today, sign out (MOBILE_PLAN.md §13).
+# Runs against an installed build of the app in English, with a test account
+# that has finished onboarding. The account comes from the environment, never
+# from this file:
+#   maestro test -e MAESTRO_EMAIL=... -e MAESTRO_PASSWORD=... .maestro/check-in.yaml
+# Use a test account: the flow saves a real check-in for it.
+appId: app.guru.mobile
+---
+- launchApp:
+    clearState: true
+
+# Welcome, then the sign-in form.
+- tapOn: "Sign in"
+- tapOn: "Email"
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Password"
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    index: 1
+
+# Today, then today's check-in from the plan.
+- extendedWaitUntil:
+    visible: "Days Sober"
+    timeout: 20000
+- tapOn: "Check in"
+
+- tapOn: "Good"
+- tapOn: "Next: urges"
+- tapOn: "Next: notes"
+- tapOn: "Save check-in and go to Today"
+
+# Back on Today, with the check-in ticked off.
+- extendedWaitUntil:
+    visible: "checked in today"
+    timeout: 20000
+- assertVisible: "Check in, done"
+
+# Sign out from Settings.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Sign out"
+- tapOn: "Sign out"
+- assertVisible: "Create your account"
