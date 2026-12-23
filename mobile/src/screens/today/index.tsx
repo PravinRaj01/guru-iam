@@ -61,7 +61,7 @@ export function Today() {
       <>
         <View style={styles.greeting}>
           <AppText variant="title" weight="700" accessibilityRole="header">
-            {`${greeting}, ${profile.pseudonym}`}
+            {profile.pseudonym ? `${greeting}, ${profile.pseudonym}` : greeting}
           </AppText>
           <AppText tone="muted">{status ?? t("hint.dashboard")}</AppText>
         </View>

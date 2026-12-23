@@ -48,6 +48,13 @@ describe("Today", () => {
     expect(screen.getByText("Next: 1 Month")).toBeTruthy();
   });
 
+  it("greets without a name when there isn't one", async () => {
+    fakeApi(routes({ "GET /profiles/me": { body: profile({ pseudonym: null, sobriety_start_date: now.toISOString() }) } }));
+    await renderWithProviders(<Today />);
+
+    expect(await screen.findByRole("header", { name: /^Good (morning|afternoon|evening)$/ })).toBeTruthy();
+  });
+
   it("asks for today's check-in when there isn't one", async () => {
     fakeApi(routes());
     await renderWithProviders(<Today />);
