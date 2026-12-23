@@ -20,6 +20,9 @@ ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 # Google rotates its keys every few days and says how long to cache them;
 # an hour is well inside that, and a token signed with a newer key refetches.
 _CACHE_SECONDS = 3600
+# An unknown key id refetches at most this often, so made-up ids can't make
+# every request call Google.
+_REFETCH_SECONDS = 60
 
 _keys: dict[str, Any] = {}
 _fetched_at = 0.0
@@ -44,8 +47,8 @@ async def _fetch_keys() -> dict[str, Any]:
 
 async def _key_for(kid: str) -> Any:
     global _keys, _fetched_at
-    stale = time.monotonic() - _fetched_at > _CACHE_SECONDS
-    if stale or kid not in _keys:
+    age = time.monotonic() - _fetched_at
+    if age > _CACHE_SECONDS or (kid not in _keys and age > _REFETCH_SECONDS):
         try:
             _keys = await _fetch_keys()
         except (httpx.HTTPError, KeyError, ValueError) as exc:

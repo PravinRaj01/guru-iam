@@ -195,3 +195,22 @@ async def test_too_many_bad_tokens_are_refused(client: httpx.AsyncClient) -> Non
     for _ in range(settings.login_max_failures_per_email):
         assert (await _google(client, "not-a-token")).status_code == 401
     assert (await _google(client, id_token())).status_code == 429
+
+
+async def test_made_up_key_ids_dont_refetch_googles_keys_every_time(
+    client: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = 0
+    real = google_signin._fetch_keys
+
+    async def counting() -> dict:
+        nonlocal calls
+        calls += 1
+        return await real()
+
+    monkeypatch.setattr(google_signin, "_fetch_keys", counting)
+    assert (await _google(client, id_token())).status_code == 200
+    forged = jwt.encode({"sub": "x"}, _other_key, algorithm="RS256", headers={"kid": "made-up"})
+    for _ in range(3):
+        assert (await _google(client, forged)).status_code == 401
+    assert calls == 1
