@@ -23,6 +23,11 @@ _CACHE_SECONDS = 3600
 # An unknown key id refetches at most this often, so made-up ids can't make
 # every request call Google.
 _REFETCH_SECONDS = 60
+# Google stamps `iat` as the popup closes and we check it straight away, so a
+# server clock a second behind Google's would refuse a fresh token as "not yet
+# valid" (#221). A minute either way is common practice and still refuses old
+# or made-up timestamps; `exp` gets the same allowance.
+_CLOCK_LEEWAY_SECONDS = 60
 
 _keys: dict[str, Any] = {}
 _fetched_at = 0.0
@@ -80,6 +85,7 @@ async def verify(token: str) -> GoogleIdentity:
             algorithms=["RS256"],
             audience=settings.google_signin_client_id,
             issuer=ISSUERS,
+            leeway=_CLOCK_LEEWAY_SECONDS,
             options={"require": ["exp", "iat", "iss", "aud", "sub"]},
         )
     except jwt.PyJWTError as exc:
