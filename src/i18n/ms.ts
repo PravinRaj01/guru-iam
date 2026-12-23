@@ -867,6 +867,9 @@ export const ms: Record<TranslationKey, string> = {
 
   // Auth
   "auth.tagline": "Jadilah diri yang anda inginkan.",
+  "auth.point.track": "Daftar masuk setiap hari dan lihat rentetan anda bertambah",
+  "auth.point.coach": "Jurulatih untuk berbual pada bila-bila masa",
+  "auth.point.community": "Komuniti yang meraikan pencapaian anda",
   "auth.email": "Emel",
   "auth.emailPlaceholder": "emel@anda.com",
   "auth.password": "Kata laluan",
@@ -918,7 +921,6 @@ export const ms: Record<TranslationKey, string> = {
   "landing.previewLabel": "Hari bebas",
   "landing.previewNext": "Seterusnya: 90 hari",
   "landing.scroll": "Lihat apa yang ada",
-  "landing.whatIs": "Apakah Guru?",
   "landing.featuresTitle": "Segalanya untuk hari ini",
   "landing.featuresHint": "Enam alat yang berkongsi apa yang anda beritahu, jadi setiap satu tahu keadaan anda.",
   "landing.feature.checkin": "Daftar masuk harian",

@@ -5,7 +5,7 @@
 // On a phone it's one column: the form, then the story.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertCircle, ArrowLeft, ChevronDown, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, CalendarCheck, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { LandingBrief } from "@/components/auth/LandingBrief";
 import { LandingStory } from "@/components/auth/LandingStory";
@@ -49,6 +49,14 @@ const markReturning = () => {
 };
 
 const DESKTOP = "(min-width: 1024px)";
+
+// On a phone the story is left out: what Guru does sits under the form in
+// three lines (#213).
+const POINTS: { icon: LucideIcon; text: TranslationKey; tone: string }[] = [
+  { icon: CalendarCheck, text: "auth.point.track", tone: "bg-success/15 text-success" },
+  { icon: MessageCircleHeart, text: "auth.point.coach", tone: "bg-brand/15 text-brand" },
+  { icon: Users, text: "auth.point.community", tone: "bg-chart-2/15 text-chart-2" },
+];
 function useIsDesktop() {
   const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP).matches === true);
   useEffect(() => {
@@ -319,10 +327,11 @@ const Auth = () => {
                   aria-labelledby="auth-title"
                   className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-soft motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 sm:p-8"
                 >
-                  <h1 id="auth-title" className="text-title font-semibold tracking-tight">
+                  <img src="/logos/logo.webp" alt="" className="mx-auto mb-4 h-16 w-16" decoding="async" />
+                  <h1 id="auth-title" className="text-center text-title font-semibold tracking-tight">
                     {isLogin ? t("auth.signInTitle") : t("auth.signUpTitle")}
                   </h1>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-1.5 text-center text-sm leading-relaxed text-muted-foreground">
                     {isLogin ? t("auth.signInHint") : t("auth.signUpHint")}
                   </p>
 
@@ -500,6 +509,19 @@ const Auth = () => {
                   </div>
                 </section>
 
+                {!isDesktop && (
+                  <ul className="grid w-full max-w-md gap-3">
+                    {POINTS.map(({ icon: Icon, text, tone }) => (
+                      <li key={text} className="flex items-center gap-3 text-sm text-foreground/85">
+                        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", tone)}>
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                        {t(text)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
                 <p className="max-w-md text-center text-xs text-muted-foreground">
                   {t("auth.agreePrefix")}{" "}
                   <Link to="/terms" className="text-primary hover:underline">
@@ -511,21 +533,12 @@ const Auth = () => {
                   </Link>
                   .
                 </p>
-
-                {/* On a phone the story is below: say so. */}
-                <a
-                  href="#about-guru"
-                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-                >
-                  {t("landing.whatIs")}
-                  <ChevronDown className="h-4 w-4" aria-hidden />
-                </a>
               </>
             )}
           </div>
         </div>
 
-        <LandingStory scrollable={isDesktop} onStart={startSignUp} onSignIn={startSignIn} />
+        {isDesktop && <LandingStory scrollable onStart={startSignUp} onSignIn={startSignIn} />}
       </div>
     </div>
   );

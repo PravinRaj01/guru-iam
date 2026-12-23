@@ -89,6 +89,21 @@ describe("Auth brief on a desktop", () => {
     expect(screen.queryByRole("region", { name: "Welcome to Guru" })).not.toBeInTheDocument();
   });
 
+  it("tells a visitor what Guru is beside the form", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    const story = screen.getByRole("region", { name: "About Guru" });
+    expect(story).toHaveTextContent("Everything for the day ahead");
+    expect(story).toHaveTextContent("Private by design");
+  });
+
+  it("opens sign-up, ready to type, from the story's last slide", async () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    const story = screen.getByRole("region", { name: "About Guru" });
+    fireEvent.click(within(story).getByRole("button", { name: "Create your account" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Create your account" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+  });
+
   it("opens sign-in from the story's last slide", () => {
     renderWithApp(<Auth />, { path: "/auth" });
     const story = screen.getByRole("region", { name: "About Guru" });

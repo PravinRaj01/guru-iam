@@ -172,18 +172,19 @@ describe("Auth email links (#145)", () => {
   });
 });
 
-describe("Auth landing story (#203)", () => {
-  it("tells a visitor what Guru is beside the form", () => {
-    renderWithApp(<Auth />, { path: "/auth" });
-    const story = screen.getByRole("region", { name: "About Guru" });
-    expect(story).toHaveTextContent("Everything for the day ahead");
-    expect(story).toHaveTextContent("Private by design");
-  });
-
-  it("opens sign-up, ready to type, from the end of the story", async () => {
-    renderWithApp(<Auth />, { path: "/auth" });
-    fireEvent.click(screen.getByRole("button", { name: "Create your account" }));
-    expect(screen.getByRole("heading", { level: 1, name: "Create your account" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+describe("Auth on a phone (#213)", () => {
+  it("shows the logo, the form and three lines about Guru, without the story", () => {
+    // jsdom is 1024 px wide, which counts as a desktop; this is a phone.
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    );
+    const { container } = renderWithApp(<Auth />, { path: "/auth" });
+    expect(container.querySelector('img[src="/logos/logo.webp"]')).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByText("Check in daily and watch your streak grow")).toBeInTheDocument();
+    expect(screen.getByText("A coach to talk to at any hour")).toBeInTheDocument();
+    expect(screen.getByText("A community that cheers your milestones")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "About Guru" })).not.toBeInTheDocument();
   });
 });

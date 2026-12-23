@@ -865,6 +865,9 @@ export const en = {
 
   // Auth
   "auth.tagline": "Become who you want to be.",
+  "auth.point.track": "Check in daily and watch your streak grow",
+  "auth.point.coach": "A coach to talk to at any hour",
+  "auth.point.community": "A community that cheers your milestones",
   "auth.email": "Email",
   "auth.emailPlaceholder": "your@email.com",
   "auth.password": "Password",
@@ -916,7 +919,6 @@ export const en = {
   "landing.previewLabel": "Days sober",
   "landing.previewNext": "Next: 90 days",
   "landing.scroll": "See what's inside",
-  "landing.whatIs": "What is Guru?",
   "landing.featuresTitle": "Everything for the day ahead",
   "landing.featuresHint": "Six tools that share what you tell them, so each one knows how you're doing.",
   "landing.feature.checkin": "Daily check-in",
