@@ -23,6 +23,8 @@ export interface AuthUser {
   email: string;
   roles: AppRole[];
   created_at: string;
+  /** False for an account that only signs in with Google (#168). */
+  has_password?: boolean;
 }
 
 // Same field names as the backend's SessionResponse, plus expires_at (seconds since

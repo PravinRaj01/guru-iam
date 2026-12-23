@@ -101,6 +101,7 @@ export function AccountSection() {
           {user?.email && (
             <p className="min-w-0 break-all text-sm text-muted-foreground">
               {t("settings.signedInAs")} <span className="font-medium text-foreground">{user.email}</span>
+              {user.has_password === false && <span className="block">{t("settings.googleAccount")}</span>}
             </p>
           )}
           <Button onClick={signOut} variant="outline" className="w-full sm:w-auto">
