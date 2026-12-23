@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
 import { RecoveryHero } from "./RecoveryHero";
 
-const shareMilestone = vi.fn(async () => ({ success: true }));
+const shareMilestone = vi.fn(async (..._args: unknown[]) => ({ success: true }));
 vi.mock("@/utils/shareMilestone", () => ({ shareMilestone: (...args: unknown[]) => shareMilestone(...args) }));
 vi.mock("@/services/aiService", () => ({ getMotivation: async () => ({ message: "One day at a time.", from_ai: false }) }));
 vi.mock("@/components/community/ShareMilestoneDialog", () => ({ default: () => null }));
