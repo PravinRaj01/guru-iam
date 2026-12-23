@@ -40,6 +40,20 @@ const show = (path: string) =>
   );
 
 describe("AppShell", () => {
+  it("shows icons alone on the phone bar, still named, until labels are turned on (#195)", () => {
+    localStorage.removeItem("guru_nav_labels");
+    const { unmount } = show("/");
+    const phone = screen.getAllByRole("navigation", { name: "Main sections" })[1];
+    expect(within(phone).getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(within(phone).queryByText("Home")).not.toBeInTheDocument();
+    unmount();
+
+    localStorage.setItem("guru_nav_labels", "true");
+    show("/");
+    const labelled = screen.getAllByRole("navigation", { name: "Main sections" })[1];
+    expect(within(labelled).getByText("Home")).toBeInTheDocument();
+    localStorage.removeItem("guru_nav_labels");
+  });
   it("shows the five sections in the top bar and the bottom bar", () => {
     show("/");
     const bars = screen.getAllByRole("navigation", { name: "Main sections" });
