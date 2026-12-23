@@ -19,7 +19,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { spacing, type Palette } from "@/theme";
 
-import { AuthFrame } from "./auth-frame";
+import { FormFrame } from "@/components/form-frame";
 import { GoogleSignIn } from "./google-sign-in";
 import { LegalNote } from "./legal-note";
 
@@ -73,7 +73,7 @@ export function SignUp() {
   };
 
   return (
-    <AuthFrame>
+    <FormFrame>
       <Card title={t("auth.signUpTitle")} hint={t("auth.signUpHint")}>
         <GoogleSignIn mode="signUp" />
         <View style={styles.fields}>
@@ -158,7 +158,7 @@ export function SignUp() {
         </AppText>
       </AppText>
       <LegalNote />
-    </AuthFrame>
+    </FormFrame>
   );
 }
 

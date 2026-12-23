@@ -14,7 +14,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
 
-import { AuthFrame } from "./auth-frame";
+import { FormFrame } from "@/components/form-frame";
 import { GoogleSignIn } from "./google-sign-in";
 
 export function SignIn() {
@@ -50,7 +50,7 @@ export function SignIn() {
   };
 
   return (
-    <AuthFrame>
+    <FormFrame>
       <Card title={t("auth.signInTitle")} hint={t("auth.signInHint")}>
         <GoogleSignIn mode="signIn" />
         <View style={styles.fields}>
@@ -97,7 +97,7 @@ export function SignIn() {
           {t("auth.toSignUp")}
         </AppText>
       </AppText>
-    </AuthFrame>
+    </FormFrame>
   );
 }
 

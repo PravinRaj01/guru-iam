@@ -1,4 +1,4 @@
-// The frame every signed-out screen shares: the page background, room for the
+// The frame for screens with a form: the page background, room for the
 // keyboard (Android is edge-to-edge, so the window doesn't resize for it), and
 // a scroll view so the largest font size still fits.
 import { useHeaderHeight } from "expo-router/react-navigation";
@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/providers/theme-provider";
 import { spacing } from "@/theme";
 
-export function AuthFrame({ children, centered = false }: { children: ReactNode; centered?: boolean }) {
+export function FormFrame({ children, centered = false }: { children: ReactNode; centered?: boolean }) {
   const { colors } = useTheme();
   const headerHeight = useHeaderHeight();
   const { top, bottom } = useSafeAreaInsets();
