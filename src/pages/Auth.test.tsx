@@ -152,3 +152,22 @@ describe("Auth", () => {
     expect(screen.getByRole("heading", { name: "உள்நுழைக" })).toBeInTheDocument();
   });
 });
+
+describe("Auth email links (#145)", () => {
+  it("links to password reset from sign-in", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/reset-password");
+  });
+
+  it("sends the chosen language with sign-up, for the confirmation email", async () => {
+    renderWithApp(<Auth />, { path: "/auth", language: "ms" });
+    fireEvent.click(screen.getByRole("button", { name: "Cipta akaun" }));
+    fill("Emel", "member@example.com");
+    fill("Kata laluan", "a-long-password");
+    fill("Sahkan kata laluan", "a-long-password");
+    fireEvent.submit(screen.getByLabelText("Emel").closest("form")!);
+    await waitFor(() =>
+      expect(signUp).toHaveBeenCalledWith("member@example.com", "a-long-password", undefined, "ms"),
+    );
+  });
+});
