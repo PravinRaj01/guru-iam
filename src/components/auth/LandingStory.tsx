@@ -1,8 +1,7 @@
-// The landing story beside the sign-in form (#203). On a desktop it's a panel
-// that scrolls on its own while the form stays put; on a phone it follows the
-// form. Every line describes something the app really does: no numbers or
+// The landing story beside the sign-in form (#203). On a desktop it scrolls
+// with the page while the form column stays put; on a phone it follows the
+// form. It has no box of its own: it sits on the page background (#207). Every line describes something the app really does: no numbers or
 // quotes that aren't the member's own.
-import { forwardRef } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -120,29 +119,11 @@ function CounterPreview() {
   );
 }
 
-export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(function LandingStory({ onStart }, ref) {
+export function LandingStory({ onStart }: { onStart: () => void }) {
   const { t } = useLanguage();
   return (
-    <div
-      ref={ref}
-      id="about-guru"
-      role="region"
-      aria-label={t("landing.label")}
-      // Focusable so the arrow keys and Page Down scroll it on a desktop.
-      tabIndex={0}
-      className={cn(
-        "relative scroll-mt-4 rounded-2xl border shadow-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-        "lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain",
-        // The built-in background stays still while the story scrolls over it;
-        // the wash keeps the text readable in both themes.
-        "bg-cover bg-center [--wash:0.15] dark:[--wash:0.8]",
-      )}
-      style={{
-        backgroundImage:
-          "linear-gradient(hsl(var(--background) / var(--wash)), hsl(var(--background) / var(--wash))), url(/backgrounds/mist.svg)",
-      }}
-    >
-      <div className="space-y-6 p-4 sm:p-8 lg:p-10">
+    <div id="about-guru" role="region" aria-label={t("landing.label")} className="scroll-mt-4">
+      <div className="space-y-6 pb-10 sm:pb-12 lg:py-10">
         {/* Hero */}
         <header className="flex flex-col gap-8 pb-4 pt-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-xl space-y-5">
@@ -243,4 +224,4 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
       </div>
     </div>
   );
-});
+}

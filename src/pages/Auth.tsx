@@ -2,7 +2,7 @@
 // stays put on the left and the story of what Guru does scrolls on the right;
 // the page itself never scrolls, and the wheel over the form moves the story.
 // On a phone it's one column: the form, then the story.
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { AlertCircle, ChevronDown, Loader2 } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
@@ -47,16 +47,6 @@ const Auth = () => {
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t, language } = useLanguage();
   const { signIn, signUp, signInWithGoogle } = useAuth();
-  const story = useRef<HTMLDivElement>(null);
-
-  // Over the form, the wheel scrolls the story, unless the form itself has
-  // more to show (a short window). Desktop only: on a phone the page scrolls.
-  const forwardWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const column = e.currentTarget;
-    if (!story.current || !window.matchMedia("(min-width: 1024px)").matches) return;
-    if (column.scrollHeight > column.clientHeight + 1) return;
-    story.current.scrollBy({ top: e.deltaY });
-  };
 
   // "Create your account" at the end of the story: the form switches to
   // sign-up and the email field takes focus (on a phone, scrolling up to it).
@@ -178,9 +168,20 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-gradient-calm lg:h-dvh lg:overflow-hidden">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:py-6 lg:h-full lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-8">
-        <div onWheel={forwardWheel} className="flex flex-col lg:min-h-0 lg:overflow-y-auto">
+    // One page (#207): the background runs behind everything and stays still,
+    // the page itself scrolls the story, and on a desktop the form column is
+    // sticky, so it stays in view. A short window scrolls the form column first.
+    <div className="relative isolate min-h-dvh w-full">
+      <div
+        aria-hidden
+        className="fixed inset-0 -z-10 bg-gradient-calm bg-cover bg-center [--wash:0.15] dark:[--wash:0.8]"
+        style={{
+          backgroundImage:
+            "linear-gradient(hsl(var(--background) / var(--wash)), hsl(var(--background) / var(--wash))), url(/backgrounds/mist.svg)",
+        }}
+      />
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-10">
+        <div className="flex flex-col py-5 sm:py-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
           <PublicHeader />
 
           <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8 lg:py-6">
@@ -392,7 +393,7 @@ const Auth = () => {
           </div>
         </div>
 
-        <LandingStory ref={story} onStart={startSignUp} />
+        <LandingStory onStart={startSignUp} />
       </div>
     </div>
   );
