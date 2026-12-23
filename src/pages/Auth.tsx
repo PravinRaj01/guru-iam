@@ -2,7 +2,7 @@
 // left column stays put while the story of what Guru does scrolls on the
 // right. A first-time visitor sees a brief of the story there, with Sign in and
 // Create account; the end of the story, or either button, opens the form.
-// On a phone it's one column: the form, then the story.
+// On a phone it's the form alone, with three short points under it (#215).
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { AlertCircle, ArrowLeft, CalendarCheck, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
@@ -51,12 +51,13 @@ const markReturning = () => {
 const DESKTOP = "(min-width: 1024px)";
 
 // On a phone the story is left out: what Guru does sits under the form in
-// three lines (#213).
+// three lines (#215).
 const POINTS: { icon: LucideIcon; text: TranslationKey; tone: string }[] = [
   { icon: CalendarCheck, text: "auth.point.track", tone: "bg-success/15 text-success" },
   { icon: MessageCircleHeart, text: "auth.point.coach", tone: "bg-brand/15 text-brand" },
   { icon: Users, text: "auth.point.community", tone: "bg-chart-2/15 text-chart-2" },
 ];
+
 function useIsDesktop() {
   const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP).matches === true);
   useEffect(() => {
@@ -538,7 +539,7 @@ const Auth = () => {
           </div>
         </div>
 
-        {isDesktop && <LandingStory scrollable onStart={startSignUp} onSignIn={startSignIn} />}
+        {isDesktop && <LandingStory onStart={startSignUp} onSignIn={startSignIn} />}
       </div>
     </div>
   );
