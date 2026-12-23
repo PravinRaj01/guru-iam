@@ -430,10 +430,17 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
-  html,
+  /* The page never scrolls sideways. Only html is "hidden" (it passes that to
+     the window); body and #root clip, because "hidden" there would make them
+     scroll boxes of their own and break position: sticky inside them (the
+     sign-in form column, #207). */
+  html {
+    @apply overflow-x-hidden;
+  }
+
   body,
   #root {
-    @apply overflow-x-hidden;
+    @apply overflow-x-clip;
   }
 
   body {
