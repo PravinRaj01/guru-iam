@@ -10,6 +10,7 @@ import { Wordmark } from "@/components/layout/Wordmark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useDevUnlocked } from "@/hooks/useDevUnlocked";
+import { useNavLabels } from "@/hooks/useNavLabels";
 import { SECTIONS, sectionFor, visiblePages, type NavSection } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -64,20 +65,33 @@ function TopBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boo
   );
 }
 
-function BottomBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: boolean }) {
+function BottomBar({
+  activeId,
+  devUnlocked,
+  showLabels,
+}: {
+  activeId?: string;
+  devUnlocked: boolean;
+  showLabels: boolean;
+}) {
   const { t } = useLanguage();
   return (
-    // A rounded dock that floats a little above the screen edge (#151).
-    <div className="relative z-30 shrink-0 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-1 md:hidden">
-      <nav aria-label={t("shell.mainNav")} className="glass rounded-2xl border shadow-raised">
-        <ul className="grid h-16 grid-cols-5 px-1">
+    // A rounded dock floating over the page (#151, #195): the page scrolls on
+    // behind it and shows through the glass, and the strip around it is empty.
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] md:hidden">
+      <nav aria-label={t("shell.mainNav")} className="glass pointer-events-auto rounded-2xl border shadow-raised">
+        <ul className={cn("grid grid-cols-5 px-1", showLabels ? "h-16" : "h-14")}>
           {SECTIONS.map((section) => {
             const active = section.id === activeId;
+            const label = t(section.labelKey);
             return (
               <li key={section.id} className="min-w-0">
                 <Link
                   to={firstPath(section, devUnlocked)}
                   aria-current={active ? "page" : undefined}
+                  // Icons alone unless the member turned labels on; the name is
+                  // still read out either way.
+                  aria-label={showLabels ? undefined : label}
                   className={cn(
                     "flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-xs leading-tight",
                     "focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -86,13 +100,14 @@ function BottomBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: 
                 >
                   <span
                     className={cn(
-                      "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
+                      "flex items-center justify-center rounded-full transition-colors",
+                      showLabels ? "h-8 w-14" : "h-10 w-14",
                       active && "bg-primary text-primary-foreground shadow-soft",
                     )}
                   >
                     <section.icon className="h-5 w-5" aria-hidden />
                   </span>
-                  <span className="w-full truncate text-center">{t(section.labelKey)}</span>
+                  {showLabels && <span className="w-full truncate text-center">{label}</span>}
                 </Link>
               </li>
             );
@@ -106,6 +121,7 @@ function BottomBar({ activeId, devUnlocked }: { activeId?: string; devUnlocked: 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const devUnlocked = useDevUnlocked();
+  const [showLabels] = useNavLabels();
   const activeId = sectionFor(pathname)?.id;
 
   return (
@@ -113,9 +129,19 @@ export function AppShell({ children }: { children: ReactNode }) {
       <AppBackground />
       <TopBar activeId={activeId} devUnlocked={devUnlocked} />
       {/* The scrollbar's space is kept even on short pages, so moving between
-          pages never shifts the content sideways (#159). */}
-      <main className="relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]">{children}</main>
-      <BottomBar activeId={activeId} devUnlocked={devUnlocked} />
+          pages never shifts the content sideways (#159). On phones the room at
+          the bottom lets the last item scroll clear of the floating bar. */}
+      <main
+        className={cn(
+          "relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] md:pb-0",
+          showLabels
+            ? "pb-[calc(env(safe-area-inset-bottom)+5rem)]"
+            : "pb-[calc(env(safe-area-inset-bottom)+4.5rem)]",
+        )}
+      >
+        {children}
+      </main>
+      <BottomBar activeId={activeId} devUnlocked={devUnlocked} showLabels={showLabels} />
     </div>
   );
 }

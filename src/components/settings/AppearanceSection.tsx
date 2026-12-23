@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
+import { useNavLabels } from "@/hooks/useNavLabels";
+import { Switch } from "@/components/ui/switch";
 import { languageNames, type Language } from "@/i18n";
 import { backgroundKey, useBackground } from "@/hooks/useBackground";
 import { BACKGROUNDS } from "@/lib/backgrounds";
@@ -52,6 +54,7 @@ export default function AppearanceCard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const current = useBackground();
+  const [navLabels, setNavLabels] = useNavLabels();
   const key = backgroundKey(user?.id);
 
   const save = useMutation({
@@ -153,6 +156,25 @@ export default function AppearanceCard() {
             })}
           </div>
         </Group>
+
+        {/* Same heading and hint sizes as the groups around it (#195). */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <label htmlFor="appearance-nav-labels" className="text-sm font-semibold">
+              {t("settings.navLabels")}
+            </label>
+            <p id="appearance-nav-labels-hint" className="text-xs text-muted-foreground">
+              {t("settings.navLabelsHint")}
+            </p>
+          </div>
+          <Switch
+            id="appearance-nav-labels"
+            checked={navLabels}
+            onCheckedChange={setNavLabels}
+            aria-describedby="appearance-nav-labels-hint"
+            className="shrink-0"
+          />
+        </div>
 
         <Group id="appearance-language" title={t("settings.language")} hint={t("settings.languageDesc")}>
           <div role="radiogroup" aria-labelledby="appearance-language" className="grid grid-cols-3 gap-3">
