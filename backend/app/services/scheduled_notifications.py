@@ -44,7 +44,7 @@ from app.models.journal import JournalEntry
 from app.models.notifications import Notification, NotificationDelivery, PushSubscription
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
-from app.services import push
+from app.services import push, push_text
 from app.services.ai.tools.data import mood_score
 
 logger = logging.getLogger(__name__)
@@ -160,7 +160,12 @@ def _plural(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
-def daily_message(streak: int) -> dict[str, Any]:
+def daily_message(streak: int, lang: str = "en") -> dict[str, Any]:
+    data = {"type": DAILY, "streak": streak}
+    if lang in push_text.DAILY:
+        text = push_text.DAILY[lang]
+        body = text["start"] if streak == 0 else text["day"].format(day=streak + 1)
+        return push.notification(text["title"], body, "/check-in", data, lang=lang)
     if streak == 0:
         body = "Start your recovery journey today! A quick check-in takes just a moment."
     elif streak < 7:
@@ -171,14 +176,28 @@ def daily_message(streak: int) -> dict[str, Any]:
         body = f"Amazing! {streak} days sober. Take a moment to reflect on how far you've come."
     else:
         body = f"{streak} days! You're an inspiration. How are you feeling today?"
-    return push.notification(
-        "🌅 Daily Check-in Reminder", body, "/check-in", {"type": DAILY, "streak": streak}
-    )
+    return push.notification("🌅 Daily Check-in Reminder", body, "/check-in", data)
 
 
 def weekly_message(
-    streak: int, moods: list[str], journal_entries: int, achievements: int
+    streak: int, moods: list[str], journal_entries: int, achievements: int, lang: str = "en"
 ) -> dict[str, Any]:
+    week = week_mood(moods)
+    data = {
+        "type": WEEKLY,
+        "streak": streak,
+        "check_ins": len(moods),
+        "journal_entries": journal_entries,
+        "achievements": achievements,
+        "mood": week,
+    }
+    if lang in push_text.WEEKLY:
+        text = push_text.WEEKLY[lang]
+        body = text["stats"].format(check_ins=len(moods), entries=journal_entries, streak=streak)
+        if week:
+            body = f"{body}. {text[week]}"
+        return push.notification(text["title"], body, "/progress", data, lang=lang)
+
     entries = "journal entry" if journal_entries == 1 else "journal entries"
     parts = [
         f"📊 Weekly Summary: {streak} day streak, {_plural(len(moods), 'check-in')}, "
@@ -186,26 +205,13 @@ def weekly_message(
     ]
     if achievements:
         parts.append(f"You earned {_plural(achievements, 'new achievement')}! 🏆")
-    week = week_mood(moods)
     if week == "great":
         parts.append("Your mood was great this week! 🌟")
     elif week == "balanced":
         parts.append("You had a balanced week.")
     elif week == "hard":
         parts.append("It was a challenging week. You're still here!")
-    return push.notification(
-        "📈 Your Weekly Progress Report",
-        " ".join(parts),
-        "/progress",
-        {
-            "type": WEEKLY,
-            "streak": streak,
-            "check_ins": len(moods),
-            "journal_entries": journal_entries,
-            "achievements": achievements,
-            "mood": week,
-        },
-    )
+    return push.notification("📈 Your Weekly Progress Report", " ".join(parts), "/progress", data)
 
 
 def week_mood(moods: list[str]) -> str | None:
@@ -234,7 +240,12 @@ _MILESTONE_TEXT = {
 }
 
 
-def milestone_message(days: int) -> dict[str, Any]:
+def milestone_message(days: int, lang: str = "en") -> dict[str, Any]:
+    if lang in push_text.MILESTONE:
+        text = push_text.MILESTONE[lang]
+        title = text["title_one"] if days == 1 else text["title"].format(days=days)
+        data = {"type": MILESTONE, "days": days}
+        return push.notification(title, text["body"], "/achievements", data, lang=lang)
     return push.notification(
         f"🎉 {_plural(days, 'Day')} Sober!",
         _MILESTONE_TEXT[days],
@@ -289,7 +300,11 @@ async def _weekly(db: AsyncSession, profile: Profile, now: datetime) -> dict[str
         .where(UserAchievement.user_id == profile.id, UserAchievement.earned_at >= week_ago)
     )
     return weekly_message(
-        profile.current_streak or 0, list(moods), journal_entries or 0, achievements or 0
+        profile.current_streak or 0,
+        list(moods),
+        journal_entries or 0,
+        achievements or 0,
+        push_text.language(profile.preferred_language),
     )
 
 
@@ -329,6 +344,7 @@ async def _due_for(
 ) -> list[tuple[str, str, dict[str, Any]]]:
     prefs = Preferences.read(profile.notification_preferences)
     streak = profile.current_streak or 0
+    lang = push_text.language(profile.preferred_language)
     found = []
 
     when = _when(prefs, prefs.daily, now)
@@ -336,7 +352,7 @@ async def _due_for(
         midnight = datetime.combine(when.date(), time(0), tzinfo=prefs.zone)
         if not await _checked_in_since(db, profile.id, midnight):
             key = f"{DAILY}:{when.date().isoformat()}:{when:%H:%M}"
-            found.append((DAILY, key, daily_message(streak)))
+            found.append((DAILY, key, daily_message(streak, lang)))
 
     when = _when(prefs, prefs.weekly, now)
     if when is not None and when.weekday() == prefs.weekly_day:
@@ -349,7 +365,7 @@ async def _due_for(
         days = days_sober_at(when, profile.sobriety_start_date)
         if days in MILESTONES:
             key = f"{MILESTONE}:{when.date().isoformat()}:{days}:{when:%H:%M}"
-            found.append((MILESTONE, key, milestone_message(days)))
+            found.append((MILESTONE, key, milestone_message(days, lang)))
     return found
 
 

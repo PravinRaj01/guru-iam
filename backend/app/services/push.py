@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.notifications import PushSubscription
+from app.services import push_text
 
 # How long a push service keeps a message for an offline device.
 TTL_SECONDS = 24 * 60 * 60
@@ -101,10 +102,16 @@ def encrypt(payload: bytes, p256dh: str, auth: str) -> bytes:
 
 
 def notification(
-    title: str, body: str, url: str = "/", data: dict[str, Any] | None = None
+    title: str,
+    body: str,
+    url: str = "/",
+    data: dict[str, Any] | None = None,
+    *,
+    lang: str = "en",
 ) -> dict[str, Any]:
     """The payload public/sw-push.js reads: it shows title and body, and
-    opens `url` when the notification is tapped."""
+    opens `url` when the notification is tapped. `lang` picks the discreet
+    wording; the service worker ignores it."""
     return {
         "title": title,
         "body": body,
@@ -112,14 +119,15 @@ def notification(
         "badge": ICON,
         "url": url,
         "data": data or {},
+        "lang": push_text.language(lang),
         "timestamp": int(time.time() * 1000),
     }
 
 
-# What a discreet push says on the lock screen (#76). The link and data stay,
-# so a tap still opens the right page, where the full text is.
-DISCREET_TITLE = "Reminder"
-DISCREET_BODY = "You have something new in the app."
+# What a discreet push says on the lock screen (#76), in the member's
+# language (#197). The link and data stay, so a tap still opens the right
+# page, where the full text is.
+DISCREET_TITLE, DISCREET_BODY = push_text.DISCREET["en"]
 
 
 def discreet(preferences: Any) -> bool:
@@ -132,7 +140,8 @@ def discreet(preferences: Any) -> bool:
 def _lock_screen(message: dict[str, Any], *, discreet: bool) -> dict[str, Any]:
     if not discreet:
         return message
-    return {**message, "title": DISCREET_TITLE, "body": DISCREET_BODY}
+    title, body = push_text.DISCREET[push_text.language(message.get("lang"))]
+    return {**message, "title": title, "body": body}
 
 
 @dataclass(frozen=True)

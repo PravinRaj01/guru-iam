@@ -1,6 +1,6 @@
 // A notification's title and line in the member's language, from its type and
-// numbers (#143). Push text is written on the server in English; the bell
-// words the same events here.
+// numbers (#143). The server writes push text in the same words for Malay and
+// Tamil (backend/app/services/push_text.py, #197).
 import { fill, type TranslationKey } from "@/i18n";
 import type { AppNotification } from "@/services/notificationService";
 
