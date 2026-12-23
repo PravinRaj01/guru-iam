@@ -474,4 +474,9 @@ All colors MUST be HSL.
     --tw-enter-rotate: 0 !important;
     --tw-exit-rotate: 0 !important;
   }
+  /* Bottom sheets (#198) appear and go without sliding; dragging still works. */
+  [data-vaul-drawer] {
+    animation: none !important;
+    transition: none !important;
+  }
 }
