@@ -7,7 +7,8 @@
     "base": {
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://guru-iam-api.vercel.app/api/v1",
-        "EXPO_PUBLIC_WEB_URL": "https://guru-iam.vercel.app"
+        "EXPO_PUBLIC_WEB_URL": "https://guru-iam.vercel.app",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "200457370183-nlvf0uo4olvfgs14a5j71tge0vtqoh7b.apps.googleusercontent.com"
       }
     },
     "development": {
