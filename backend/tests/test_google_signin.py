@@ -99,14 +99,41 @@ async def test_a_new_email_gets_a_confirmed_account_without_a_password(
         ({}, _other_key),  # not signed by Google
         ({"aud": "someone-elses-client"}, _google_key),
         ({"iss": "https://evil.example.com"}, _google_key),
-        ({"exp": int(time.time()) - 60}, _google_key),
+        ({"exp": int(time.time()) - 600}, _google_key),
+        ({"iat": int(time.time()) + 600}, _google_key),
         ({"email_verified": False}, _google_key),
     ],
-    ids=["bad-signature", "wrong-audience", "wrong-issuer", "expired", "unverified-email"],
+    ids=[
+        "bad-signature",
+        "wrong-audience",
+        "wrong-issuer",
+        "expired",
+        "issued-in-the-future",
+        "unverified-email",
+    ],
 )
 async def test_a_bad_token_is_refused(client: httpx.AsyncClient, claims: dict, key) -> None:
     response = await _google(client, id_token(key=key, **claims))
     assert response.status_code == 401
+
+
+async def test_a_server_clock_a_little_behind_googles_still_signs_in(
+    client: httpx.AsyncClient,
+) -> None:
+    # Google stamped the token a few seconds "after" our clock's now (#221).
+    response = await _google(client, id_token(iat=int(time.time()) + 5))
+    assert response.status_code == 200, response.text
+
+
+async def test_a_refused_token_logs_why_but_not_the_token(
+    client: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    token = id_token(aud="someone-elses-client")
+    with caplog.at_level("WARNING", logger="app.api.routers.auth"):
+        assert (await _google(client, token)).status_code == 401
+    assert "Google sign-in refused" in caplog.text
+    assert "audience" in caplog.text.lower()
+    assert token not in caplog.text
 
 
 async def test_garbage_is_refused(client: httpx.AsyncClient) -> None:

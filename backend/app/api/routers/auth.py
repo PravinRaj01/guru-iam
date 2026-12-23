@@ -7,6 +7,7 @@ use. Presenting a refresh token that was already rotated away means it leaked
 or was replayed, so every session of that user is revoked.
 """
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -42,6 +43,7 @@ from app.schemas.auth import (
 )
 from app.services import account_email, google_signin, login_throttle, mailer
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # Hashed once at import, so a login for an unknown email still spends one real
@@ -191,6 +193,9 @@ async def google_sign_in(
     try:
         identity = await google_signin.verify(payload.credential)
     except google_signin.InvalidGoogleToken as exc:
+        # The reason only (a bad key, a clock difference, a wrong audience),
+        # never the token, so failures can be told apart in the logs (#221).
+        logger.warning("Google sign-in refused: %s", exc)
         login_throttle.record(db, email=bad_token_key, ip=ip, succeeded=False)
         await db.commit()
         raise _INVALID_GOOGLE from exc
