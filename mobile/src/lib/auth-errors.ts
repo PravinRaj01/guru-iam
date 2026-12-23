@@ -7,7 +7,7 @@ export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A field problem (shown under the field) or a form problem (shown above the button). */
 export type AuthProblem = { field: "email"; text: TranslationKey } | { form: TranslationKey; offerSignIn?: boolean };
 
-export function authProblem(error: unknown, action: "signIn" | "signUp" | "reset"): AuthProblem {
+export function authProblem(error: unknown, action: "signIn" | "signUp" | "reset" | "save"): AuthProblem {
   if (!(error instanceof ApiError)) {
     // fetch itself failed: offline, or the API couldn't be reached.
     return { form: error instanceof TypeError ? "auth.offline" : "auth.somethingWrong" };

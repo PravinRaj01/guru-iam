@@ -62,8 +62,8 @@ export function Onboarding() {
       // The gate takes them to Today.
       finishOnboarding(profile);
     } catch (error) {
-      const found = authProblem(error, "signIn");
-      setProblem("form" in found && found.form !== "auth.wrongCredentials" ? found.form : "onboarding.failed");
+      const found = authProblem(error, "save");
+      setProblem("form" in found ? found.form : "onboarding.failed");
       setSaving(false);
     }
   };
