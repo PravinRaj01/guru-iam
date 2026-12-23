@@ -456,7 +456,7 @@ Every library that needs native code means a **development build** (not Expo Go)
 
 **Apple App Store (Part M13):**
 - Apple Developer Program, App Store Connect listing, App Privacy details.
-- HealthKit usage strings, push entitlement, Sign in with Apple. Apple requires Sign in with Apple when an app offers Google sign-in: a new `POST /auth/apple` route, built like `/auth/google`.
+- HealthKit usage strings, push entitlement, Sign in with Apple. Apple's guideline 4.8 asks an app with Google sign-in to also offer an equivalent login that limits data to name and email, lets people hide their email and doesn't track. Sign in with Apple is the simplest way to meet it: a new `POST /auth/apple` route, built like `/auth/google`.
 - TestFlight, then review. Recovery content gets extra review attention, so the crisis resources must be easy to find.
 
 ---
