@@ -72,7 +72,9 @@ async def test_a_new_email_gets_a_confirmed_account_without_a_password(
 ) -> None:
     email = unique_email()
     sub = uuid.uuid4().hex
-    response = await _google(client, id_token(sub=sub, email=email, name="Real Name"))
+    response = await _google(
+        client, id_token(sub=sub, email=email, name="Kavi Raman", given_name="Kavi")
+    )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["user"]["email"] == email
@@ -85,7 +87,7 @@ async def test_a_new_email_gets_a_confirmed_account_without_a_password(
         pseudonym = await conn.scalar(
             text("SELECT pseudonym FROM profiles WHERE id = :id"), {"id": user.id}
         )
-    assert pseudonym == "Anonymous"  # never the Google name
+    assert pseudonym == "Kavi"  # the first name only, never the full name (#204)
 
     again = await _google(client, id_token(sub=sub, email=email))
     assert again.json()["user"]["id"] == body["user"]["id"]
@@ -214,3 +216,71 @@ async def test_made_up_key_ids_dont_refetch_googles_keys_every_time(
     for _ in range(3):
         assert (await _google(client, forged)).status_code == 401
     assert calls == 1
+
+
+# --- display name from Google (#204) ------------------------------------------------
+
+
+async def _pseudonym(engine: AsyncEngine, user_id: str) -> str | None:
+    async with engine.connect() as conn:
+        return await conn.scalar(
+            text("SELECT pseudonym FROM profiles WHERE id = :id"), {"id": user_id}
+        )
+
+
+@pytest.mark.parametrize(
+    ("claims", "expected"),
+    [
+        ({"name": "Kavi Raman"}, "Kavi"),  # no given_name: the first word
+        ({"given_name": "  "}, "Anonymous"),
+        ({}, "Anonymous"),
+    ],
+)
+async def test_the_display_name_falls_back_sensibly(
+    client: httpx.AsyncClient, engine: AsyncEngine, claims: dict, expected: str
+) -> None:
+    response = await _google(client, id_token(**claims))
+    assert await _pseudonym(engine, response.json()["user"]["id"]) == expected
+
+
+async def test_an_anonymous_google_account_picks_up_the_first_name(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    """Accounts Google created before #204 were all called Anonymous."""
+    sub, email = uuid.uuid4().hex, unique_email()
+    first = await _google(client, id_token(sub=sub, email=email))
+    user_id = first.json()["user"]["id"]
+    assert await _pseudonym(engine, user_id) == "Anonymous"
+
+    await _google(client, id_token(sub=sub, email=email, given_name="Kavi"))
+    assert await _pseudonym(engine, user_id) == "Kavi"
+
+
+async def test_a_chosen_name_is_never_replaced(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    sub, email = uuid.uuid4().hex, unique_email()
+    first = await _google(client, id_token(sub=sub, email=email, given_name="Kavi"))
+    user_id = first.json()["user"]["id"]
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE profiles SET pseudonym = 'Quiet River' WHERE id = :id"), {"id": user_id}
+        )
+    await _google(client, id_token(sub=sub, email=email, given_name="Kavi"))
+    assert await _pseudonym(engine, user_id) == "Quiet River"
+
+
+async def test_a_form_account_keeps_its_name_when_google_is_linked(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    """Someone who signed up with the form and left the name blank chose Anonymous."""
+    email = unique_email()
+    session = await signup(client, email)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE users SET email_confirmed_at = now() WHERE email = :e"), {"e": email}
+        )
+    sub = uuid.uuid4().hex
+    for _ in range(2):  # linking, then a later sign-in
+        await _google(client, id_token(sub=sub, email=email, given_name="Kavi"))
+    assert await _pseudonym(engine, session["user"]["id"]) == "Anonymous"

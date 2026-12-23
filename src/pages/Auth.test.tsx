@@ -171,3 +171,19 @@ describe("Auth email links (#145)", () => {
     );
   });
 });
+
+describe("Auth landing story (#203)", () => {
+  it("tells a visitor what Guru is beside the form", () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    const story = screen.getByRole("region", { name: "About Guru" });
+    expect(story).toHaveTextContent("Everything for the day ahead");
+    expect(story).toHaveTextContent("Private by design");
+  });
+
+  it("opens sign-up, ready to type, from the end of the story", async () => {
+    renderWithApp(<Auth />, { path: "/auth" });
+    fireEvent.click(screen.getByRole("button", { name: "Create your account" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Create your account" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveFocus());
+  });
+});

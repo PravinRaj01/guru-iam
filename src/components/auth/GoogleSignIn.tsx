@@ -1,10 +1,13 @@
-// "Continue with Google" above the email form (#168): Google's own button
-// (Google Identity Services), then an "or" divider. Google's script loads only
-// on this page and only when VITE_GOOGLE_CLIENT_ID is set; without it, or when
-// the script is blocked, neither the button nor the divider shows.
+// "Continue with Google" above the email form (#168), then an "or" divider.
+// What the member sees is the app's own outline button with Google's G, in
+// the app's language (#203); Google's real button (Google Identity Services)
+// lies over it, transparent, and takes the click, so sign-in still runs
+// entirely through Google. The script loads only on this page and only when
+// VITE_GOOGLE_CLIENT_ID is set; without it, or when the script is blocked,
+// neither the button nor the divider shows.
 import { useEffect, useRef, useState } from "react";
-import { useTheme } from "next-themes";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { cn } from "@/lib/utils";
 
 const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
 const SCRIPT = "https://accounts.google.com/gsi/client";
@@ -24,6 +27,18 @@ declare global {
   interface Window {
     google?: { accounts: { id: GoogleId } };
   }
+}
+
+/** Google's four-colour G, as its brand guidelines draw it. */
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-5 w-5 shrink-0" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
 }
 
 let loading: Promise<void> | null = null;
@@ -55,9 +70,9 @@ export function GoogleSignIn({
   const box = useRef<HTMLDivElement>(null);
   const callback = useRef(onCredential);
   callback.current = onCredential;
-  const { resolvedTheme } = useTheme();
   const { t, language } = useLanguage();
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!CLIENT_ID) return;
@@ -77,7 +92,7 @@ export function GoogleSignIn({
         el.replaceChildren();
         id.renderButton(el, {
           type: "standard",
-          theme: resolvedTheme === "dark" ? "filled_black" : "outline",
+          theme: "outline",
           size: "large",
           text: mode === "signup" ? "signup_with" : "continue_with",
           shape: "rectangular",
@@ -86,6 +101,7 @@ export function GoogleSignIn({
           width: Math.round(Math.min(400, Math.max(200, el.offsetWidth))),
           locale: language,
         });
+        setReady(true);
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -93,12 +109,29 @@ export function GoogleSignIn({
     return () => {
       cancelled = true;
     };
-  }, [mode, resolvedTheme, language]);
+  }, [mode, language]);
 
   if (!CLIENT_ID || failed) return null;
   return (
     <div className="mt-6 space-y-5">
-      <div ref={box} className="flex min-h-10 w-full justify-center [color-scheme:normal]" />
+      <div className="group relative">
+        {/* The face: hovering or focusing Google's button, which lies on top, lights it up. */}
+        <div
+          aria-hidden
+          className={cn(
+            "flex min-h-11 w-full items-center justify-center gap-3 rounded-lg border bg-background px-4 text-sm font-medium shadow-xs transition-colors",
+            "group-hover:bg-accent group-hover:text-accent-foreground group-focus-within:ring-2 group-focus-within:ring-ring",
+            !ready && "opacity-60",
+          )}
+        >
+          <GoogleMark />
+          {t(mode === "signup" ? "auth.googleSignUp" : "auth.googleContinue")}
+        </div>
+        <div
+          ref={box}
+          className="absolute inset-0 flex items-center justify-center overflow-hidden opacity-0 [color-scheme:normal]"
+        />
+      </div>
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground" aria-hidden>
         <span className="h-px flex-1 bg-border" />
         {t("auth.or")}

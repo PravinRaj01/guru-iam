@@ -1,10 +1,12 @@
-// Sign-in and sign-up (#131): the form on one side and, on a desktop, a calm
-// panel with the tagline and what the app does on the other. On a phone it's
-// one column: the header, the tagline, then the form.
-import { useState } from "react";
+// The landing page and sign-in together (#131, #203). On a desktop the form
+// stays put on the left and the story of what Guru does scrolls on the right;
+// the page itself never scrolls, and the wheel over the form moves the story.
+// On a phone it's one column: the form, then the story.
+import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertCircle, CalendarCheck, Loader2, MessageCircleHeart, Users, type LucideIcon } from "lucide-react";
+import { AlertCircle, ChevronDown, Loader2 } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { LandingStory } from "@/components/auth/LandingStory";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
 import { PublicHeader } from "@/components/layout/PublicHeader";
@@ -20,12 +22,6 @@ import type { TranslationKey } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { ApiError } from "@/services/apiClient";
 import { getMyProfile } from "@/services/profileService";
-
-const POINTS: { icon: LucideIcon; text: TranslationKey }[] = [
-  { icon: CalendarCheck, text: "auth.point.track" },
-  { icon: MessageCircleHeart, text: "auth.point.coach" },
-  { icon: Users, text: "auth.point.community" },
-];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,6 +47,23 @@ const Auth = () => {
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t, language } = useLanguage();
   const { signIn, signUp, signInWithGoogle } = useAuth();
+  const story = useRef<HTMLDivElement>(null);
+
+  // Over the form, the wheel scrolls the story, unless the form itself has
+  // more to show (a short window). Desktop only: on a phone the page scrolls.
+  const forwardWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const column = e.currentTarget;
+    if (!story.current || !window.matchMedia("(min-width: 1024px)").matches) return;
+    if (column.scrollHeight > column.clientHeight + 1) return;
+    story.current.scrollBy({ top: e.deltaY });
+  };
+
+  // "Create your account" at the end of the story: the form switches to
+  // sign-up and the email field takes focus (on a phone, scrolling up to it).
+  const startSignUp = () => {
+    if (isLogin) switchMode();
+    setTimeout(() => document.getElementById("email")?.focus(), 0);
+  };
 
   const validateEmail = (value: string) => {
     const trimmed = value.trim();
@@ -165,14 +178,12 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-gradient-calm">
-      <div className="mx-auto grid min-h-dvh max-w-6xl gap-8 px-4 py-5 sm:py-6 lg:grid-cols-2 lg:gap-10 lg:py-8">
-        <div className="flex flex-col">
+    <div className="min-h-dvh w-full bg-gradient-calm lg:h-dvh lg:overflow-hidden">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:py-6 lg:h-full lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-8">
+        <div onWheel={forwardWheel} className="flex flex-col lg:min-h-0 lg:overflow-y-auto">
           <PublicHeader />
 
-          <div className="flex flex-1 flex-col items-center justify-center gap-6 py-8">
-            <p className="max-w-md text-center text-heading font-medium text-foreground/80 lg:hidden">{t("auth.tagline")}</p>
-
+          <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8 lg:py-6">
             <section
               aria-labelledby="auth-title"
               className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-soft sm:p-8"
@@ -358,18 +369,6 @@ const Auth = () => {
               </div>
             </section>
 
-            {/* Without the calm panel, what the app does sits under the form. */}
-            <ul className="grid w-full max-w-md gap-3 sm:grid-cols-3 lg:hidden">
-              {POINTS.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-sm text-foreground/80 sm:flex-col sm:text-center">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card text-brand shadow-soft">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  {t(text)}
-                </li>
-              ))}
-            </ul>
-
             <p className="max-w-md text-center text-xs text-muted-foreground">
               {t("auth.agreePrefix")}{" "}
               <Link to="/terms" className="text-primary hover:underline">
@@ -381,35 +380,19 @@ const Auth = () => {
               </Link>
               .
             </p>
+
+            {/* On a phone the story is below: say so. */}
+            <a
+              href="#about-guru"
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
+            >
+              {t("landing.whatIs")}
+              <ChevronDown className="h-4 w-4" aria-hidden />
+            </a>
           </div>
         </div>
 
-        {/* The calm panel: the same built-in background and wash as the app. */}
-        <aside className="relative hidden overflow-hidden rounded-2xl border shadow-soft lg:flex">
-          <div
-            aria-hidden
-            className="absolute inset-0 bg-cover bg-center"
-            style={{ backgroundImage: "url(/backgrounds/mist.svg)" }}
-          />
-          <div aria-hidden className="absolute inset-0 bg-background/10 dark:bg-background/80" />
-          <div className="relative mt-auto space-y-8 p-10">
-            {/* The Guru butterfly, as in the header and the app icon. */}
-            <span className="flex h-28 w-28 items-center justify-center rounded-full bg-card/90 shadow-soft">
-              <img src="/logos/logo.webp" alt="" className="h-16 w-16" decoding="async" />
-            </span>
-            <p className="max-w-md font-alfa-slab text-display leading-tight text-foreground">{t("auth.tagline")}</p>
-            <ul className="space-y-3">
-              {POINTS.map(({ icon: Icon, text }) => (
-                <li key={text} className="flex items-center gap-3 text-body text-foreground/90">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card/80 text-brand shadow-soft">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  {t(text)}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
+        <LandingStory ref={story} onStart={startSignUp} />
       </div>
     </div>
   );

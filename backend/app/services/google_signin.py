@@ -36,6 +36,9 @@ class InvalidGoogleToken(Exception):
 class GoogleIdentity:
     sub: str
     email: str
+    # The first name only (#204): enough to greet the member, less than the
+    # full name for a recovery app. None when Google sends neither name.
+    first_name: str | None = None
 
 
 async def _fetch_keys() -> dict[str, Any]:
@@ -85,4 +88,13 @@ async def verify(token: str) -> GoogleIdentity:
     email = claims.get("email")
     if not email or claims.get("email_verified") is not True:
         raise InvalidGoogleToken("email missing or not verified by Google")
-    return GoogleIdentity(sub=str(claims["sub"]), email=str(email))
+    return GoogleIdentity(sub=str(claims["sub"]), email=str(email), first_name=_first_name(claims))
+
+
+def _first_name(claims: dict[str, Any]) -> str | None:
+    name = str(claims.get("given_name") or "").strip()
+    if not name:
+        # Only the full name: its first word.
+        parts = str(claims.get("name") or "").split()
+        name = parts[0] if parts else ""
+    return name[:100] or None

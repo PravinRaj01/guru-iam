@@ -29,6 +29,8 @@ const ALLOWED: { file: string; match: RegExp; why: string }[] = [
   })),
   // Attribute selectors that target Recharts' own default strokes, not colours we set.
   { file: "components/ui/chart.tsx", match: /^['"]#(?:ccc|fff)['"]$/, why: "Recharts selector" },
+  // Google's G keeps its own four colours in both themes, as its brand rules require.
+  { file: "components/auth/GoogleSignIn.tsx", match: /^"#(?:EA4335|4285F4|FBBC05|34A853)"$/, why: "Google brand mark" },
 ];
 
 function sourceFiles(dir: string): string[] {
