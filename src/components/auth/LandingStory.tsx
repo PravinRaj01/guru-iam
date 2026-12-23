@@ -1,8 +1,7 @@
-// The landing story beside the sign-in form (#203). On a desktop it's a panel
-// that scrolls on its own while the form stays put; on a phone it follows the
-// form. Every line describes something the app really does: no numbers or
+// The landing story beside the sign-in form (#203). On a desktop it scrolls
+// with the page while the form column stays put; on a phone it follows the
+// form. It has no box of its own: it sits on the page background (#207). Every line describes something the app really does: no numbers or
 // quotes that aren't the member's own.
-import { forwardRef } from "react";
 import { Link } from "react-router";
 import {
   ArrowRight,
@@ -67,10 +66,27 @@ const VOICES: { lang: "en" | "ms" | "ta"; tag: string; text: string }[] = [
   { lang: "ta", tag: "தமிழ்", text: "இன்றைய நாளை நான் கடந்துவிட்டேன்." },
 ];
 
-function Region({ id, title, hint, children }: { id: string; title: TranslationKey; hint: TranslationKey; children: React.ReactNode }) {
+function Region({
+  section,
+  id,
+  title,
+  hint,
+  children,
+}: {
+  section: string;
+  id: string;
+  title: TranslationKey;
+  hint: TranslationKey;
+  children: React.ReactNode;
+}) {
   const { t } = useLanguage();
   return (
-    <section aria-labelledby={id} className="rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8">
+    <section
+      id={section}
+      data-chapter=""
+      aria-labelledby={id}
+      className="scroll-mt-6 rounded-2xl border bg-card/90 p-6 shadow-soft backdrop-blur-sm sm:p-8"
+    >
       <h2 id={id} className="text-title font-semibold tracking-tight">
         {t(title)}
       </h2>
@@ -120,29 +136,11 @@ function CounterPreview() {
   );
 }
 
-export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(function LandingStory({ onStart }, ref) {
+export function LandingStory({ onStart }: { onStart: () => void }) {
   const { t } = useLanguage();
   return (
-    <div
-      ref={ref}
-      id="about-guru"
-      role="region"
-      aria-label={t("landing.label")}
-      // Focusable so the arrow keys and Page Down scroll it on a desktop.
-      tabIndex={0}
-      className={cn(
-        "relative scroll-mt-4 rounded-2xl border shadow-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-        "lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain",
-        // The built-in background stays still while the story scrolls over it;
-        // the wash keeps the text readable in both themes.
-        "bg-cover bg-center [--wash:0.15] dark:[--wash:0.8]",
-      )}
-      style={{
-        backgroundImage:
-          "linear-gradient(hsl(var(--background) / var(--wash)), hsl(var(--background) / var(--wash))), url(/backgrounds/mist.svg)",
-      }}
-    >
-      <div className="space-y-6 p-4 sm:p-8 lg:p-10">
+    <div id="about-guru" role="region" aria-label={t("landing.label")} className="scroll-mt-4">
+      <div className="space-y-6 pb-10 sm:pb-12 lg:py-10">
         {/* Hero */}
         <header className="flex flex-col gap-8 pb-4 pt-4 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-xl space-y-5">
@@ -162,13 +160,11 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
           <ChevronDown className="h-4 w-4 motion-safe:animate-bounce" aria-hidden />
         </a>
 
-        <div id="landing-features" className="scroll-mt-6">
-          <Region id="landing-features-title" title="landing.featuresTitle" hint="landing.featuresHint">
-            <ItemGrid items={FEATURES} />
-          </Region>
-        </div>
+        <Region section="landing-features" id="landing-features-title" title="landing.featuresTitle" hint="landing.featuresHint">
+          <ItemGrid items={FEATURES} />
+        </Region>
 
-        <Region id="landing-how-title" title="landing.howTitle" hint="landing.howHint">
+        <Region section="landing-how" id="landing-how-title" title="landing.howTitle" hint="landing.howHint">
           <ol className="grid gap-5 md:grid-cols-3">
             {STEPS.map(({ title, text }, index) => (
               <li key={title} className="flex gap-3 md:flex-col">
@@ -184,7 +180,7 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
           </ol>
         </Region>
 
-        <Region id="landing-languages-title" title="landing.languagesTitle" hint="landing.languagesHint">
+        <Region section="landing-languages" id="landing-languages-title" title="landing.languagesTitle" hint="landing.languagesHint">
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-chart-2/15 text-chart-2">
               <Languages className="h-5 w-5" aria-hidden />
@@ -208,11 +204,11 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
           </div>
         </Region>
 
-        <Region id="landing-privacy-title" title="landing.privacyTitle" hint="landing.privacyHint">
+        <Region section="landing-privacy" id="landing-privacy-title" title="landing.privacyTitle" hint="landing.privacyHint">
           <ItemGrid items={PRIVACY} />
         </Region>
 
-        <Region id="landing-phone-title" title="landing.phoneTitle" hint="landing.phoneHint">
+        <Region section="landing-phone" id="landing-phone-title" title="landing.phoneTitle" hint="landing.phoneHint">
           <ItemGrid items={PHONE} columns="md:grid-cols-3" />
           <Link
             to="/install"
@@ -224,7 +220,11 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
         </Region>
 
         {/* Back to the form, now that they've read it. */}
-        <section aria-labelledby="landing-start-title" className="rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8">
+        <section
+          id="landing-start"
+          data-chapter=""
+          aria-labelledby="landing-start-title"
+          className="scroll-mt-6 rounded-2xl bg-band p-6 text-band-foreground shadow-soft sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <HeartHandshake className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
@@ -243,4 +243,4 @@ export const LandingStory = forwardRef<HTMLDivElement, { onStart: () => void }>(
       </div>
     </div>
   );
-});
+}

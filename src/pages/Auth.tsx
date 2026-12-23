@@ -1,12 +1,15 @@
-// The landing page and sign-in together (#131, #203). On a desktop the form
-// stays put on the left and the story of what Guru does scrolls on the right;
-// the page itself never scrolls, and the wheel over the form moves the story.
+// The landing page and sign-in together (#131, #203, #209). On a desktop the
+// left column stays put while the story of what Guru does scrolls on the
+// right. A first-time visitor sees a brief of the story there, with Sign in and
+// Create account; the end of the story, or either button, opens the form.
 // On a phone it's one column: the form, then the story.
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AlertCircle, ChevronDown, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, ChevronDown, Loader2 } from "lucide-react";
 import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { LandingBrief } from "@/components/auth/LandingBrief";
 import { LandingStory } from "@/components/auth/LandingStory";
+import { CHAPTERS, scrollBehavior, useStoryProgress } from "@/components/auth/storyProgress";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@/lib/passwordStrength";
 import { PublicHeader } from "@/components/layout/PublicHeader";
@@ -26,6 +29,37 @@ import { getMyProfile } from "@/services/profileService";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type FormError = { text: TranslationKey; offerSignIn?: boolean };
+
+// Set after a sign-in or sign-up on this device: a returning member gets the
+// form straight away instead of the brief.
+const RETURNING = "guru-returning";
+const isReturning = () => {
+  try {
+    return localStorage.getItem(RETURNING) === "1";
+  } catch {
+    return false;
+  }
+};
+const markReturning = () => {
+  try {
+    localStorage.setItem(RETURNING, "1");
+  } catch {
+    // Private mode: they see the brief next time, nothing worse.
+  }
+};
+
+const DESKTOP = "(min-width: 1024px)";
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia?.(DESKTOP).matches === true);
+  useEffect(() => {
+    const query = window.matchMedia?.(DESKTOP);
+    if (!query) return;
+    const onChange = () => setDesktop(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return desktop;
+}
 
 const Auth = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -47,21 +81,52 @@ const Auth = () => {
   const returnTo = (location.state as { from?: string } | null)?.from ?? "/";
   const { t, language } = useLanguage();
   const { signIn, signUp, signInWithGoogle } = useAuth();
-  const story = useRef<HTMLDivElement>(null);
 
-  // Over the form, the wheel scrolls the story, unless the form itself has
-  // more to show (a short window). Desktop only: on a phone the page scrolls.
-  const forwardWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const column = e.currentTarget;
-    if (!story.current || !window.matchMedia("(min-width: 1024px)").matches) return;
-    if (column.scrollHeight > column.clientHeight + 1) return;
-    story.current.scrollBy({ top: e.deltaY });
+  // The brief or the form in the left column (desktop only; a phone always has
+  // the form). Anyone sent here from a page that needs an account, or who has
+  // signed in on this device before, starts on the form.
+  const isDesktop = useIsDesktop();
+  const [view, setView] = useState<"brief" | "form">(() =>
+    location.state && (location.state as { from?: string }).from ? "form" : isReturning() ? "form" : "brief",
+  );
+  const showBrief = isDesktop && view === "brief";
+  const passed = useStoryProgress(isDesktop);
+  const briefRef = useRef<HTMLDivElement>(null);
+  const lastPassed = useRef(passed);
+
+  const focusEmail = () => setTimeout(() => document.getElementById("email")?.focus({ preventScroll: true }), 0);
+
+  // Scrolling into the last part of the story opens the form. It stays open
+  // when they scroll back up, so nothing typed is lost.
+  useEffect(() => {
+    const reached = passed >= CHAPTERS.length && lastPassed.current < CHAPTERS.length;
+    lastPassed.current = passed;
+    if (!reached || view !== "brief") return;
+    const hadFocus = briefRef.current?.contains(document.activeElement) ?? false;
+    setView("form");
+    if (hadFocus) focusEmail();
+  }, [passed, view]);
+
+  // Sign in or Create account in the brief: skip to the form in that mode,
+  // with the story at its end.
+  const openForm = (mode: "signin" | "signup") => {
+    if ((mode === "signin") !== isLogin) switchMode();
+    setView("form");
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: scrollBehavior() });
+    focusEmail();
+  };
+
+  const backToBrief = () => {
+    setView("brief");
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    setTimeout(() => document.getElementById("brief-title")?.focus({ preventScroll: true }), 0);
   };
 
   // "Create your account" at the end of the story: the form switches to
   // sign-up and the email field takes focus (on a phone, scrolling up to it).
   const startSignUp = () => {
     if (isLogin) switchMode();
+    setView("form");
     setTimeout(() => document.getElementById("email")?.focus(), 0);
   };
 
@@ -112,6 +177,7 @@ const Auth = () => {
     try {
       if (isLogin) {
         await signIn(cleanEmail, password);
+        markReturning();
         setSessionInfo(rememberMe);
         toast({ title: t("auth.welcomeBack") });
         navigate(returnTo, { replace: true });
@@ -119,6 +185,7 @@ const Auth = () => {
         // The backend signs the new account in straight away. When email is set
         // up it also sends a confirmation link, in the language chosen here (#145).
         const user = await signUp(cleanEmail, password, pseudonym.trim() || undefined, language);
+        markReturning();
         setSessionInfo(true);
         toast({
           title: t("auth.accountCreated"),
@@ -154,6 +221,7 @@ const Auth = () => {
     setLoading(true);
     try {
       await signInWithGoogle(credential);
+      markReturning();
       setSessionInfo(rememberMe);
       const profile = await getMyProfile().catch(() => null);
       if (profile && !profile.onboarding_completed) {
@@ -178,221 +246,250 @@ const Auth = () => {
   };
 
   return (
-    <div className="min-h-dvh w-full bg-gradient-calm lg:h-dvh lg:overflow-hidden">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-5 sm:py-6 lg:h-full lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-8">
-        <div onWheel={forwardWheel} className="flex flex-col lg:min-h-0 lg:overflow-y-auto">
+    // One page (#207): the background runs behind everything and stays still,
+    // the page itself scrolls the story, and on a desktop the form column is
+    // sticky, so it stays in view. A short window scrolls the form column first.
+    <div className="relative isolate min-h-dvh w-full">
+      <div
+        aria-hidden
+        className="fixed inset-0 -z-10 bg-gradient-calm bg-cover bg-center [--wash:0.15] dark:[--wash:0.8]"
+        style={{
+          backgroundImage:
+            "linear-gradient(hsl(var(--background) / var(--wash)), hsl(var(--background) / var(--wash))), url(/backgrounds/mist.svg)",
+        }}
+      />
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 lg:grid-cols-[28rem_minmax(0,1fr)] lg:gap-10">
+        <div className="flex flex-col py-5 sm:py-6 lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto">
           <PublicHeader />
 
           <div className="flex flex-1 flex-col items-center justify-center gap-5 py-8 lg:py-6">
-            <section
-              aria-labelledby="auth-title"
-              className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-soft sm:p-8"
-            >
-              <h1 id="auth-title" className="text-title font-semibold tracking-tight">
-                {isLogin ? t("auth.signInTitle") : t("auth.signUpTitle")}
-              </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-                {isLogin ? t("auth.signInHint") : t("auth.signUpHint")}
-              </p>
+            {showBrief ? (
+              <div ref={briefRef} className="contents">
+                <LandingBrief passed={passed} onChoose={openForm} />
+              </div>
+            ) : (
+              <>
+                {isDesktop && (
+                  <button
+                    type="button"
+                    onClick={backToBrief}
+                    className="flex w-full max-w-md items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                    {t("landing.brief.back")}
+                  </button>
+                )}
+                <section
+                  aria-labelledby="auth-title"
+                  className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-soft motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 sm:p-8"
+                >
+                  <h1 id="auth-title" className="text-title font-semibold tracking-tight">
+                    {isLogin ? t("auth.signInTitle") : t("auth.signUpTitle")}
+                  </h1>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                    {isLogin ? t("auth.signInHint") : t("auth.signUpHint")}
+                  </p>
 
-              <GoogleSignIn mode={isLogin ? "signin" : "signup"} onCredential={handleGoogle} />
+                  <GoogleSignIn mode={isLogin ? "signin" : "signup"} onCredential={handleGoogle} />
 
-              <form onSubmit={handleAuth} noValidate className="mt-6 space-y-5">
-                <div className="space-y-2">
-                  <Label htmlFor="email">{t("auth.email")}</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder={t("auth.emailPlaceholder")}
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (emailError) validateEmail(e.target.value);
-                    }}
-                    onBlur={() => {
-                      const trimmed = email.trim();
-                      setEmail(trimmed);
-                      if (trimmed) validateEmail(trimmed);
-                    }}
-                    aria-invalid={!!emailError || undefined}
-                    aria-describedby={emailError ? "email-error" : undefined}
-                    className={emailError ? "border-destructive" : ""}
-                    required
-                  />
-                  {emailError && (
-                    <p id="email-error" className="text-sm text-destructive">
-                      {emailError}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <Label htmlFor="password">{t("auth.password")}</Label>
-                    {isLogin && (
-                      <Link
-                        to="/reset-password"
-                        state={{ email: email.trim() }}
-                        className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {t("auth.forgotPassword")}
-                      </Link>
-                    )}
-                  </div>
-                  <PasswordInput
-                    id="password"
-                    value={password}
-                    onChange={(v) => {
-                      setPassword(v);
-                      if (passwordError) validatePassword(v);
-                    }}
-                    onBlur={() => password && validatePassword(password)}
-                    invalid={!!passwordError}
-                    describedBy={passwordError ? "password-error" : !isLogin ? "password-hint" : undefined}
-                    autoComplete={isLogin ? "current-password" : "new-password"}
-                  />
-                  {passwordError && (
-                    <p id="password-error" className="text-sm text-destructive">
-                      {passwordError}
-                    </p>
-                  )}
-                  {!isLogin && !passwordError && (
-                    <p id="password-hint" className="text-sm text-muted-foreground" aria-live="polite">
-                      {strength ? (
-                        <>
-                          {t("auth.passwordStrengthLabel")}{" "}
-                          <span className={cn("font-medium", strength.color)}>{t(strength.label)}</span>
-                        </>
-                      ) : (
-                        t("auth.passwordHint")
-                      )}
-                    </p>
-                  )}
-                </div>
-
-                {!isLogin && (
-                  <>
+                  <form onSubmit={handleAuth} noValidate className="mt-6 space-y-5">
                     <div className="space-y-2">
-                      <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
-                      <PasswordInput
-                        id="confirmPassword"
-                        value={confirmPassword}
-                        onChange={(v) => {
-                          setConfirmPassword(v);
-                          if (confirmError && v === password) setConfirmError("");
+                      <Label htmlFor="email">{t("auth.email")}</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder={t("auth.emailPlaceholder")}
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          if (emailError) validateEmail(e.target.value);
                         }}
-                        invalid={!!confirmError}
-                        describedBy={confirmError ? "confirm-error" : undefined}
-                        autoComplete="new-password"
+                        onBlur={() => {
+                          const trimmed = email.trim();
+                          setEmail(trimmed);
+                          if (trimmed) validateEmail(trimmed);
+                        }}
+                        aria-invalid={!!emailError || undefined}
+                        aria-describedby={emailError ? "email-error" : undefined}
+                        className={emailError ? "border-destructive" : ""}
+                        required
                       />
-                      {confirmError && (
-                        <p id="confirm-error" className="text-sm text-destructive">
-                          {confirmError}
+                      {emailError && (
+                        <p id="email-error" className="text-sm text-destructive">
+                          {emailError}
                         </p>
                       )}
                     </div>
+
                     <div className="space-y-2">
-                      <Label htmlFor="pseudonym">{t("auth.displayName")}</Label>
-                      <Input
-                        id="pseudonym"
-                        type="text"
-                        autoComplete="nickname"
-                        placeholder={t("auth.displayNamePlaceholder")}
-                        value={pseudonym}
-                        maxLength={100}
-                        onChange={(e) => setPseudonym(e.target.value)}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {isLogin && (
-                  <div className="flex items-center gap-3">
-                    <Checkbox
-                      id="rememberMe"
-                      checked={rememberMe}
-                      onCheckedChange={(checked) => setRememberMe(checked === true)}
-                      className="h-5 w-5 rounded-md"
-                    />
-                    <Label htmlFor="rememberMe" className="cursor-pointer text-sm font-medium">
-                      {t("auth.rememberMe")}
-                    </Label>
-                  </div>
-                )}
-
-                {formError && (
-                  <div
-                    role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
-                    <p>
-                      {t(formError.text)}
-                      {formError.offerSignIn && (
-                        <>
-                          {" "}
-                          <button
-                            type="button"
-                            onClick={switchMode}
-                            className="rounded-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      <div className="flex items-baseline justify-between gap-3">
+                        <Label htmlFor="password">{t("auth.password")}</Label>
+                        {isLogin && (
+                          <Link
+                            to="/reset-password"
+                            state={{ email: email.trim() }}
+                            className="rounded-sm text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                           >
-                            {t("auth.signInInstead")}
-                          </button>
-                        </>
+                            {t("auth.forgotPassword")}
+                          </Link>
+                        )}
+                      </div>
+                      <PasswordInput
+                        id="password"
+                        value={password}
+                        onChange={(v) => {
+                          setPassword(v);
+                          if (passwordError) validatePassword(v);
+                        }}
+                        onBlur={() => password && validatePassword(password)}
+                        invalid={!!passwordError}
+                        describedBy={passwordError ? "password-error" : !isLogin ? "password-hint" : undefined}
+                        autoComplete={isLogin ? "current-password" : "new-password"}
+                      />
+                      {passwordError && (
+                        <p id="password-error" className="text-sm text-destructive">
+                          {passwordError}
+                        </p>
                       )}
-                    </p>
+                      {!isLogin && !passwordError && (
+                        <p id="password-hint" className="text-sm text-muted-foreground" aria-live="polite">
+                          {strength ? (
+                            <>
+                              {t("auth.passwordStrengthLabel")}{" "}
+                              <span className={cn("font-medium", strength.color)}>{t(strength.label)}</span>
+                            </>
+                          ) : (
+                            t("auth.passwordHint")
+                          )}
+                        </p>
+                      )}
+                    </div>
+
+                    {!isLogin && (
+                      <>
+                        <div className="space-y-2">
+                          <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
+                          <PasswordInput
+                            id="confirmPassword"
+                            value={confirmPassword}
+                            onChange={(v) => {
+                              setConfirmPassword(v);
+                              if (confirmError && v === password) setConfirmError("");
+                            }}
+                            invalid={!!confirmError}
+                            describedBy={confirmError ? "confirm-error" : undefined}
+                            autoComplete="new-password"
+                          />
+                          {confirmError && (
+                            <p id="confirm-error" className="text-sm text-destructive">
+                              {confirmError}
+                            </p>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="pseudonym">{t("auth.displayName")}</Label>
+                          <Input
+                            id="pseudonym"
+                            type="text"
+                            autoComplete="nickname"
+                            placeholder={t("auth.displayNamePlaceholder")}
+                            value={pseudonym}
+                            maxLength={100}
+                            onChange={(e) => setPseudonym(e.target.value)}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {isLogin && (
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          id="rememberMe"
+                          checked={rememberMe}
+                          onCheckedChange={(checked) => setRememberMe(checked === true)}
+                          className="h-5 w-5 rounded-md"
+                        />
+                        <Label htmlFor="rememberMe" className="cursor-pointer text-sm font-medium">
+                          {t("auth.rememberMe")}
+                        </Label>
+                      </div>
+                    )}
+
+                    {formError && (
+                      <div
+                        role="alert"
+                        className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm"
+                      >
+                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
+                        <p>
+                          {t(formError.text)}
+                          {formError.offerSignIn && (
+                            <>
+                              {" "}
+                              <button
+                                type="button"
+                                onClick={switchMode}
+                                className="rounded-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                              >
+                                {t("auth.signInInstead")}
+                              </button>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    )}
+
+                    <Button type="submit" className="min-h-11 w-full" disabled={loading}>
+                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
+                      {loading
+                        ? isLogin
+                          ? t("auth.signingIn")
+                          : t("auth.creatingAccount")
+                        : isLogin
+                          ? t("auth.signIn")
+                          : t("auth.signUp")}
+                    </Button>
+                  </form>
+
+                  <div className="mt-5 border-t pt-4 text-center text-sm text-muted-foreground">
+                    {isLogin ? t("auth.noAccount") : t("auth.hasAccount")}{" "}
+                    <button
+                      type="button"
+                      onClick={switchMode}
+                      className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {isLogin ? t("auth.toSignUp") : t("auth.toSignIn")}
+                    </button>
                   </div>
-                )}
+                </section>
 
-                <Button type="submit" className="min-h-11 w-full" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />}
-                  {loading
-                    ? isLogin
-                      ? t("auth.signingIn")
-                      : t("auth.creatingAccount")
-                    : isLogin
-                      ? t("auth.signIn")
-                      : t("auth.signUp")}
-                </Button>
-              </form>
+                <p className="max-w-md text-center text-xs text-muted-foreground">
+                  {t("auth.agreePrefix")}{" "}
+                  <Link to="/terms" className="text-primary hover:underline">
+                    {t("auth.terms")}
+                  </Link>{" "}
+                  {t("auth.and")}{" "}
+                  <Link to="/privacy" className="text-primary hover:underline">
+                    {t("auth.privacy")}
+                  </Link>
+                  .
+                </p>
 
-              <div className="mt-5 border-t pt-4 text-center text-sm text-muted-foreground">
-                {isLogin ? t("auth.noAccount") : t("auth.hasAccount")}{" "}
-                <button
-                  type="button"
-                  onClick={switchMode}
-                  className="rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                {/* On a phone the story is below: say so. */}
+                <a
+                  href="#about-guru"
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
                 >
-                  {isLogin ? t("auth.toSignUp") : t("auth.toSignIn")}
-                </button>
-              </div>
-            </section>
-
-            <p className="max-w-md text-center text-xs text-muted-foreground">
-              {t("auth.agreePrefix")}{" "}
-              <Link to="/terms" className="text-primary hover:underline">
-                {t("auth.terms")}
-              </Link>{" "}
-              {t("auth.and")}{" "}
-              <Link to="/privacy" className="text-primary hover:underline">
-                {t("auth.privacy")}
-              </Link>
-              .
-            </p>
-
-            {/* On a phone the story is below: say so. */}
-            <a
-              href="#about-guru"
-              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
-            >
-              {t("landing.whatIs")}
-              <ChevronDown className="h-4 w-4" aria-hidden />
-            </a>
+                  {t("landing.whatIs")}
+                  <ChevronDown className="h-4 w-4" aria-hidden />
+                </a>
+              </>
+            )}
           </div>
         </div>
 
-        <LandingStory ref={story} onStart={startSignUp} />
+        <LandingStory onStart={startSignUp} />
       </div>
     </div>
   );
