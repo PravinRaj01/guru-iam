@@ -1,0 +1,105 @@
+// Today (MOBILE_PLAN.md §7, the web's Dashboard): a greeting, the days-sober
+// hero, today's plan, and the streak and last mood. Pull down to refresh.
+// Without signal it shows what was saved on the phone and says so.
+import { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+
+import { fill } from "@guru/shared/i18n";
+
+import { AppHeader } from "@/components/app-header";
+import { AppText } from "@/components/app-text";
+import { ErrorState, LoadingState, OfflineNote } from "@/components/states";
+import { useLanguage } from "@/providers/language-provider";
+import { useTheme } from "@/providers/theme-provider";
+import { spacing } from "@/theme";
+
+import { Figures } from "./figures";
+import { Hero } from "./hero";
+import { Plan, type PlanStep } from "./plan";
+import { useToday } from "./use-today";
+
+export function Today() {
+  const { t } = useLanguage();
+  const { colors } = useTheme();
+  const data = useToday();
+  const [refreshing, setRefreshing] = useState(false);
+  const profile = data.profile.data;
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await data.refetchAll();
+    setRefreshing(false);
+  };
+
+  let body;
+  if (!profile) {
+    body = data.profile.isError ? (
+      <ErrorState onRetry={() => void data.profile.refetch()} retrying={data.profile.isFetching} />
+    ) : (
+      <LoadingState />
+    );
+  } else {
+    const hour = new Date().getHours();
+    const greeting = t(
+      hour < 12 ? "dashboard.greeting.morning" : hour < 18 ? "dashboard.greeting.afternoon" : "dashboard.greeting.evening",
+    );
+    const status = data.checkIns.isSuccess
+      ? t(data.checkedInToday ? "dashboard.status.checkedIn" : "dashboard.status.notYet")
+      : null;
+
+    const steps: PlanStep[] = [
+      { id: "check-in", label: t("dashboard.plan.checkIn"), done: data.checkedInToday, open: { route: "/check-in" } },
+      !data.goals || data.goals.active === 0
+        ? { id: "goal", label: t("dashboard.plan.firstGoal"), done: false, open: { web: "/goals" } }
+        : data.goals.next
+          ? { id: "goal", label: fill(t("dashboard.plan.goal"), { title: data.goals.next.title }), done: false, open: { web: "/goals" } }
+          : { id: "goal", label: t("dashboard.plan.goalsDone"), done: true, open: { web: "/goals" } },
+      { id: "coping", label: t("dashboard.plan.coping"), done: data.copedToday, open: { web: "/coping" } },
+    ];
+
+    body = (
+      <>
+        <View style={styles.greeting}>
+          <AppText variant="title" weight="700" accessibilityRole="header">
+            {`${greeting}, ${profile.pseudonym}`}
+          </AppText>
+          <AppText tone="muted">{status ?? t("hint.dashboard")}</AppText>
+        </View>
+        {data.offline ? <OfflineNote /> : null}
+        {profile.sobriety_start_date ? <Hero startDate={profile.sobriety_start_date} /> : null}
+        <Plan steps={steps} loading={data.planLoading} />
+        {data.checkIns.isError && !data.checkIns.data ? (
+          <ErrorState onRetry={() => void data.checkIns.refetch()} retrying={data.checkIns.isFetching} />
+        ) : (
+          <Figures
+            loading={data.checkIns.isPending}
+            streak={data.streakAlive && profile.current_streak ? profile.current_streak : null}
+            best={profile.longest_streak ?? 0}
+            last7={data.last7}
+            mood={data.lastMood}
+          />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <AppHeader />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />
+        }
+      >
+        {body}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  greeting: { gap: spacing.xs },
+});

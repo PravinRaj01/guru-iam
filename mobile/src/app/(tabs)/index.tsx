@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { Today } from "@/screens/today";
 
 export default function TodayTab() {
-  return <SectionPlaceholder id="today" />;
+  return <Today />;
 }
