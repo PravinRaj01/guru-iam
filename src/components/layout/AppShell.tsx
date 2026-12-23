@@ -126,7 +126,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeId = sectionFor(pathname)?.id;
 
   return (
-    <div className="relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-gradient-calm">
+    // data-vaul-drawer-wrapper: the page that steps back while a bottom sheet is open (#198).
+    <div data-vaul-drawer-wrapper="" className="relative flex h-dvh w-full min-w-0 flex-col overflow-hidden bg-gradient-calm">
       <AppBackground />
       <TopBar activeId={activeId} devUnlocked={devUnlocked} />
       <EmailConfirmBanner />
