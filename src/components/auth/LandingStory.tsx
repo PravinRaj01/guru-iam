@@ -226,21 +226,23 @@ export function LandingStory({
 
       <Slide index={1}>
         <SlideHeading index={1} hint="landing.howHint" />
-        <ol className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+        <div className="relative mt-12">
           {/* The thread between the three steps. */}
           <div aria-hidden className="absolute left-6 right-6 top-6 hidden h-0.5 rounded-full bg-linear-to-r from-success via-brand to-chart-2 opacity-50 md:block" />
-          {STEPS.map(({ title, text }, index) => (
-            <li key={title} className="relative flex gap-4 md:flex-col">
-              <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-background text-lg font-bold text-success shadow-soft ring-2 ring-success">
-                {index + 1}
-              </span>
-              <div>
-                <h3 className="text-lg font-semibold leading-snug text-foreground">{t(title)}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(text)}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+          <ol className="relative grid gap-10 md:grid-cols-3 md:gap-8">
+            {STEPS.map(({ title, text }, index) => (
+              <li key={title} className="relative flex gap-4 md:flex-col">
+                <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-background text-lg font-bold text-success shadow-soft ring-2 ring-success">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="text-lg font-semibold leading-snug text-foreground">{t(title)}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{t(text)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </Slide>
 
       <Slide index={2}>

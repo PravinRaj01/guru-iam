@@ -146,7 +146,8 @@ const Auth = () => {
   // way (a short window).
   const forwardWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const story = isDesktop ? storyElement() : null;
-    if (!story || story.contains(e.target as Node)) return;
+    // React events bubble through portals: a wheel inside a dialog is not for the story.
+    if (!story || story.contains(e.target as Node) || !e.currentTarget.contains(e.target as Node)) return;
     const column = (e.target as HTMLElement).closest<HTMLElement>("[data-auth-column]");
     if (column) {
       const canDown = column.scrollTop + column.clientHeight < column.scrollHeight - 1;
