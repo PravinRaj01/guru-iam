@@ -61,6 +61,7 @@ export function saveSession(overrides: Partial<Session> = {}) {
 }
 
 type Reply = { status?: number; body?: unknown } | Error;
+/** Gets the JSON body, or the FormData itself for an upload. */
 type Handler = (body: unknown) => Reply;
 
 /**
@@ -68,12 +69,13 @@ type Handler = (body: unknown) => Reply;
  * fails the test loudly. Returns the mock, to check what was called.
  */
 export function fakeApi(routes: Record<string, Reply | Handler>) {
-  const mock = jest.fn(async (url: string, init?: { method?: string; body?: string }) => {
+  const mock = jest.fn(async (url: string, init?: { method?: string; body?: unknown }) => {
     const path = new URL(url).pathname.replace(/^\/api\/v1/, "");
     const key = `${init?.method ?? "GET"} ${path}`;
     const route = routes[key];
     if (!route) throw new Error(`Unexpected request: ${key}`);
-    const reply = typeof route === "function" ? route(init?.body ? JSON.parse(init.body) : undefined) : route;
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
+    const reply = typeof route === "function" ? route(body) : route;
     if (reply instanceof Error) throw reply;
     const status = reply.status ?? 200;
     return { ok: status < 400, status, text: async () => (reply.body === undefined ? "" : JSON.stringify(reply.body)) };

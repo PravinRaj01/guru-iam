@@ -10,6 +10,7 @@ import { fill } from "@guru/shared/i18n";
 import { AppHeader } from "@/components/app-header";
 import { AppText } from "@/components/app-text";
 import { ErrorState, LoadingState, OfflineNote } from "@/components/states";
+import { recoveryTab } from "@/lib/sections";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { spacing } from "@/theme";
@@ -52,11 +53,11 @@ export function Today() {
     const steps: PlanStep[] = [
       { id: "check-in", label: t("dashboard.plan.checkIn"), done: data.checkedInToday, open: { route: "/check-in" } },
       !data.goals || data.goals.active === 0
-        ? { id: "goal", label: t("dashboard.plan.firstGoal"), done: false, open: { web: "/goals" } }
+        ? { id: "goal", label: t("dashboard.plan.firstGoal"), done: false, open: { route: recoveryTab("goals") } }
         : data.goals.next
-          ? { id: "goal", label: fill(t("dashboard.plan.goal"), { title: data.goals.next.title }), done: false, open: { web: "/goals" } }
-          : { id: "goal", label: t("dashboard.plan.goalsDone"), done: true, open: { web: "/goals" } },
-      { id: "coping", label: t("dashboard.plan.coping"), done: data.copedToday, open: { web: "/coping" } },
+          ? { id: "goal", label: fill(t("dashboard.plan.goal"), { title: data.goals.next.title }), done: false, open: { route: recoveryTab("goals") } }
+          : { id: "goal", label: t("dashboard.plan.goalsDone"), done: true, open: { route: recoveryTab("goals") } },
+      { id: "coping", label: t("dashboard.plan.coping"), done: data.copedToday, open: { route: recoveryTab("coping") } },
     ];
 
     body = (
