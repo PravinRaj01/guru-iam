@@ -6,7 +6,6 @@ keys, that it was issued for our client ID, by Google, hasn't expired, and
 that Google has verified the email. No client secret and no redirect.
 """
 
-import logging
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -29,8 +28,6 @@ _REFETCH_SECONDS = 60
 # valid" (#221). A minute either way is common practice and still refuses old
 # or made-up timestamps; `exp` gets the same allowance.
 _CLOCK_LEEWAY_SECONDS = 60
-
-logger = logging.getLogger(__name__)
 
 _keys: dict[str, Any] = {}
 _fetched_at = 0.0
