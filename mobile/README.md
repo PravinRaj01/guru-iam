@@ -4,6 +4,7 @@ The native Guru app, built with Expo (SDK 58) and React Native. It talks to the 
 
 What it does so far:
 
+- **Recovery (M4):** the Recovery tab has the way into the check-in, then Journal, Goals and Coping as three pages (`/recovery?tab=journal|goals|coping`; the website's `/journal`, `/goals` and `/coping` links open them). The journal writes, edits, deletes, searches and checks an entry's tone, and takes a voice note: the phone records it and the server turns it into text, which is added to the entry. Goals have a day tracker, an add and edit form, and a success tap when one is reached. Coping has box breathing (a Reanimated dot round a square), guided meditations read aloud by the phone, quick strategies and today's affirmation; the screen stays on during breathing and meditations. The journal opens from the phone's saved copy without signal; saving needs a connection.
 - **Notifications (M8):** reminders, weekly reports, milestones and coach check-ins reach the phone as well as the browser. Today asks once, with a reason, before the phone's own prompt; Settings shows whether they're on, sends a test, or opens the phone's settings when they're blocked. Each kind has its own Android channel (Reminders, Milestones, Community, Coach), so one can be muted. A tap opens the matching screen. The bell in the header opens the notification list. Signing out stops pushes to the phone.
 - **Today and Check-in (M3):** Today greets you and shows your days sober (with a live clock and the next milestone), today's plan, your check-in streak and last mood; you can record a relapse there. The check-in is mood, urges and notes in three steps, with a light tap on save. The last data is kept on the phone, so Today opens without signal and says it's offline; saving needs a connection.
 - **Signing in (M2):** a welcome screen, sign in, sign up and forgot password with email, plus Google sign-in on Android through the phone's own account picker; onboarding (what you're recovering from, the start date). The session is kept in SecureStore and the app stays signed in.
@@ -100,7 +101,7 @@ mobile/
     │   ├── notifications.tsx # the list behind the bell
     │   ├── (tabs)/       # the five sections (native bottom tabs)
     │   └── settings.tsx
-    ├── screens/          # screen bodies the routes render
+    ├── screens/          # screen bodies the routes render (recovery/ holds journal, goals and coping)
     ├── components/       # AppText, Button, Card, TextField, FormAlert, Stepper, loading/error/offline states, …
     ├── providers/        # auth, push, theme, language, React Query
     ├── test-utils/       # a fake API and the providers, for tests
@@ -116,5 +117,8 @@ mobile/
 - **Storage** (`src/lib/storage.ts`) is SecureStore with synchronous calls, so the shared API client can read the session without waiting.
 - **Saved data** (`src/lib/query-cache.ts`): React Query's cache is kept in AsyncStorage for up to 7 days, so screens open with the last data. Sign-out removes it. Data screens show `OfflineNote` when what they show came from there because a refresh failed.
 - **Push** (`src/lib/push.ts`, `src/providers/push-provider.tsx`): the token is saved with `POST /push/devices` on every start once allowed, and removed with `DELETE /push/devices/{token}` before sign-out. If the session was already refused, the next account to sign in on the phone takes the token over. A tap opens `appRoute(data.url)` (`src/lib/notification-routes.ts`): the web path every push carries, mapped to the app's screen or the section that will hold it.
-- **Haptics** go through `src/lib/haptics.ts`, which skips them when the system asks for reduced motion.
+- **Haptics** go through `src/lib/haptics.ts` (`tapSaved` for a save, `tapSuccess` for a goal reached), which skips them when the system asks for reduced motion.
+- **Voice notes** (`src/screens/recovery/journal/voice-note.tsx`) record mono AAC at 64 kbit/s with `expo-audio` and stop themselves at 4 minutes, well under the server's 4 MB limit. The file goes to `POST /ai/transcribe` through `transcribeFile` in `@guru/shared` (React Native uploads `{ uri, name, type }`). The recording isn't kept. The microphone, speech and keep-awake modules need a build made after M4.
+- **Meditations** are read by the phone's own text-to-speech (`expo-speech`), in English like the web's. Android can't pause speech, so a meditation plays or stops; long scripts are spoken in pieces under the engine's length limit.
+- **Tests** use React Native's `FormData` (set in `jest.setup.ts`) and Reanimated's Jest resolver (in `package.json`).
 - **Install packages** with `bunx @expo/agent-cli install <package>` so versions match the SDK. Put test and lint tools in `devDependencies`.

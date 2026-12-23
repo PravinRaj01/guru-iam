@@ -8,11 +8,14 @@ describe("appRoute", () => {
     ["/ai-agent?conversation=abc", "/coach"], // a coach check-in
     ["/settings", "/settings"], // the test notification
     ["/settings#reminders", "/settings"],
-    ["/journal", "/recovery"],
     ["/community", "/community"],
     ["/", "/"],
   ])("opens %s at %s", (url, route) => {
     expect(appRoute(url)).toBe(route);
+  });
+
+  it.each(["journal", "goals", "coping"])("opens /%s in its Recovery tab", (tab) => {
+    expect(appRoute(`/${tab}`)).toEqual({ pathname: "/recovery", params: { tab } });
   });
 
   it.each([undefined, null, 42, "", "https://evil.example/check-in", "/nowhere"])(

@@ -1,7 +1,7 @@
 // "Today's plan", the web's dark band (PlanBand): three things to do today,
-// each ticked when done, with how many are left. Check-in opens in the app;
-// goals and coping open on the website until they're built (M4).
-import { router } from "expo-router";
+// each ticked when done, with how many are left. Each opens its screen in the
+// app; a step can still point at the website.
+import { router, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -19,7 +19,7 @@ export interface PlanStep {
   label: string;
   done: boolean;
   /** An app route, or a page on the website. */
-  open: { route: "/check-in" } | { web: string };
+  open: { route: Href } | { web: string };
 }
 
 export function Plan({ steps, loading }: { steps: PlanStep[]; loading: boolean }) {
@@ -52,7 +52,7 @@ export function Plan({ steps, loading }: { steps: PlanStep[]; loading: boolean }
                 accessibilityRole={web ? "link" : "button"}
                 accessibilityLabel={`${step.label}${step.done ? `, ${t("blocks.done")}` : ""}`}
                 accessibilityHint={web ? t("mobile.opensWebsite") : undefined}
-                onPress={() => (web ? void openOnWeb(web) : router.push("/check-in"))}
+                onPress={() => ("web" in step.open ? void openOnWeb(step.open.web) : router.push(step.open.route))}
                 style={({ pressed }) => [
                   styles.step,
                   { backgroundColor: pressed ? "#ffffff1f" : "#ffffff0d", borderColor: "#ffffff1f" },

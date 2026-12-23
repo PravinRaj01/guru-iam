@@ -20,6 +20,7 @@ export function TextField({
   password = false,
   accessory,
   ref,
+  style,
   ...input
 }: TextInputProps & {
   label: string;
@@ -55,7 +56,7 @@ export function TextField({
           secureTextEntry={password && !shown}
           autoCorrect={false}
           {...input}
-          style={[styles.input, { color: colors.foreground }]}
+          style={[styles.input, { color: colors.foreground }, style]}
         />
         {password ? (
           <Pressable

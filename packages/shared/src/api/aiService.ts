@@ -91,6 +91,22 @@ export const transcribeAudio = (recording: Blob) => {
   return apiClient.post<{ text: string }>("/ai/transcribe", form);
 };
 
+/** A recording saved on a phone, as React Native's FormData uploads it. */
+export interface RecordedFile {
+  uri: string;
+  name: string;
+  /** One the server accepts: audio/mp4 for an .m4a recording. */
+  type: string;
+}
+
+/** Speech to text for the app: the same route and limits as `transcribeAudio`. */
+export const transcribeFile = (file: RecordedFile) => {
+  const form = new FormData();
+  // React Native reads the file from `uri`; the DOM types only know Blob.
+  form.append("file", file as unknown as Blob, file.name);
+  return apiClient.post<{ text: string }>("/ai/transcribe", form);
+};
+
 // --- the coach (AI_PLAN.md §6) ----------------------------------------------
 
 export interface CoachMetrics {

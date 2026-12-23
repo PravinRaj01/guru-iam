@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { Recovery } from "@/screens/recovery";
 
 export default function RecoveryTab() {
-  return <SectionPlaceholder id="recovery" />;
+  return <Recovery />;
 }

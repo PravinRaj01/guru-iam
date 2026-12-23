@@ -38,7 +38,7 @@ describe("registerThisPhone", () => {
     expect(await registerThisPhone()).toBe(TOKEN);
 
     const [, init] = api.mock.calls[0];
-    expect(JSON.parse(init!.body!)).toEqual({ token: TOKEN, platform: "ios" }); // jest-expo runs as iOS
+    expect(JSON.parse(String(init!.body))).toEqual({ token: TOKEN, platform: "ios" }); // jest-expo runs as iOS
     expect(await AsyncStorage.getItem("guru.push-token")).toBe(TOKEN);
   });
 

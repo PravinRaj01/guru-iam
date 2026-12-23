@@ -85,7 +85,7 @@ describe("Today", () => {
     expect(await screen.findByText("Check in today to start a streak.")).toBeTruthy();
   });
 
-  it("names the next goal and opens goals on the website", async () => {
+  it("names the next goal and opens Goals in the Recovery tab", async () => {
     fakeApi(
       routes({
         "GET /goals": { body: [{ id: "g1", user_id: "user-1", title: "Walk 20 minutes", completed: false }] },
@@ -93,9 +93,10 @@ describe("Today", () => {
     );
     await renderWithProviders(<Today />);
 
-    const goal = await screen.findByRole("link", { name: "Goal: Walk 20 minutes" });
+    const goal = await screen.findByRole("button", { name: "Goal: Walk 20 minutes" });
     await fireEvent.press(goal);
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://guru-iam.vercel.app/goals");
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/recovery", params: { tab: "goals" } });
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
   it("shows what was saved on the phone, and says so, when offline", async () => {
