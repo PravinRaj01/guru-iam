@@ -21,7 +21,9 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
+import type { TranslationKey } from "@/i18n";
 import {
   answerIntervention,
   proactiveCheck,
@@ -36,16 +38,14 @@ type Answer = Parameters<typeof answerIntervention>[1];
 
 const DISMISSED_KEY = "dismissed_intervention_id";
 
-// Each button is named for what happens when it's pressed.
-const ACTIONS: Record<
-  InterventionAction,
-  { label: string; icon: LucideIcon; variant: "default" | "outline" | "secondary" }
-> = {
-  talk_to_coach: { label: "Talk to your coach", icon: MessageCircle, variant: "default" },
-  try_coping_tool: { label: "Open coping tools", icon: Heart, variant: "secondary" },
-  try_meditation: { label: "Try a meditation", icon: Wind, variant: "secondary" },
-  do_check_in: { label: "Do a quick check-in", icon: ClipboardCheck, variant: "outline" },
-  write_journal: { label: "Write in your journal", icon: BookOpen, variant: "outline" },
+// Each button is named for what happens when it's pressed. Talking to the
+// coach is the main action; the rest share one quieter style (#193).
+const ACTIONS: Record<InterventionAction, { label: TranslationKey; icon: LucideIcon; variant: "default" | "outline" }> = {
+  talk_to_coach: { label: "proactive.action.talk", icon: MessageCircle, variant: "default" },
+  try_coping_tool: { label: "proactive.action.coping", icon: Heart, variant: "outline" },
+  try_meditation: { label: "proactive.action.meditation", icon: Wind, variant: "outline" },
+  do_check_in: { label: "proactive.action.checkIn", icon: ClipboardCheck, variant: "outline" },
+  write_journal: { label: "proactive.action.journal", icon: BookOpen, variant: "outline" },
 };
 
 /**
@@ -60,6 +60,7 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
   );
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { t } = useLanguage();
 
   const { data } = useQuery({
     queryKey: ["proactive-check"],
@@ -115,10 +116,8 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
   const handleFeedback = (wasHelpful: boolean) => {
     close({ action_taken: "feedback_only", was_helpful: wasHelpful });
     toast({
-      title: wasHelpful ? "Glad it helped" : "Thanks for telling us",
-      description: wasHelpful
-        ? "Keep going. The coach is here whenever you need it."
-        : "The coach will use this to do better next time.",
+      title: t(wasHelpful ? "proactive.thanksYes" : "proactive.thanksNo"),
+      description: t(wasHelpful ? "proactive.thanksYesDesc" : "proactive.thanksNoDesc"),
     });
   };
 
@@ -126,32 +125,44 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent hideClose className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent
+        hideClose
+        className="max-h-[90dvh] overflow-y-auto outline-hidden sm:max-w-md"
+        // Focus the panel, not the close button, so it doesn't open with a ring on ×.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
         {/* Its own close button, labelled "Close for now": closing doesn't dismiss the check-in. */}
         <DialogClose asChild>
           <Button
             variant="ghost"
             size="icon"
             className="absolute right-3 top-3 h-8 w-8"
-            aria-label="Close for now"
+            aria-label={t("proactive.closeForNow")}
           >
             <X className="h-4 w-4" aria-hidden />
           </Button>
         </DialogClose>
-        <DialogHeader className="pr-8 text-left">
-          <DialogTitle className="flex items-center gap-2">
-            <Heart className="h-5 w-5 text-primary" aria-hidden />
-            Your recovery coach
+        {/* One type scale (#193): title, then the message at body size with
+            room between lines, then smaller muted hints. */}
+        <DialogHeader className="space-y-3 pr-8 text-left">
+          <DialogTitle className="flex items-center gap-2.5 leading-snug">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+              <Heart className="h-4 w-4 text-primary" aria-hidden />
+            </span>
+            {t("proactive.title")}
           </DialogTitle>
-          <DialogDescription className="whitespace-pre-line pt-2 text-base text-foreground">
-            {intervention?.message || "I noticed you might need some support. How can I help?"}
+          <DialogDescription className="whitespace-pre-line text-[0.9375rem] leading-relaxed text-foreground">
+            {intervention?.message || t("proactive.fallback")}
           </DialogDescription>
         </DialogHeader>
 
         {actions.length > 0 && (
-          <section aria-labelledby="proactive-actions" className="mt-2 space-y-3">
-            <p id="proactive-actions" className="text-sm text-foreground/80">
-              Pick one to start now, or close this if you're fine for the moment.
+          <section aria-labelledby="proactive-actions" className="space-y-3">
+            <p id="proactive-actions" className="text-sm leading-snug text-muted-foreground">
+              {t("proactive.pickOne")}
             </p>
             <div className="flex flex-col gap-2">
               {actions.map((action) => {
@@ -160,11 +171,11 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
                   <Button
                     key={action}
                     variant={variant}
-                    className="w-full justify-start gap-2"
+                    className="h-auto min-h-10 w-full justify-start gap-2 whitespace-normal py-2 text-left"
                     onClick={() => handleAction(action)}
                   >
-                    <Icon className="h-4 w-4" aria-hidden />
-                    {label}
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden />
+                    {t(label)}
                   </Button>
                 );
               })}
@@ -172,13 +183,13 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
           </section>
         )}
 
-        <div className="mt-4 flex items-center justify-between border-t pt-4">
-          <span className="text-sm text-foreground/80">Was this check-in helpful?</span>
+        <div className="flex items-center justify-between gap-3 border-t pt-4">
+          <span className="text-sm text-muted-foreground">{t("proactive.helpful")}</span>
           <div className="flex gap-2">
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Yes, it helped"
+              aria-label={t("proactive.helpedYes")}
               onClick={() => handleFeedback(true)}
             >
               <ThumbsUp className="h-4 w-4" aria-hidden />
@@ -186,7 +197,7 @@ export function ProactiveIntervention({ onOpenChat }: ProactiveInterventionProps
             <Button
               variant="ghost"
               size="sm"
-              aria-label="No, it didn't help"
+              aria-label={t("proactive.helpedNo")}
               onClick={() => handleFeedback(false)}
             >
               <ThumbsDown className="h-4 w-4" aria-hidden />
