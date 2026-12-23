@@ -1,23 +1,17 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 
-import { LanguageProvider } from "@/providers/language-provider";
-import { ThemeProvider } from "@/providers/theme-provider";
 import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { renderWithProviders } from "@/test-utils";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
 const openBrowser = WebBrowser.openBrowserAsync as jest.Mock;
 
 async function renderSection() {
-  return await render(
-    <LanguageProvider>
-      <ThemeProvider>
-        <SectionPlaceholder id="recovery" />
-      </ThemeProvider>
-    </LanguageProvider>,
-  );
+  // The header (with the notifications bell) needs the app's providers.
+  return await renderWithProviders(<SectionPlaceholder id="recovery" />);
 }
 
 describe("SectionPlaceholder", () => {
