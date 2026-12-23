@@ -28,6 +28,13 @@ function RootStack() {
   }, [status]);
 
   if (status === "loading") return null;
+  // A screen opened over the tabs: a plain header with the back button.
+  const pageHeader = {
+    headerShown: true,
+    headerStyle: { backgroundColor: colors.background },
+    headerTintColor: colors.foreground,
+    headerShadowVisible: false,
+  };
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -40,16 +47,9 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={status === "signedIn"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen
-            name="settings"
-            options={{
-              headerShown: true,
-              title: t("settings.title"),
-              headerStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.foreground,
-              headerShadowVisible: false,
-            }}
-          />
+          <Stack.Screen name="settings" options={{ ...pageHeader, title: t("settings.title") }} />
+          {/* Outside the tabs, so Today, Recovery and a reminder can all open it, and Back returns there. */}
+          <Stack.Screen name="check-in" options={{ ...pageHeader, title: t("checkIn.title") }} />
         </Stack.Protected>
       </Stack>
     </>

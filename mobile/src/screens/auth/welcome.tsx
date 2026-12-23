@@ -15,7 +15,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { spacing, type Palette } from "@/theme";
 
-import { AuthFrame } from "./auth-frame";
+import { FormFrame } from "@/components/form-frame";
 import { LegalNote } from "./legal-note";
 
 const POINTS: { text: TranslationKey; sf: SFSymbol; md: AndroidSymbol; tone: keyof Palette }[] = [
@@ -28,7 +28,7 @@ export function Welcome() {
   const { t } = useLanguage();
   const { colors } = useTheme();
   return (
-    <AuthFrame centered>
+    <FormFrame centered>
       <View style={styles.hero}>
         <Image
           source={require("@/assets/images/logo.webp")}
@@ -60,7 +60,7 @@ export function Welcome() {
         <Button label={t("auth.toSignIn")} variant="outline" onPress={() => router.push("/sign-in")} />
       </View>
       <LegalNote />
-    </AuthFrame>
+    </FormFrame>
   );
 }
 

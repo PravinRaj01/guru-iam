@@ -9,6 +9,8 @@ export type SectionId = "today" | "recovery" | "progress" | "coach" | "community
 export interface SectionPage {
   labelKey: TranslationKey;
   webPath: string;
+  /** Set once the app has the page itself; it opens there instead of the website. */
+  route?: "/check-in";
 }
 
 export interface Section {
@@ -30,7 +32,7 @@ export const SECTIONS: Section[] = [
     labelKey: "nav.recovery",
     icon: { sf: "heart.fill", md: "favorite" },
     pages: [
-      { labelKey: "nav.checkIn", webPath: "/check-in" },
+      { labelKey: "nav.checkIn", webPath: "/check-in", route: "/check-in" },
       { labelKey: "nav.journal", webPath: "/journal" },
       { labelKey: "nav.goals", webPath: "/goals" },
       { labelKey: "nav.copingTools", webPath: "/coping" },

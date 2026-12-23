@@ -17,7 +17,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
 import type { TranslationKey } from "@guru/shared/i18n";
 
-import { AuthFrame } from "./auth-frame";
+import { FormFrame } from "@/components/form-frame";
 
 export function ForgotPassword() {
   const { t } = useLanguage();
@@ -50,19 +50,19 @@ export function ForgotPassword() {
 
   if (sentTo) {
     return (
-      <AuthFrame>
+      <FormFrame>
         <Card title={t("reset.sentTitle")} hint={fill(t("reset.sentHint"), { email: sentTo })}>
           <View style={styles.fields}>
             <Button label={t("reset.backToSignIn")} onPress={() => router.back()} />
             <Button label={t("reset.tryAgain")} variant="outline" onPress={() => setSentTo(null)} />
           </View>
         </Card>
-      </AuthFrame>
+      </FormFrame>
     );
   }
 
   return (
-    <AuthFrame>
+    <FormFrame>
       <Card title={t("reset.askTitle")} hint={t("reset.askHint")}>
         <View style={styles.fields}>
           <TextField
@@ -82,7 +82,7 @@ export function ForgotPassword() {
           <Button label={t(loading ? "reset.sending" : "reset.send")} loading={loading} onPress={submit} />
         </View>
       </Card>
-    </AuthFrame>
+    </FormFrame>
   );
 }
 

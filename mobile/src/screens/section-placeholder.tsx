@@ -1,14 +1,15 @@
 // What each tab shows until its part is built (M3–M7): the section's name,
-// the pages coming to it, each opening on the website meanwhile.
+// the pages coming to it, each opening on the website meanwhile (or in the
+// app, once a page is built there).
+import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import * as WebBrowser from "expo-web-browser";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppHeader } from "@/components/app-header";
 import { AppText } from "@/components/app-text";
 import { Card } from "@/components/card";
-import { WEB_URL } from "@/lib/api";
 import { section, type SectionId } from "@/lib/sections";
+import { openOnWeb } from "@/lib/web";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { MIN_TOUCH, radius, spacing } from "@/theme";
@@ -17,7 +18,6 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
   const { t } = useLanguage();
   const { colors } = useTheme();
   const { labelKey, pages } = section(id);
-  const openOnWeb = (path: string) => WebBrowser.openBrowserAsync(new URL(path, WEB_URL).toString());
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
@@ -31,9 +31,10 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
             {pages.map((page) => (
               <Pressable
                 key={page.webPath}
-                accessibilityRole="link"
+                accessibilityRole={page.route ? "button" : "link"}
                 accessibilityLabel={t(page.labelKey)}
-                onPress={() => openOnWeb(page.webPath)}
+                accessibilityHint={page.route ? undefined : t("mobile.opensWebsite")}
+                onPress={() => (page.route ? router.push(page.route) : void openOnWeb(page.webPath))}
                 style={({ pressed }) => [
                   styles.page,
                   { borderColor: colors.border, backgroundColor: pressed ? colors.muted : "transparent" },
@@ -42,7 +43,11 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
                 <View style={[styles.dot, { backgroundColor: colors.brand }]} />
                 <AppText style={styles.pageLabel}>{t(page.labelKey)}</AppText>
                 <SymbolView
-                  name={{ ios: "arrow.up.right.square", android: "open_in_new", web: "open_in_new" }}
+                  name={
+                    page.route
+                      ? { ios: "chevron.right", android: "chevron_right", web: "chevron_right" }
+                      : { ios: "arrow.up.right.square", android: "open_in_new", web: "open_in_new" }
+                  }
                   size={18}
                   tintColor={colors["muted-foreground"]}
                 />
@@ -51,7 +56,7 @@ export function SectionPlaceholder({ id }: { id: SectionId }) {
           </View>
           <Pressable
             accessibilityRole="link"
-            onPress={() => openOnWeb(pages[0].webPath)}
+            onPress={() => void openOnWeb((pages.find((p) => !p.route) ?? pages[0]).webPath)}
             style={({ pressed }) => [styles.button, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]}
           >
             <AppText weight="600" style={{ color: colors["primary-foreground"] }}>

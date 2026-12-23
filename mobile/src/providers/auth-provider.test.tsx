@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 
 import { SESSION_STORAGE_KEY } from "@guru/shared/api/client";
@@ -73,5 +74,17 @@ describe("AuthProvider", () => {
     expect(result.current.status).toBe("signedOut");
     expect(deviceStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
     expect(api).toHaveBeenCalledWith(expect.stringContaining("/auth/logout"), expect.objectContaining({ method: "POST" }));
+  });
+
+  it("removes the data saved on the phone when signing out", async () => {
+    await AsyncStorage.setItem("guru.query-cache", "{\"clientState\":{}}");
+    saveSession();
+    fakeApi({ "GET /profiles/me": { body: profile() }, "POST /auth/logout": { status: 204 } });
+    const { result } = await renderAuth();
+    await waitFor(() => expect(result.current.status).toBe("signedIn"));
+
+    await act(() => result.current.signOut());
+
+    expect(await AsyncStorage.getItem("guru.query-cache")).toBeNull();
   });
 });

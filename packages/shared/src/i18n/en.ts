@@ -1346,6 +1346,9 @@ export const en = {
   "mobile.placeholder.title": "On its way to the app",
   "mobile.placeholder.hint": "These pages are being built for the app. Until then, you can use them on the website with the same account.",
   "mobile.placeholder.openWeb": "Open the website",
+  "mobile.offlineData": "You're offline. This is what was saved on this phone.",
+  "mobile.needsConnection": "Saving needs a connection. Check it and try again.",
+  "mobile.opensWebsite": "Opens the website",
 } as const;
 
 export type TranslationKey = keyof typeof en;

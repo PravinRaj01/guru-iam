@@ -284,9 +284,10 @@ app/
 │   ├── reset-password.tsx    # opened by the email link (B3)
 │   └── confirm-email.tsx     # opened by the email link (B3)
 ├── onboarding.tsx            # the same 2 questions as the web
+├── check-in.tsx              # over the tabs: opened from Today, Recovery and reminders (M3)
 ├── (tabs)/                   # 5 sections, bottom tab bar
 │   ├── index.tsx             # Today
-│   ├── recovery/             # Check-in, Journal, Goals, Coping (top tabs)
+│   ├── recovery/             # Journal, Goals, Coping (top tabs), with a way into Check-in
 │   ├── progress/             # Progress, Achievements, Health (top tabs)
 │   ├── coach/                # chat; conversations list in a sheet
 │   └── community/            # feed; post/[id] for comments
@@ -301,7 +302,7 @@ app/
 | `/auth` | `(auth)/welcome`, `sign-in`, `sign-up` | The long landing story becomes a 3-point welcome. The store listing tells the story. |
 | `/onboarding` | `onboarding` | same questions and API |
 | `/` | `(tabs)/index` | hero day counter, today's check-in, goal and coping cards |
-| `/check-in` | `recovery/check-in` | mood, urges and sleep with native sliders and haptics |
+| `/check-in` | `check-in` | mood, urges and notes, a native slider and a haptic on save; outside the tabs so Back returns to whoever opened it |
 | `/journal` | `recovery/journal` | voice entry with `expo-audio` → `POST /ai/transcribe` |
 | `/goals` | `recovery/goals` | |
 | `/coping` | `recovery/coping` | breathing animation with Reanimated; meditations |
