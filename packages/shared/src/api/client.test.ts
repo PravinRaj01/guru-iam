@@ -1,7 +1,15 @@
 // The shared client set up the way the phone app will set it up (MOBILE_PLAN.md
 // §5): its own storage and lock, no localStorage, no navigator.locks.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiClient, configureApi, getStoredSession, onSessionChange, saveSession, type SessionStorage } from "./client";
+import {
+  apiClient,
+  configureApi,
+  getStoredSession,
+  onSessionChange,
+  saveSession,
+  type ApiConfig,
+  type SessionStorage,
+} from "./client";
 
 const memoryStorage = (): SessionStorage & { data: Map<string, string> } => {
   const data = new Map<string, string>();
@@ -22,7 +30,7 @@ const session = (userId: string, expiresIn = 900) => ({
 });
 
 const reply = (status: number, body?: unknown) =>
-  vi.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status }));
+  vi.fn(async (_url: string, _init?: RequestInit) => new Response(body === undefined ? null : JSON.stringify(body), { status }));
 
 let storage: ReturnType<typeof memoryStorage>;
 
@@ -50,8 +58,8 @@ describe("shared API client with app storage", () => {
   });
 
   it("renews an expiring token inside the lock it was given", async () => {
-    const lock = vi.fn(<T,>(_name: string, fn: () => Promise<T>) => fn());
-    configureApi({ baseUrl: "https://api.example/api/v1", storage, lock });
+    const lock = vi.fn((_name: string, fn: () => Promise<unknown>) => fn());
+    configureApi({ baseUrl: "https://api.example/api/v1", storage, lock: lock as ApiConfig["lock"] });
     saveSession(session("a", 5));
     const fetchMock = vi.fn(async (url: string) =>
       url.endsWith("/auth/refresh")
