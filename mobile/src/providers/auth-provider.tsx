@@ -10,6 +10,8 @@ import * as authService from "@guru/shared/api/authService";
 import { getStoredSession, getValidSession, onSessionChange, type AuthUser, type Session } from "@guru/shared/api/client";
 import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
 
+import { forgetGoogleAccount, getGoogleIdToken } from "@/lib/google-sign-in";
+
 /** The React Query key for the signed-in member's profile. */
 export const PROFILE_KEY = ["profile", "me"] as const;
 
@@ -26,6 +28,8 @@ interface AuthValue {
   user: AuthUser | null;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, pseudonym: string | undefined, language: string) => Promise<AuthUser>;
+  /** Signs in (or up) with a Google account on the phone. False when the person closed Google's dialog. */
+  signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   /** Onboarding saved: into the app. */
   finishOnboarding: (profile: Profile) => void;
@@ -90,8 +94,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return created.user;
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    const idToken = await getGoogleIdToken();
+    if (!idToken) return false;
+    await authService.signInWithGoogle(idToken);
+    await pending.current;
+    return true;
+  }, []);
+
   const signOut = useCallback(async () => {
-    await authService.signOut();
+    await Promise.all([authService.signOut(), forgetGoogleAccount()]);
     await pending.current;
   }, []);
 
@@ -104,8 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ status, user: session?.user ?? null, signIn, signUp, signOut, finishOnboarding }),
-    [status, session, signIn, signUp, signOut, finishOnboarding],
+    () => ({ status, user: session?.user ?? null, signIn, signUp, signInWithGoogle, signOut, finishOnboarding }),
+    [status, session, signIn, signUp, signInWithGoogle, signOut, finishOnboarding],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,5 +1,7 @@
 // The web's Button: primary (filled), outline and ghost, at least 44 pt tall.
 // While loading it shows a spinner, is read out as busy and ignores presses.
+// An optional icon sits before the label (the Google mark, for example).
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 
 import { AppText } from "@/components/app-text";
@@ -15,6 +17,7 @@ export function Button({
   loading = false,
   disabled = false,
   accessibilityHint,
+  icon,
   style,
 }: {
   label: string;
@@ -23,6 +26,7 @@ export function Button({
   loading?: boolean;
   disabled?: boolean;
   accessibilityHint?: string;
+  icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
@@ -45,7 +49,7 @@ export function Button({
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={text} /> : null}
+      {loading ? <ActivityIndicator color={text} /> : icon}
       <AppText weight="600" style={{ color: text }}>
         {label}
       </AppText>
