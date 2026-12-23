@@ -378,6 +378,8 @@ const ChatbotFullView = ({
           <div className="flex gap-2">
             <div className="flex-1 relative">
               <textarea
+                // In the phone sheet (#198) a swipe here scrolls or selects text, never closes the chat.
+                data-vaul-no-drag=""
                 ref={inputRef}
                 value={input}
                 onChange={(e) => onInputChange(e.target.value)}
