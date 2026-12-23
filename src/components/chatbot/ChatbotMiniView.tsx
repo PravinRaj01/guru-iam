@@ -10,6 +10,7 @@ import StorageImage from "@/components/StorageImage";
 import { Bot, Sparkles } from "lucide-react";
 import { CardHeader, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useRefocusAfter } from "@/hooks/useRefocusAfter";
 
 interface ChatbotMiniViewProps {
   messages: ChatRow[];
@@ -37,6 +38,8 @@ const ChatbotMiniView = ({
   const { t } = useLanguage();
   const displayMessages = messages || [];
   const endRef = useRef<HTMLDivElement>(null);
+  // Back in the box once the reply is in, as on the coach page (#192).
+  const inputRef = useRefocusAfter(streaming);
 
   // Keep the newest message in view, as the larger chat views do.
   useEffect(() => {
@@ -175,6 +178,7 @@ const ChatbotMiniView = ({
             className="flex gap-2"
           >
             <textarea
+              ref={inputRef}
               value={input}
               onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={(e) => {

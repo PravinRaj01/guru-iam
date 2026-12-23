@@ -15,6 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useVoiceRecording } from "@/hooks/useVoiceRecording";
 import { useVoiceDestination } from "@/hooks/useAiModel";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useRefocusAfter } from "@/hooks/useRefocusAfter";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -88,6 +89,8 @@ const ChatbotFullView = ({
   };
   
   const { isRecording, isProcessing, startRecording, stopRecording } = useVoiceRecording(handleTranscription);
+  // Back in the box after a reply or a voice note, as on the coach page (#192).
+  const inputRef = useRefocusAfter(streaming || isRecording || isProcessing);
   const voice = useVoiceDestination();
   const voiceNotice = voice.notice ? t(voice.notice) : "";
 
@@ -375,6 +378,7 @@ const ChatbotFullView = ({
           <div className="flex gap-2">
             <div className="flex-1 relative">
               <textarea
+                ref={inputRef}
                 value={input}
                 onChange={(e) => onInputChange(e.target.value)}
                 onKeyDown={(e) => {
