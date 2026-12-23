@@ -35,7 +35,7 @@ from app.models.ai import UserAIModel
 from app.models.chat import ChatMessage, Conversation
 from app.models.notifications import Notification, PushSubscription
 from app.models.profile import Profile
-from app.services import llm_gateway, push, tracing
+from app.services import llm_gateway, push, push_text, tracing
 from app.services.ai import observability, own_model, proactive
 from app.services.ai.own_model import OwnModelError
 from app.services.llm_gateway import AIError, Completion, OwnModel
@@ -78,12 +78,13 @@ class Report:
     failed: int = 0
 
 
-def _title(assessment: proactive.Assessment) -> str:
+def _title(assessment: proactive.Assessment, lang: str = "en") -> str:
+    titles = push_text.COACH_TITLE[push_text.language(lang)]
     if assessment.critical:
-        return "💙 We're Here for You"
+        return titles["critical"]
     if assessment.score >= 0.6:
-        return "💙 Recovery Check-in"
-    return "💙 Thinking of You"
+        return titles["high"]
+    return titles["low"]
 
 
 def preview(text: str) -> str:
@@ -232,7 +233,7 @@ async def _save(db: AsyncSession, c: Candidate, now: datetime) -> Saved | None:
         )
     )
     message = push.notification(
-        _title(c.assessment),
+        _title(c.assessment, c.profile.preferred_language),
         preview(c.text),
         f"/ai-agent?conversation={conversation.id}",
         {
@@ -242,6 +243,7 @@ async def _save(db: AsyncSession, c: Candidate, now: datetime) -> Saved | None:
             "risk_score": c.assessment.score,
             "is_critical": c.assessment.critical,
         },
+        lang=push_text.language(c.profile.preferred_language),
     )
     await db.commit()
     return Saved(c, message)
