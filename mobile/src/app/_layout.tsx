@@ -61,6 +61,14 @@ function RootStack() {
           <Stack.Screen name="notifications" options={{ ...pageHeader, title: t("notifications.title") }} />
           <Stack.Screen name="chats" options={sheet([0.6, 1])} />
           <Stack.Screen name="crisis-help" options={sheet([0.7, 1])} />
+          <Stack.Screen
+            name="level-up"
+            options={{
+              presentation: "fullScreenModal",
+              animation: "fade",
+              contentStyle: { backgroundColor: colors.background },
+            }}
+          />
         </Stack.Protected>
       </Stack>
     </>
