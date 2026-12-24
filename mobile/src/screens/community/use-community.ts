@@ -20,6 +20,8 @@ import {
 } from "@guru/shared/api/communityService";
 import type { TranslationKey } from "@guru/shared/i18n";
 
+import { isNetworkError } from "@/lib/problem";
+
 type T = (key: TranslationKey) => string;
 
 export type Feed = "latest" | "most-supported" | "week" | "my-posts";
@@ -114,5 +116,5 @@ export function refusal(
   if (error instanceof ApiError && error.status === 422)
     return { title: t("community.notAllowed"), body: error.message || t("auth.somethingWrong") };
   if (error instanceof ApiError) return { title: t(failed), body: error.message || t("auth.somethingWrong") };
-  return { title: t(failed), body: t("mobile.needsConnection") };
+  return { title: t(failed), body: t(isNetworkError(error) ? "mobile.needsConnection" : "auth.somethingWrong") };
 }

@@ -14,6 +14,7 @@ import {
 } from "@guru/shared/api/profileService";
 import type { TranslationKey } from "@guru/shared/i18n";
 
+import { isNetworkError } from "@/lib/problem";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 
 export interface SaveInput {
@@ -46,5 +47,5 @@ export const prefsOf = (profile: Profile) => (profile.notification_preferences ?
 /** What to say when a save fails: the server's reason, or that it needs a connection. */
 export function saveProblem(error: unknown, t: (key: TranslationKey) => string): string {
   if (error instanceof ApiError) return error.message || t("settings.saveFailed");
-  return t("mobile.needsConnection");
+  return t(isNetworkError(error) ? "mobile.needsConnection" : "settings.saveFailed");
 }
