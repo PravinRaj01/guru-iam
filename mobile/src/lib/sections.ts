@@ -32,8 +32,8 @@ export type RecoveryTab = (typeof RECOVERY_TABS)[number];
 /** The Recovery tab opened on one of its pages. */
 export const recoveryTab = (tab: RecoveryTab): Href => ({ pathname: "/recovery", params: { tab } });
 
-/** The pages inside the Progress tab (M6); Health joins them in M10. */
-export const PROGRESS_TABS = ["progress", "achievements"] as const;
+/** The pages inside the Progress tab: M6's two, and Health (M10). */
+export const PROGRESS_TABS = ["progress", "achievements", "health"] as const;
 export type ProgressTab = (typeof PROGRESS_TABS)[number];
 
 /** The Progress tab opened on one of its pages. */
@@ -67,7 +67,7 @@ export const SECTIONS: Section[] = [
     pages: [
       { labelKey: "nav.progress", webPath: "/progress", route: progressTab("progress") },
       { labelKey: "nav.achievements", webPath: "/achievements", route: progressTab("achievements") },
-      { labelKey: "nav.wearables", webPath: "/wearables" },
+      { labelKey: "nav.wearables", webPath: "/wearables", route: progressTab("health") },
     ],
   },
   {

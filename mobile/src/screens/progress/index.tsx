@@ -1,7 +1,8 @@
 // The Progress tab (MOBILE_PLAN.md §7): Progress and Achievements as two pages,
 // picked with ?tab= (so the website's /progress and /achievements links, and
 // the weekly report and milestone pushes, open the right one). Pull down to
-// refresh. Health (Health Connect) joins them in M10.
+// refresh. Health (Health Connect and the website's Google Health) is the
+// third page (#249); the website's /wearables links open it.
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -18,9 +19,20 @@ import { useTheme } from "@/providers/theme-provider";
 import { spacing } from "@/theme";
 
 import { Achievements } from "./achievements";
+import { Health } from "./health";
 import { Overview } from "./overview";
 
-const LABELS: Record<ProgressTab, TranslationKey> = { progress: "nav.progress", achievements: "nav.achievements" };
+const LABELS: Record<ProgressTab, TranslationKey> = {
+  progress: "nav.progress",
+  achievements: "nav.achievements",
+  health: "mobile.health.tab",
+};
+
+const HEADINGS: Record<ProgressTab, { title: TranslationKey; hint: TranslationKey }> = {
+  progress: { title: "progress.title", hint: "hint.progress" },
+  achievements: { title: "achievements.title", hint: "hint.achievements" },
+  health: { title: "mobile.health.title", hint: "mobile.health.hint" },
+};
 
 const asTab = (value: unknown): ProgressTab =>
   PROGRESS_TABS.includes(value as ProgressTab) ? (value as ProgressTab) : "progress";
@@ -57,9 +69,9 @@ export function Progress() {
       >
         <View style={styles.heading}>
           <AppText variant="title" weight="700" accessibilityRole="header">
-            {t(tab === "progress" ? "progress.title" : "achievements.title")}
+            {t(HEADINGS[tab].title)}
           </AppText>
-          <AppText tone="muted">{t(tab === "progress" ? "hint.progress" : "hint.achievements")}</AppText>
+          <AppText tone="muted">{t(HEADINGS[tab].hint)}</AppText>
         </View>
         <Segmented
           label={t("mobile.progress.tabs")}
@@ -67,7 +79,7 @@ export function Progress() {
           value={tab}
           onChange={choose}
         />
-        {tab === "progress" ? <Overview /> : <Achievements />}
+        {tab === "progress" ? <Overview /> : tab === "achievements" ? <Achievements /> : <Health />}
       </ScrollView>
     </View>
   );

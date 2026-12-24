@@ -5,7 +5,7 @@ describe("appRoute", () => {
     ["/check-in", "/check-in"], // the daily reminder: the app has it
     ["/progress", { pathname: "/progress", params: { tab: "progress" } }], // the weekly report
     ["/achievements", { pathname: "/progress", params: { tab: "achievements" } }], // milestones
-    ["/wearables", "/progress"], // its section until Health comes (M10)
+    ["/wearables", { pathname: "/progress", params: { tab: "health" } }], // Health (M10)
     ["/ai-agent", "/coach"],
     ["/settings", "/settings"], // the test notification
     ["/settings#reminders", { pathname: "/settings/[section]", params: { section: "reminders" } }],

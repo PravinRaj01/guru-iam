@@ -2,7 +2,6 @@ import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/re
 import { subDays } from "date-fns";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 
 import { dateLocales } from "@guru/shared/i18n";
 
@@ -130,13 +129,13 @@ describe("Progress page", () => {
     expect(screen.getByRole("button", { name: "Show as charts" })).toBeTruthy();
   });
 
-  it("points to the website for health readings until the app reads them", async () => {
+  it("opens the Health page when there are no health readings yet", async () => {
     fakeApi(routes());
     await renderWithProviders(<Progress />);
 
-    await fireEvent.press(await screen.findByRole("button", { name: "Open Wearables" }));
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect your health data" }));
 
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith("https://guru-iam.vercel.app/wearables");
+    expect(router.setParams).toHaveBeenCalledWith({ tab: "health" });
   });
 
   it("charts health readings when there are some", async () => {
