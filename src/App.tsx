@@ -39,6 +39,7 @@ const AIAnalytics = lazy(() => import("./pages/admin/AIAnalytics"));
 const ErrorLogs = lazy(() => import("./pages/admin/ErrorLogs"));
 const Interventions = lazy(() => import("./pages/admin/Interventions"));
 const UserStats = lazy(() => import("./pages/admin/UserStats"));
+const CommunityReports = lazy(() => import("./pages/admin/CommunityReports"));
 // Development only: the building blocks in their states (#125). The import is
 // dropped from production builds.
 const BlocksPreview = import.meta.env.DEV ? lazy(() => import("./pages/dev/BlocksPreview")) : null;
@@ -105,6 +106,7 @@ const AppContent = () => {
       <Route path="/admin/errors" element={<AdminLayout><Suspense fallback={<AdminLoader />}><ErrorLogs /></Suspense></AdminLayout>} />
       <Route path="/admin/interventions" element={<AdminLayout><Suspense fallback={<AdminLoader />}><Interventions /></Suspense></AdminLayout>} />
       <Route path="/admin/users" element={<AdminLayout><Suspense fallback={<AdminLoader />}><UserStats /></Suspense></AdminLayout>} />
+      <Route path="/admin/community" element={<AdminLayout><Suspense fallback={<AdminLoader />}><CommunityReports /></Suspense></AdminLayout>} />
 
       <Route path="/*" element={
         <RequireAuth>

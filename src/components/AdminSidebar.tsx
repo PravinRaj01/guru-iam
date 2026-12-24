@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { NavLink } from "react-router";
-import { LayoutDashboard, Bot, AlertTriangle, TrendingUp, Users, ArrowLeft, Shield, LogOut, Sparkles, BarChart3, Menu, X } from "lucide-react";
+import { LayoutDashboard, Bot, AlertTriangle, TrendingUp, Users, ArrowLeft, Shield, LogOut, Sparkles, BarChart3, Menu, X, Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -12,7 +12,10 @@ interface AdminSidebarProps {
   onMobileClose?: () => void;
 }
 
-const adminMenuItems = [{ title: "Overview", url: "/admin", icon: LayoutDashboard }];
+const adminMenuItems = [
+  { title: "Overview", url: "/admin", icon: LayoutDashboard },
+  { title: "Community reports", url: "/admin/community", icon: Flag },
+];
 const analyticsItems = [
   { title: "AI Analytics", url: "/admin/ai-analytics", icon: Bot, badge: "Live" },
   { title: "Error Logs", url: "/admin/errors", icon: AlertTriangle },
