@@ -207,7 +207,7 @@ async def test_moderation_runs_on_the_server(client: httpx.AsyncClient) -> None:
     post = await _post(client, alice, "Ten days")
 
     refused = await client.post(
-        f"{API}/posts", headers=bearer(alice), json={"message": "buy my course"}
+        f"{API}/posts", headers=bearer(alice), json={"message": "subscribe to my channel"}
     )
     assert (refused.status_code, refused.json()["detail"]) == (422, SPAM_REASON)
 
@@ -232,16 +232,72 @@ async def test_moderation_runs_on_the_server(client: httpx.AsyncClient) -> None:
         ("Thirty days and feeling hopeful", None),
         ("Hello everyone, one week today", None),  # "hell" only as a whole word
         ("   ", EMPTY_REASON),
-        ("This is so STUPID", NEGATIVE_REASON),
         ("what the f*ck", NEGATIVE_REASON),
-        ("soooooooo good", SPAM_REASON),
+        ("sooooooooo good", SPAM_REASON),
         ("Click here", SPAM_REASON),
+        # #288: how members feel about themselves gets through...
+        ("I feel hopeless today", None),
+        ("I was such a failure and I felt worthless", None),
+        ("Last year I wanted to die", None),
+        ("This week has been hell", None),
+        ("You are not a failure, keep going", None),
+        ("Don't ever think you are worthless", None),
+        ("I used to buy beer every night", None),
+        ("Saya rasa tak guna hari ini", None),
+        ("yaaaay", None),
+        # ...words aimed at someone else don't.
+        ("you are worthless", NEGATIVE_REASON),
+        ("You're such a loser", NEGATIVE_REASON),
+        ("u r pathetic", NEGATIVE_REASON),
+        ("just kill yourself", NEGATIVE_REASON),
+        ("kys", NEGATIVE_REASON),
+        ("go die", NEGATIVE_REASON),
+        ("I hate you", NEGATIVE_REASON),
+        ("kau ni bodoh", NEGATIVE_REASON),
+        ("pergi mati", NEGATIVE_REASON),
         ("I MADE IT THROUGH THE WHOLE MONTH", CAPS_REASON),
         ("OK GO", None),  # short shouting is fine
     ],
 )
 def test_moderation_rules(text_: str, reason: str | None) -> None:
     assert moderation_problem(text_) == reason
+
+
+@pytest.mark.parametrize(
+    "text_",
+    ["I don't want to live anymore, I want to die", "Saya rasa nak bunuh diri"],
+)
+async def test_crisis_words_pause_for_the_helplines(client: httpx.AsyncClient, text_: str) -> None:
+    """#288: not refused, not posted silently: 409 with the helplines first,
+    then posted when the writer still wants to."""
+    alice = await _member(client, "Alice")
+    post = await _post(client, alice, "Ten days")
+    head = bearer(alice)
+
+    paused = [
+        await client.post(f"{API}/posts", headers=head, json={"message": text_}),
+        await client.patch(f"{API}/posts/{post['id']}", headers=head, json={"message": text_}),
+        await client.post(
+            f"{API}/posts/{post['id']}/comments", headers=head, json={"content": text_}
+        ),
+    ]
+    for response in paused:
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "crisis"
+    assert [p["message"] for p in await _feed(client, alice, mine=True)] == ["Ten days"]
+
+    posted = await client.post(
+        f"{API}/posts", headers=head, json={"message": text_, "crisis_ok": True}
+    )
+    edited = await client.patch(
+        f"{API}/posts/{post['id']}", headers=head, json={"message": text_, "crisis_ok": True}
+    )
+    comment = await client.post(
+        f"{API}/posts/{post['id']}/comments",
+        headers=head,
+        json={"content": text_, "crisis_ok": True},
+    )
+    assert (posted.status_code, edited.status_code, comment.status_code) == (201, 200, 201)
 
 
 async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:

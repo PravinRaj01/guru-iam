@@ -31,6 +31,7 @@ from app.schemas.community import (
     PostUpdate,
 )
 from app.services import mailer
+from app.services.ai.safety import detect_crisis
 from app.services.moderation import moderate
 
 router = APIRouter(prefix="/community", tags=["community"])
@@ -50,6 +51,24 @@ def _require_confirmed(user: CurrentUser) -> None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Confirm your email address to post in the community.",
+        )
+
+
+CRISIS_CODE = "crisis"
+CRISIS_MESSAGE = (
+    "It sounds like things are really hard right now. You don't have to face this alone: "
+    "the helplines are there day and night."
+)
+
+
+def _check_crisis(text: str, crisis_ok: bool) -> None:
+    """#288: words about suicide or self-harm aren't refused, and aren't posted
+    without a pause either: the writer sees the helplines first (409), and the
+    app sends the text again with `crisis_ok` if they still want to post it."""
+    if not crisis_ok and detect_crisis(text):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": CRISIS_CODE, "message": CRISIS_MESSAGE},
         )
 
 
@@ -173,6 +192,7 @@ async def list_posts(
 @router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
 async def create_post(payload: PostCreate, current_user: CurrentUser, db: DbSession) -> PostRead:
     _require_confirmed(current_user)
+    _check_crisis(payload.message, payload.crisis_ok)
     await _moderate(db, current_user, payload.message)
     post = CommunityInteraction(
         user_id=current_user.id,
@@ -190,6 +210,7 @@ async def edit_post(
     post_id: uuid.UUID, payload: PostUpdate, current_user: CurrentUser, db: DbSession
 ) -> PostRead:
     post = await _own_post(db, current_user, post_id)
+    _check_crisis(payload.message, payload.crisis_ok)
     await _moderate(db, current_user, payload.message)
     post.message = payload.message.strip()
     await db.commit()
@@ -271,6 +292,7 @@ async def add_comment(
 ) -> CommentRead:
     _require_confirmed(current_user)
     await _post_exists(db, post_id)
+    _check_crisis(payload.content, payload.crisis_ok)
     await _moderate(db, current_user, payload.content)
     comment = CommunityComment(
         interaction_id=post_id, user_id=current_user.id, content=payload.content.strip()
