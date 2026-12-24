@@ -49,6 +49,7 @@ function routes(overrides: Routes = {}): Routes {
     "GET /profiles/me": { body: profile({ sobriety_start_date: subDays(now, 10).toISOString() }) },
     "GET /notifications": { body: [] },
     "GET /community/posts": { body: [post("p1")] },
+    "GET /community/posts/new": { body: { count: 0 } },
     "GET /community/stats": { body: stats },
     "POST /community/heartbeat": { status: 204 },
     ...overrides,
@@ -94,6 +95,39 @@ describe("Community feed", () => {
     expect(await screen.findByLabelText("Members: 120")).toBeTruthy();
     expect(screen.getByLabelText("Milestones this week: 9")).toBeTruthy();
     expect(screen.getByText("4 online now")).toBeTruthy();
+  });
+
+  it("loads the next 20 posts at the end of the feed (#290)", async () => {
+    let page = 0;
+    const api = fakeApi(
+      routes({
+        "GET /community/posts": () => {
+          page += 1;
+          const first = page === 1 ? 0 : 20;
+          const count = page === 1 ? 20 : 2;
+          return { body: Array.from({ length: count }, (_, n) => post(`p${first + n}`)) };
+        },
+      }),
+    );
+    await renderWithProviders(<Community />);
+    await screen.findAllByText("30 days sober!");
+
+    await fireEvent(screen.getByTestId("community-feed"), "onEndReached");
+    await waitFor(() => expect(urls(api).some((u) => u.includes("after=p19"))).toBe(true));
+
+    // The last page was short: nothing more to ask for
+    await fireEvent(screen.getByTestId("community-feed"), "onEndReached");
+    expect(urls(api).filter((u) => u.includes("/community/posts?"))).toHaveLength(2);
+  });
+
+  it("offers new posts as a button instead of reloading the feed (#291)", async () => {
+    const api = fakeApi(routes({ "GET /community/posts/new": { body: { count: 2 } } }));
+    await renderWithProviders(<Community />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "2 new posts" }));
+
+    await waitFor(() => expect(urls(api).filter((u) => u.includes("/community/posts?"))).toHaveLength(2));
+    expect(urls(api).some((u) => u.includes("/community/posts/new?since="))).toBe(true);
   });
 
   it("hides the name and level of an anonymous post, and marks a finished goal", async () => {
