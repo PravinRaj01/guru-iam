@@ -196,6 +196,29 @@ def says_reply_yes(reply: str) -> bool:
     return bool(_SAYS_REPLY_YES.search(reply))
 
 
+# "I've set up a new goal", "has been saved", "telah ditambah": the reply says
+# something was saved (#281).
+_CLAIMS_SAVED = re.compile(
+    r"\b(?:i'?ve|i have|i)\s+(?:just\s+|now\s+)?(?:set up|set|created|added|saved|logged|made|"
+    r"recorded|updated|completed)\b"
+    r"|\b(?:has|have|is|was) been (?:created|added|saved|logged|set up|recorded|updated)\b"
+    r"|\b(?:telah|sudah)\s+(?:dicipta|ditambah|disimpan|dicatat|dibuat|ditetapkan|dikemas kini)\b",
+    re.IGNORECASE,
+)
+
+
+_SENTENCES = re.compile(r"[^.!?？\n]+[.!?？]*")
+
+
+def claims_saved(reply: str) -> bool:
+    """Whether the reply tells the user something was created, saved or
+    logged. An offer ("Shall I set up the goal?") is a question, not a claim."""
+    return any(
+        _CLAIMS_SAVED.search(sentence) and not sentence.rstrip().endswith(("?", "？"))
+        for sentence in _SENTENCES.findall(reply)
+    )
+
+
 def asks_yes_to_delete_or_change(reply: str) -> bool:
     """Whether the reply asks for a yes to delete or change something without
     the tool having held it (#57). A yes asked for before creating isn't one:

@@ -664,6 +664,69 @@ async def test_a_goal_the_user_didnt_describe_isnt_created(
     assert "pending_action" not in body["message"]["metadata"]
 
 
+async def test_a_refused_goal_the_reply_claims_is_corrected(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_goal", {"title": "Practice breathing every morning"})),
+        chat("Sure! I've set up a new goal for you: practice breathing every morning."),
+        chat("What would you like the goal to be?"),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "can we set a goal")).json()
+
+    assert await goals(client, me) == {}
+    assert body["message"]["content"] == "What would you like the goal to be?"
+    assert "Nothing has been saved" in bodies(fake_ai, GROQ120)[2]["messages"][-1]["content"]
+
+
+async def test_a_claim_made_twice_is_replaced_by_the_apps_own_words(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("create_goal", {"title": "Practice breathing every morning"})),
+        chat("I've created your goal!"),
+        chat("Your goal has been created."),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "can we set a goal")).json()
+
+    assert await goals(client, me) == {}
+    assert "created" not in body["message"]["content"]
+
+
+async def test_a_goal_left_to_the_coach_waits_for_a_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(
+            call("create_goal", {"title": "Practice breathing every morning", "target_days": 14})
+        ),
+        chat("Sure! I've set up a new goal for you."),
+        chat('Should I create the goal "Practice breathing every morning (14 days)"? Reply yes.'),
+    )
+    me, conversation = await start(client)
+
+    first = (await say(client, me, conversation, "Any random one")).json()
+
+    assert await goals(client, me) == {}
+    pending = first["message"]["metadata"]["pending_action"]
+    assert pending["target_title"] == "Practice breathing every morning (14 days)"
+    assert "I've set up" not in first["message"]["content"]
+
+    second = (await say(client, me, conversation, "yes")).json()
+    assert (await goals(client, me))["Practice breathing every morning"]["target_days"] == 14
+    assert second["message"]["metadata"]["done_tools"] == ["create_goal"]
+
+
 async def test_a_goal_in_the_users_words_is_created_straight_away(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:

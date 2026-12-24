@@ -366,6 +366,46 @@ def test_said_by_user() -> None:
     assert not said_by_user(4, texts)
 
 
+@pytest.mark.parametrize(
+    ("reply", "claims"),
+    [
+        ("Sure! I've set up a new goal for you.", True),
+        ("I created your goal.", True),
+        ("Your journal entry has been saved.", True),
+        ("Matlamat anda telah ditambah.", True),
+        ('Should I create the goal "Run 5k"? Reply yes to confirm.', False),
+        ("What goal would you like to set up?", False),
+        ("I can set up a goal once you tell me what it is.", False),
+        ("Shall I set up the goal for you?", False),
+        ("Should I add it? Reply yes to confirm.", False),
+        ("Great question! I've added it.", True),
+    ],
+)
+def test_claims_saved(reply: str, claims: bool) -> None:
+    from app.services.ai.confirm import claims_saved
+
+    assert claims_saved(reply) is claims
+
+
+@pytest.mark.parametrize(
+    ("message", "picks"),
+    [
+        ("Any random one", True),
+        ("you choose", True),
+        ("Up to you!", True),
+        ("terpulang", True),
+        ("Run 5k in 30 days", False),
+        ("can we set a goal", False),
+    ],
+)
+def test_lets_coach_pick(message: str, picks: bool) -> None:
+    from types import SimpleNamespace
+
+    from app.services.ai.tools.actions import lets_coach_pick
+
+    assert lets_coach_pick(SimpleNamespace(user_texts=["earlier", message])) is picks  # type: ignore[arg-type]
+
+
 def test_sanitize_output_strips_tool_leaks() -> None:
     text = 'get_user_progress\n<function=get_active_goals>{"a":1}</function>\nYou are doing well.'
     assert output.sanitize_output(text) == "You are doing well."
