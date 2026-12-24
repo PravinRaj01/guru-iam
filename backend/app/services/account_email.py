@@ -137,3 +137,66 @@ _TEXT = {
 async def send(to: str, purpose: str, link: str, language: str | None) -> bool:
     subject, body = _TEXT.get(language or "en", _TEXT["en"])[purpose]
     return await mailer.send(to, subject, body.format(link=link))
+
+
+# Notices with no link to follow (#260): they say what changed and where to go
+# if it wasn't the member.
+PASSWORD_CHANGED = "password_changed"
+PASSWORD_ADDED = "password_added"
+
+_NOTICE = {
+    "en": {
+        PASSWORD_CHANGED: (
+            "Your Guru password was changed",
+            "The password for your Guru account was just changed, and every other device "
+            "was signed out.\n\nIf this wasn't you, reset your password straight away: open "
+            "{url}, choose Sign in, then Forgot password?",
+        ),
+        PASSWORD_ADDED: (
+            "A password was added to your Guru account",
+            "A password was just added to your Guru account, so you can now sign in with your "
+            "email as well as with Google. Every other device was signed out.\n\nIf this "
+            "wasn't you, reset your password straight away: open {url}, choose Sign in, then "
+            "Forgot password?",
+        ),
+    },
+    "ms": {
+        PASSWORD_CHANGED: (
+            "Kata laluan Guru anda telah ditukar",
+            "Kata laluan akaun Guru anda baru sahaja ditukar, dan semua peranti lain telah "
+            "dilog keluar.\n\nJika bukan anda, tetapkan semula kata laluan anda dengan segera: "
+            "buka {url}, pilih Log masuk, kemudian Lupa kata laluan?",
+        ),
+        PASSWORD_ADDED: (
+            "Kata laluan telah ditambah pada akaun Guru anda",
+            "Kata laluan baru sahaja ditambah pada akaun Guru anda, jadi anda kini boleh log "
+            "masuk dengan e-mel anda dan juga dengan Google. Semua peranti lain telah dilog "
+            "keluar.\n\nJika bukan anda, tetapkan semula kata laluan anda dengan segera: buka "
+            "{url}, pilih Log masuk, kemudian Lupa kata laluan?",
+        ),
+    },
+    "ta": {
+        PASSWORD_CHANGED: (
+            "உங்கள் Guru கடவுச்சொல் மாற்றப்பட்டது",
+            "உங்கள் Guru கணக்கின் கடவுச்சொல் இப்போது மாற்றப்பட்டது, மற்ற எல்லா "
+            "சாதனங்களிலிருந்தும் வெளியேற்றப்பட்டது.\n\nஇது நீங்கள் இல்லையென்றால், உடனே "
+            "உங்கள் கடவுச்சொல்லை மீட்டமையுங்கள்: {url} ஐத் திறந்து, உள்நுழை என்பதைத் "
+            "தேர்ந்தெடுத்து, பிறகு கடவுச்சொல் மறந்துவிட்டதா? என்பதைத் தட்டுங்கள்.",
+        ),
+        PASSWORD_ADDED: (
+            "உங்கள் Guru கணக்கில் கடவுச்சொல் சேர்க்கப்பட்டது",
+            "உங்கள் Guru கணக்கில் இப்போது கடவுச்சொல் சேர்க்கப்பட்டது, எனவே Google உடன் "
+            "மட்டுமல்லாமல் உங்கள் மின்னஞ்சலாலும் உள்நுழையலாம். மற்ற எல்லா சாதனங்களிலிருந்தும் "
+            "வெளியேற்றப்பட்டது.\n\nஇது நீங்கள் இல்லையென்றால், உடனே உங்கள் கடவுச்சொல்லை "
+            "மீட்டமையுங்கள்: {url} ஐத் திறந்து, உள்நுழை என்பதைத் தேர்ந்தெடுத்து, பிறகு "
+            "கடவுச்சொல் மறந்துவிட்டதா? என்பதைத் தட்டுங்கள்.",
+        ),
+    },
+}
+
+
+async def notify(to: str, notice: str, language: str | None) -> bool:
+    """Sends a notice in the member's language, pointing at the sign-in page."""
+    subject, body = _NOTICE.get(language or "en", _NOTICE["en"])[notice]
+    url = f"{settings.app_url.rstrip('/')}/auth"
+    return await mailer.send(to, subject, body.format(url=url))
