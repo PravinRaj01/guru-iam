@@ -10,6 +10,7 @@ import { useState } from "react";
 import { Alert, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, View } from "react-native";
 
 import { createConversation, customTitle, type ChatMessage } from "@guru/shared/api/chatService";
+import { ApiError } from "@guru/shared/api/client";
 import { fill } from "@guru/shared/i18n";
 
 import { AppHeader } from "@/components/app-header";
@@ -51,6 +52,8 @@ export function Coach() {
   else current = list?.[0]?.id ?? null;
 
   const messages = useMessages(current);
+  // Deleted in the sheet (or elsewhere) while open here: carry on as a new chat.
+  if (current && messages.error instanceof ApiError && messages.error.status === 404) current = null;
   const conversation = list?.find((c) => c.id === current);
   const title = current ? (customTitle(conversation?.title) ?? t("chatbot.untitled")) : t("chatbot.newChat");
 
@@ -76,9 +79,11 @@ export function Coach() {
     }
   };
 
-  const rows: ChatMessage[] = messages.data ?? [];
+  const rows: ChatMessage[] = (current && messages.data) || [];
   let body;
   if (conversations.isPending && !params.conversation) body = <LoadingState />;
+  else if (conversations.isError && !list && !current)
+    body = <ErrorState onRetry={() => void conversations.refetch()} retrying={conversations.isFetching} />;
   else if (current && messages.isPending) body = <LoadingState />;
   else if (current && messages.isError && !messages.data)
     body = <ErrorState onRetry={() => void messages.refetch()} retrying={messages.isFetching} />;

@@ -85,6 +85,23 @@ describe("Coach", () => {
     expect(await screen.findByText("Checking in on you.")).toBeTruthy();
   });
 
+  it("carries on as a new chat when the open one was deleted", async () => {
+    ask({ conversation: "c2" });
+    fakeApi(routes({ "GET /conversations/c2/messages": { status: 404, body: { detail: "Conversation not found" } } }));
+    await renderWithProviders(<Coach />);
+
+    expect(await screen.findByRole("button", { name: "How am I doing?" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("says so when the chats can't be loaded", async () => {
+    fakeApi(routes({ "GET /conversations": { status: 500, body: { detail: "down" } } }));
+    await renderWithProviders(<Coach />);
+
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "How am I doing?" })).toBeNull();
+  });
+
   it("starts a chat from a starter, making it with the first message", async () => {
     const made: unknown[] = [];
     const sent: unknown[] = [];
