@@ -26,6 +26,12 @@ describe("ChatMessage", () => {
     expect(screen.getByRole("link", { name: "See your health data" })).toHaveAttribute("href", "/wearables");
   });
 
+  it("opens Settings, under Reminders, after the coach set the reminder (#286)", () => {
+    renderWithApp(<ChatMessage role="assistant" content="Done." metadata={{ done_tools: ["schedule_reminder"] }} />);
+
+    expect(screen.getByRole("link", { name: "Reminder settings" })).toHaveAttribute("href", "/settings#reminders");
+  });
+
   it("shows no buttons when nothing was made, or for the member's own message", () => {
     renderWithApp(
       <>

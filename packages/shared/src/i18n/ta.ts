@@ -1187,6 +1187,7 @@ export const ta: Record<TranslationKey, string> = {
   "chatbot.open.achievements": "சாதனைகளைப் பாருங்கள்",
   "chatbot.open.health": "உங்கள் உடல்நலத் தரவைப் பாருங்கள்",
   "chatbot.open.community": "சமூகத்தைத் திற",
+  "chatbot.open.reminders": "நினைவூட்டல் அமைப்புகள்",
 
   // Sobriety Counter
   "sobriety.title": "சுத்தமான நாட்கள்",

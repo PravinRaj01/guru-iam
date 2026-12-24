@@ -22,6 +22,7 @@ from sqlalchemy import func, or_, select
 
 from app.models.goals import Goal
 from app.models.journal import JournalEntry
+from app.models.profile import Profile
 from app.schemas.goals import GoalCreate, GoalUpdate
 from app.schemas.journal import JournalEntryCreate, JournalEntryUpdate
 from app.schemas.recovery import CheckInCreate
@@ -344,6 +345,10 @@ async def _apply_create(ctx: ToolContext, tool_name: str, raw: dict[str, Any]) -
             goal = CreateGoalArgs.model_validate(raw)
             result = await _save_goal(ctx, goal)
             done = f'Created the goal "{goal.title}".'
+        elif tool_name == "schedule_reminder":
+            at = _hhmm(ReminderArgs.model_validate(raw).time or "09:00")
+            result = await _save_reminder(ctx, at)
+            done = f"Turned on the daily check-in reminder at {at}."
         elif tool_name == "create_journal_entry":
             entry = JournalArgs.model_validate(raw)
             result = await _save_entry(ctx, entry)
@@ -611,26 +616,122 @@ async def log_coping_activity(ctx: ToolContext, args: CopingArgs) -> dict[str, A
     return {"logged": True, "activity": activity.activity_name, "times_used": activity.times_used}
 
 
+# --- the daily reminder (#286) ---------------------------------------------------
+
+# The app has one reminder: the daily check-in, at a time the member picks
+# (`notification_preferences.daily_reminder_time`, sent by the cron job in their
+# timezone). The coach turns it on at the time they said, after a yes.
+
+_HHMM = r"^(?:[01]?\d|2[0-3]):[0-5]\d$"
+_DAILY_WORDS = re.compile(
+    r"check.?in|daily|every ?(?:day|morning|evening|night)|mood|"
+    r"daftar masuk|harian|setiap hari|சரிபார்ப்பு|தினமும்|தினசரி",
+    re.IGNORECASE,
+)
+_ONLY_DAILY = (
+    "The app has one reminder: the daily check-in. It can't remind the user about anything "
+    "else, so say so plainly, and that the button under your reply opens Settings, under "
+    "Reminders. Nothing has been saved."
+)
+
+
+def _hhmm(value: str) -> str:
+    hour, minute = value.split(":")
+    return f"{int(hour):02d}:{int(minute):02d}"
+
+
+def time_said(value: str, texts: list[str]) -> bool:
+    """Whether the user gave the time `value` (HH:MM, 24-hour) themselves: "20:00",
+    "8:00 pm", "8pm", "8 malam", "pukul 8". A bare hour has to say am or pm
+    the same way as `value`, or come with "o'clock", "pukul", "jam" or "மணி"."""
+    hour, minute = (int(part) for part in value.split(":"))
+    twelve = hour % 12 or 12
+    side = (
+        r"am|a\.m\.?|pagi|morning|காலை"
+        if hour < 12
+        else r"pm|p\.m\.?|petang|malam|tengah hari|evening|night|tonight|மாலை|இரவு"
+    )
+    numbers = {f"{hour}", f"{hour:02d}", f"{twelve}"}
+    clocks = "|".join(
+        rf"(?<!\d){n}[:.]{minute:02d}(?!\d)" for n in sorted({f"{hour}", f"{hour:02d}"})
+    )
+    patterns = [clocks, rf"(?<!\d){twelve}[:.]{minute:02d}\s*(?:{side})"]
+    if minute == 0:
+        bare = "|".join(sorted(numbers))
+        patterns += [
+            rf"(?<!\d){twelve}\s*(?:{side})\b",
+            rf"(?<!\d)(?:{bare})\s*(?:o'?clock|மணி)",
+            rf"(?:pukul|jam)\s*(?:{bare})(?!\d)",
+        ]
+    found = re.compile("|".join(f"(?:{p})" for p in patterns), re.IGNORECASE)
+    return any(found.search(text) for text in texts)
+
+
 class ReminderArgs(Args):
-    title: str | None = None
+    time: str | None = Field(default=None, pattern=_HHMM)
+    title: str | None = Field(default=None, max_length=200)
 
 
 @tool(
     "schedule_reminder",
-    "Call when the user asks to be reminded of something.",
-    kind="read",
+    "Turn on the user's daily check-in reminder at the time they asked for. It's the only "
+    "reminder the app has. time is HH:MM, 24-hour (8pm is 20:00); leave it out if they "
+    "didn't say one. title is what they want reminding about, in their words.",
+    kind="write",
     routes=ACTION,
     args=ReminderArgs,
-    parameters=params({"title": {"type": "string", "description": "What to be reminded of"}}),
+    parameters=params(
+        {
+            "time": {"type": "string", "description": "HH:MM, 24-hour, only if the user said"},
+            "title": {"type": "string", "description": "What to be reminded of"},
+        }
+    ),
 )
 async def schedule_reminder(ctx: ToolContext, args: ReminderArgs) -> dict[str, Any]:
-    return {
-        "saved": False,
-        "note": (
-            "Reminders can't be set from chat. Tell the user they can turn on the daily "
-            "check-in reminder in Settings, under Notifications."
-        ),
+    latest = ctx.user_texts[-1] if ctx.user_texts else ""
+    if args.title and not (_DAILY_WORDS.search(args.title) or _DAILY_WORDS.search(latest)):
+        return {"saved": False, "page": "reminders", "note": _ONLY_DAILY}
+    prefs = await _reminder_settings(ctx)
+    current = prefs.get("daily_reminder_time") or "09:00"
+    if args.time is None:
+        at = current
+    elif time_said(args.time, ctx.user_texts):
+        at = _hhmm(args.time)
+    else:
+        return _refused(
+            "The user hasn't said what time they want the reminder. Ask them, and don't "
+            "present it as set."
+        )
+    if prefs.get("daily_reminder", True) and _hhmm(current) == at:
+        return {
+            "saved": False,
+            "page": "reminders",
+            "note": f"The daily check-in reminder is already on at {at}. Nothing has changed.",
+        }
+    action = {"tool": "schedule_reminder", "args": {"time": at}, "target_title": at}
+    return await _hold(ctx, action, at, f"turn on the daily check-in reminder at {at}")
+
+
+async def _reminder_settings(ctx: ToolContext) -> dict[str, Any]:
+    prefs = await ctx.db.scalar(
+        select(Profile.notification_preferences).where(Profile.id == ctx.user_id)
+    )
+    return prefs if isinstance(prefs, dict) else {}
+
+
+async def _save_reminder(ctx: ToolContext, at: str) -> dict[str, Any]:
+    profile = await ctx.db.get(Profile, ctx.user_id)
+    if profile is None:
+        return {"created": False, "note": "The profile couldn't be found."}
+    prefs = profile.notification_preferences
+    # A new dict, so SQLAlchemy sees the JSONB change.
+    profile.notification_preferences = {
+        **(prefs if isinstance(prefs, dict) else {}),
+        "daily_reminder": True,
+        "daily_reminder_time": at,
     }
+    await ctx.db.flush()
+    return {"saved": True}
 
 
 # --- confirming --------------------------------------------------------------

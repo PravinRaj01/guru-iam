@@ -1186,6 +1186,7 @@ export const en = {
   "chatbot.open.achievements": "See achievements",
   "chatbot.open.health": "See your health data",
   "chatbot.open.community": "Open community",
+  "chatbot.open.reminders": "Reminder settings",
 
   // Sobriety Counter
   "sobriety.title": "Days Sober",

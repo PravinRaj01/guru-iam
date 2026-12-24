@@ -17,9 +17,18 @@ PAGES = (
     "achievements",
     "health",
     "community",
+    "reminders",
 )
 Page = Literal[
-    "journal", "goals", "coping", "check_in", "progress", "achievements", "health", "community"
+    "journal",
+    "goals",
+    "coping",
+    "check_in",
+    "progress",
+    "achievements",
+    "health",
+    "community",
+    "reminders",
 ]
 
 
@@ -33,7 +42,8 @@ class PageArgs(Args):
     "for a page, a link or a button, or to be taken somewhere in the app. Pages: journal, "
     "goals, coping (coping tools, breathing and guided meditations), check_in (daily "
     "check-in), progress (mood and urge charts), achievements, health (sleep, steps, heart "
-    "rate) and community. Never write a link or web address yourself.",
+    "rate), community and reminders (Settings, under Reminders). Never write a link or web "
+    "address yourself.",
     kind="read",
     routes={"data", "action", "support", "all"},
     args=PageArgs,
