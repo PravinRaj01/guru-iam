@@ -29,7 +29,7 @@ describe("SignIn", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByText("That email and password don't match. Check them and try again.")).toBeTruthy();
+    expect(screen.getByText("That email and password don't match. Check them and try again. Signed up with Google? Use Continue with Google.")).toBeTruthy();
   });
 
   it("says when the phone is offline", async () => {
