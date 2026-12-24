@@ -1098,6 +1098,7 @@ export const ms: Record<TranslationKey, string> = {
   "common.close": "Tutup",
   "common.save": "Simpan",
   "common.cancel": "Batal",
+  "common.ok": "OK",
   "common.delete": "Padam",
   "common.edit": "Edit",
   "common.loading": "Memuatkan...",

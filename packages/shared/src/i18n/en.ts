@@ -1096,6 +1096,7 @@ export const en = {
   "common.close": "Close",
   "common.save": "Save",
   "common.cancel": "Cancel",
+  "common.ok": "OK",
   "common.delete": "Delete",
   "common.edit": "Edit",
   "common.loading": "Loading...",

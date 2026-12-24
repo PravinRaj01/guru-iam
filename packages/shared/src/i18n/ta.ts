@@ -1098,6 +1098,7 @@ export const ta: Record<TranslationKey, string> = {
   "common.close": "மூடு",
   "common.save": "சேமி",
   "common.cancel": "ரத்து",
+  "common.ok": "சரி",
   "common.delete": "நீக்கு",
   "common.edit": "திருத்து",
   "common.loading": "ஏற்றுகிறது...",

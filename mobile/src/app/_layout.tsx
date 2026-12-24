@@ -13,6 +13,7 @@ import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 
+import { DialogHost } from "@/components/dialog";
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { LanguageProvider, useLanguage } from "@/providers/language-provider";
 import { LockProvider } from "@/providers/lock-provider";
@@ -40,11 +41,13 @@ function RootStack() {
     headerTintColor: colors.foreground,
     headerShadowVisible: false,
   };
-  // A native bottom sheet over the current screen (the coach's chats and help).
+  // A native bottom sheet over the current screen (the coach's chats and help),
+  // with rounded top corners like the app's action sheets (#266).
   const sheet = (detents: number[]) => ({
     presentation: "formSheet" as const,
     sheetAllowedDetents: detents,
     sheetGrabberVisible: true,
+    sheetCornerRadius: 28,
     contentStyle: { backgroundColor: colors.background },
   });
   return (
@@ -89,6 +92,7 @@ function RootStack() {
         <Stack.Screen name="confirm-email" />
         <Stack.Screen name="reset-password" />
       </Stack>
+      <DialogHost />
     </>
   );
 }

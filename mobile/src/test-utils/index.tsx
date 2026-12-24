@@ -9,6 +9,7 @@ import { useState, type ReactElement, type ReactNode } from "react";
 import { SESSION_STORAGE_KEY, type AuthUser, type Session, type SessionResponse } from "@guru/shared/api/client";
 import type { Profile } from "@guru/shared/api/profileService";
 
+import { DialogHost } from "@/components/dialog";
 import { deviceStorage } from "@/lib/storage";
 import { AuthProvider } from "@/providers/auth-provider";
 import { LanguageProvider } from "@/providers/language-provider";
@@ -106,7 +107,10 @@ export function Providers({ children, queryClient }: { children: ReactNode; quer
         <ThemeProvider>
           <AuthProvider>
             <PushProvider>
-              <LockProvider>{children}</LockProvider>
+              <LockProvider>
+                {children}
+                <DialogHost />
+              </LockProvider>
             </PushProvider>
           </AuthProvider>
         </ThemeProvider>
