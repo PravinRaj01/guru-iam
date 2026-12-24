@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.guru.mobile",
+      "sha256_cert_fingerprints": [
+        "D9:9B:8A:0D:10:3C:09:4C:F4:59:B0:84:87:33:0B:4F:E5:E5:70:C5:75:59:E7:0F:3C:18:CC:24:D9:2C:36:8D"
+      ]
+    }
+  }
+]
