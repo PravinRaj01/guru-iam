@@ -19,6 +19,8 @@ import {
 
 import type { PhoneDay } from "@guru/shared/api/wearablesService";
 
+import { withSystemSheet } from "@/lib/app-lock";
+
 /** What Guru reads, with the reading each one fills. */
 export const READ_TYPES = {
   Steps: "steps",
@@ -62,7 +64,10 @@ export async function grantedTypes(): Promise<ReadType[]> {
 /** Opens Health Connect's own sheet; resolves to what the member allowed. */
 export async function askForAccess(): Promise<ReadType[]> {
   if (!(await initialize())) return [];
-  const granted = await requestPermission(ALL_TYPES.map((recordType) => ({ accessType: "read", recordType })));
+  // Its sheet sends Guru to the background; the app lock doesn't count that as leaving.
+  const granted = await withSystemSheet(() =>
+    requestPermission(ALL_TYPES.map((recordType) => ({ accessType: "read", recordType }))),
+  );
   return onlyReads(granted as { accessType: string; recordType?: string }[]);
 }
 

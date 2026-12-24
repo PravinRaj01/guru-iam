@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Alert, AppState, Linking, Platform } from "react-native";
 import * as HC from "react-native-health-connect";
 
+import { inSystemSheet } from "@/lib/app-lock";
 import { Health } from "@/screens/progress/health";
 import {
   daysToRead,
@@ -296,6 +297,45 @@ describe("Health page", () => {
 
     expect(await screen.findByText(/didn't allow any readings/)).toBeTruthy();
     expect(api.mock.calls.some(([, init]) => (init as { method?: string })?.method === "PUT")).toBe(false);
+  });
+
+  it("stays connected when the first sync fails", async () => {
+    fakeApi(
+      routes({
+        "GET /ai/model": { body: { mode: "own", available: true } },
+        "PUT /wearables/phone/health_connect": { body: link({ ai_consent_at: null }) },
+        "POST /wearables/phone/health_connect/days": new TypeError("Network request failed"),
+      }),
+    );
+    await renderWithProviders(<Health />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect Health Connect" }));
+
+    expect(await screen.findByText("Sync didn't finish")).toBeTruthy();
+    expect(screen.getByText("Connected")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sync now" })).toBeTruthy();
+  });
+
+  it("doesn't count Health Connect's sheet as leaving Guru", async () => {
+    let during: boolean | null = null;
+    hc.requestPermission.mockImplementationOnce(async () => {
+      during = inSystemSheet();
+      return READS;
+    });
+    fakeApi(
+      routes({
+        "GET /ai/model": { body: { mode: "own", available: true } },
+        "PUT /wearables/phone/health_connect": { body: link({ ai_consent_at: null }) },
+        "POST /wearables/phone/health_connect/days": { body: { saved: [], last_synced_at: new Date().toISOString() } },
+      }),
+    );
+    await renderWithProviders(<Health />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Connect Health Connect" }));
+
+    await screen.findByText(/Health Connect has nothing for these days yet/);
+    expect(during).toBe(true);
+    expect(inSystemSheet()).toBe(false);
   });
 
   it("syncs, changes the AI choice and disconnects", async () => {

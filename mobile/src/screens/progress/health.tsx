@@ -162,25 +162,38 @@ function PhoneHealthCard() {
     return types;
   };
 
-  const connect = async (aiConsent: boolean) => {
-    start("connect");
-    setStep(2);
+  /** Health Connect's sheet, then the link on the server: what it allows, or null if it didn't connect. */
+  const linkPhone = async (aiConsent: boolean): Promise<ReadType[] | null> => {
     try {
       const types = await ask();
       if (!types.length) {
         setProblem(t("mobile.health.noneAllowed"));
-        return;
+        return null;
       }
       queryClient.setQueryData(PHONE_HEALTH_KEY, await connectPhoneHealth("health_connect", aiConsent));
       setConsent(null);
-      setStep(3);
-      setNote(describePhoneSync(await syncHealthConnect(queryClient, types, null), t, locale));
+      return types;
     } catch (error) {
       setProblem(problemOf(error, "mobile.health.connectFailed", t));
-    } finally {
-      setBusy(null);
-      setStep(1);
+      return null;
     }
+  };
+
+  const connect = async (aiConsent: boolean) => {
+    start("connect");
+    setStep(2);
+    const types = await linkPhone(aiConsent);
+    if (types) {
+      setStep(3);
+      // Connected; a first sync that fails leaves the Sync button to try again.
+      try {
+        setNote(describePhoneSync(await syncHealthConnect(queryClient, types, null), t, locale));
+      } catch (error) {
+        setProblem(problemOf(error, "health.toast.syncFailed", t));
+      }
+    }
+    setBusy(null);
+    setStep(1);
   };
 
   const sync = async (types: ReadType[]) => {

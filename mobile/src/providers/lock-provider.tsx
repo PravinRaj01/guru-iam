@@ -12,7 +12,7 @@ import { Button } from "@/components/button";
 import {
   confirmOwner,
   hideScreen,
-  isCheckingOwner,
+  inSystemSheet,
   readLockSetting,
   saveLockSetting,
   type LockSetting,
@@ -49,7 +49,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!setting.on) return;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background" && !isCheckingOwner()) leftAt.current = Date.now();
+      if (state === "background" && !inSystemSheet()) leftAt.current = Date.now();
       if (state === "active" && leftAt.current !== null) {
         if (Date.now() - leftAt.current >= setting.after * 1000) setLocked(true);
         leftAt.current = null;
