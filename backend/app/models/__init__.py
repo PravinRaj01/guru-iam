@@ -3,7 +3,13 @@
 from app.db.base import Base
 from app.models.ai import AIIntervention, AIObservabilityLog, UserAIModel
 from app.models.chat import ChatMessage, Conversation
-from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
+from app.models.community import (
+    CommunityBlock,
+    CommunityComment,
+    CommunityInteraction,
+    CommunityReaction,
+    CommunityReport,
+)
 from app.models.goals import Achievement, Goal, GoalCompletion, UserAchievement
 from app.models.journal import JournalEntry
 from app.models.notifications import (
@@ -45,9 +51,11 @@ __all__ = [
     "PhoneHealthLink",
     "ChatMessage",
     "CheckIn",
+    "CommunityBlock",
     "CommunityComment",
     "CommunityInteraction",
     "CommunityReaction",
+    "CommunityReport",
     "Conversation",
     "CopingActivity",
     "EmailToken",

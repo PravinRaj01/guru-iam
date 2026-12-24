@@ -9,6 +9,7 @@ import { AppState } from "react-native";
 
 import { ApiError } from "@guru/shared/api/client";
 import {
+  blockAuthor,
   CELEBRATIONS,
   COMMUNITY_POLL_MS,
   countNewPosts,
@@ -22,13 +23,17 @@ import {
   listPosts,
   lovePost,
   needsConfirmedEmail,
+  REPORT_REASONS,
+  reportComment,
+  reportPost,
   sendHeartbeat,
   unlovePost,
   type CommunityPost,
+  type ReportReason,
 } from "@guru/shared/api/communityService";
 import type { TranslationKey } from "@guru/shared/i18n";
 
-import { dialog } from "@/components/dialog";
+import { dialog, OPTION_ICONS, type DialogButton } from "@/components/dialog";
 import { isNetworkError } from "@/lib/problem";
 
 type T = (key: TranslationKey) => string;
@@ -41,6 +46,7 @@ export type PopularBy = "likes" | "comments";
 export const FEED_KEY = ["community-interactions"] as const;
 export const STATS_KEY = ["community-stats"] as const;
 export const commentsKey = (postId: string) => ["community-comments", postId] as const;
+export const BLOCKS_KEY = ["community-blocks"] as const;
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -147,6 +153,84 @@ export function crisisPause(error: unknown, t: T, again: () => unknown): boolean
     { text: t("crisis.pause.back"), style: "cancel" },
   ]);
   return true;
+}
+
+// --- report and block (#289) ---
+
+export type SafetyTarget = { postId: string } | { commentId: string };
+
+const REASON_ICONS: Record<ReportReason, NonNullable<DialogButton["icon"]>> = {
+  harassment: { ios: "hand.raised", android: "front_hand", web: "front_hand" },
+  unsafe: { ios: "exclamationmark.triangle", android: "warning", web: "warning" },
+  spam: { ios: "megaphone", android: "campaign", web: "campaign" },
+  other: { ios: "ellipsis.bubble", android: "more_horiz", web: "more_horiz" },
+};
+
+/** The Report and Block rows for someone else's post or comment. `done`
+ * refreshes the lists, which no longer hold it. */
+export function safetyOptions(target: SafetyTarget, t: T, done: () => void): DialogButton[] {
+  return [
+    { text: t("community.report.action"), icon: OPTION_ICONS.report, onPress: () => askReport(target, t, done) },
+    {
+      text: t("community.block.action"),
+      style: "destructive",
+      icon: OPTION_ICONS.block,
+      onPress: () => askBlock(target, t, done),
+    },
+  ];
+}
+
+/** A sheet of the four reasons; picking one sends the report. */
+export function askReport(target: SafetyTarget, t: T, done: () => void) {
+  const send = async (reason: ReportReason) => {
+    try {
+      await ("postId" in target ? reportPost(target.postId, { reason }) : reportComment(target.commentId, { reason }));
+      done();
+      dialog.alert(t("community.report.done"), t("community.report.doneDesc"), undefined, { tone: "success" });
+    } catch (error) {
+      const { title, body } = refusal(error, t);
+      dialog.alert(title, body, undefined, { tone: "error" });
+    }
+  };
+  dialog.alert(
+    t("postId" in target ? "community.report.postTitle" : "community.report.commentTitle"),
+    t("community.report.desc"),
+    [
+      ...REPORT_REASONS.map((reason): DialogButton => ({
+        text: t(`community.report.reason.${reason}` as TranslationKey),
+        icon: REASON_ICONS[reason],
+        onPress: () => void send(reason),
+      })),
+      { text: t("common.cancel"), style: "cancel" },
+    ],
+    { sheet: true },
+  );
+}
+
+/** Asks first, then blocks whoever wrote it (the server finds them). */
+export function askBlock(target: SafetyTarget, t: T, done: () => void) {
+  dialog.alert(
+    t("community.block.title"),
+    t("community.block.desc"),
+    [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("community.block.confirm"),
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await blockAuthor(target);
+            done();
+            dialog.alert(t("community.block.done"), t("community.block.doneDesc"), undefined, { tone: "success" });
+          } catch (error) {
+            const { title, body } = refusal(error, t);
+            dialog.alert(title, body, undefined, { tone: "error" });
+          }
+        },
+      },
+    ],
+    { tone: "block" },
+  );
 }
 
 /** The title and words for a post, comment or edit that didn't go through. */

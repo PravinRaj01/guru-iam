@@ -1,6 +1,7 @@
 // One shared milestone or finished goal (the web's MilestoneCard): who, how
 // far along, when, the post, then Love and Comments. Your own posts can be
-// edited or deleted. Tier colours tint the badge; its words carry the meaning.
+// edited or deleted; anyone else's reported or its writer blocked (#289).
+// Tier colours tint the badge; its words carry the meaning.
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
@@ -18,7 +19,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { MIN_TOUCH, radius, spacing, type Palette } from "@/theme";
 
-import { refusal, useLove } from "./use-community";
+import { refusal, safetyOptions, useLove } from "./use-community";
 
 type Badge = { text: string; tone: keyof Palette };
 
@@ -82,12 +83,16 @@ export function PostCard({ post, onChanged }: { post: CommunityPost; onChanged: 
       t("community.card.options"),
       undefined,
       [
-        {
-          text: t("common.edit"),
-          icon: OPTION_ICONS.edit,
-          onPress: () => router.push({ pathname: "/edit-post", params: { id: post.id, message: text } }),
-        },
-        { text: t("common.delete"), style: "destructive", icon: OPTION_ICONS.delete, onPress: remove },
+        ...(post.is_mine
+          ? [
+              {
+                text: t("common.edit"),
+                icon: OPTION_ICONS.edit,
+                onPress: () => router.push({ pathname: "/edit-post", params: { id: post.id, message: text } }),
+              },
+              { text: t("common.delete"), style: "destructive" as const, icon: OPTION_ICONS.delete, onPress: remove },
+            ]
+          : safetyOptions({ postId: post.id }, t, onChanged)),
         { text: t("common.cancel"), style: "cancel" },
       ],
       { sheet: true },
@@ -131,13 +136,11 @@ export function PostCard({ post, onChanged }: { post: CommunityPost; onChanged: 
             </AppText>
           ) : null}
         </View>
-        {post.is_mine ? (
-          <IconButton
-            icon={{ ios: "ellipsis", android: "more_vert", web: "more_vert" }}
-            label={t("community.card.options")}
-            onPress={options}
-          />
-        ) : null}
+        <IconButton
+          icon={{ ios: "ellipsis", android: "more_vert", web: "more_vert" }}
+          label={t("community.card.options")}
+          onPress={options}
+        />
       </View>
 
       <View style={[styles.body, { borderLeftColor: colors.primary, backgroundColor: `${colors.primary}0d` }]}>

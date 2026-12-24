@@ -5,6 +5,11 @@ As with RLS before, every signed-in user reads every post and comment, and
 only the author can edit or delete theirs (another user's answers 404). Posts
 and comments are moderated on the server before they're saved. Anonymous
 posts never carry their author.
+
+#289: members report posts and comments and block each other; a post or
+comment that three members report is hidden until a moderator looks at it.
+Each reader sees neither what they reported nor anything from a member on
+either side of a block. Authors always see their own.
 """
 
 import time
@@ -12,16 +17,25 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import Select, and_, delete, exists, func, or_, select, tuple_
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import Select, and_, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app.api.deps import CurrentUser, DbSession
-from app.models.community import CommunityComment, CommunityInteraction, CommunityReaction
+from app.api.deps import CurrentUser, DbSession, require_moderator
+from app.models.community import (
+    CommunityBlock,
+    CommunityComment,
+    CommunityInteraction,
+    CommunityReaction,
+    CommunityReport,
+)
 from app.models.profile import OnlineMember, Profile
+from app.models.users import User
 from app.schemas.community import (
     CELEBRATIONS,
     Author,
+    BlockCreate,
+    BlockRead,
     CommentAuthor,
     CommentCreate,
     CommentRead,
@@ -31,6 +45,8 @@ from app.schemas.community import (
     PostRead,
     PostType,
     PostUpdate,
+    ReportCreate,
+    ReportedItem,
 )
 from app.services import mailer
 from app.services.ai.safety import detect_crisis
@@ -84,6 +100,25 @@ async def _moderate(db: DbSession, user: CurrentUser, text: str) -> None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
 
 
+def _visible(model: type[CommunityInteraction] | type[CommunityComment], user_id: uuid.UUID):
+    """#289: a reader sees their own posts and comments, and anyone else's
+    that isn't hidden, that they haven't reported, and whose author isn't on
+    either side of a block with them."""
+    blocked = exists().where(
+        or_(
+            and_(CommunityBlock.blocker_id == user_id, CommunityBlock.blocked_id == model.user_id),
+            and_(CommunityBlock.blocker_id == model.user_id, CommunityBlock.blocked_id == user_id),
+        )
+    )
+    target = (
+        CommunityReport.interaction_id
+        if model is CommunityInteraction
+        else CommunityReport.comment_id
+    )
+    reported = exists().where(CommunityReport.reporter_id == user_id, target == model.id)
+    return or_(model.user_id == user_id, and_(model.hidden_at.is_(None), ~blocked, ~reported))
+
+
 def _feed_query(user_id: uuid.UUID) -> Select:
     """Posts with their author, counts and whether the reader loved each. The
     counts are stored on the post (#291), kept in step by triggers."""
@@ -91,13 +126,17 @@ def _feed_query(user_id: uuid.UUID) -> Select:
     loved_by_me = exists().where(
         CommunityReaction.interaction_id == post.id, CommunityReaction.user_id == user_id
     )
-    return select(
-        post,
-        Profile.pseudonym,
-        Profile.level,
-        Profile.xp,
-        loved_by_me.label("loved_by_me"),
-    ).outerjoin(Profile, Profile.id == post.user_id)
+    return (
+        select(
+            post,
+            Profile.pseudonym,
+            Profile.level,
+            Profile.xp,
+            loved_by_me.label("loved_by_me"),
+        )
+        .outerjoin(Profile, Profile.id == post.user_id)
+        .where(_visible(post, user_id))
+    )
 
 
 def _to_post(row, user_id: uuid.UUID) -> PostRead:
@@ -127,8 +166,10 @@ async def _read_post(db: DbSession, user_id: uuid.UUID, post_id: uuid.UUID) -> P
     return _to_post(row, user_id)
 
 
-async def _post_exists(db: DbSession, post_id: uuid.UUID) -> None:
-    if await db.scalar(select(CommunityInteraction.id).where(CommunityInteraction.id == post_id)):
+async def _post_exists(db: DbSession, user_id: uuid.UUID, post_id: uuid.UUID) -> None:
+    """A post the reader can't see (hidden, reported, blocked) answers 404."""
+    post = CommunityInteraction
+    if await db.scalar(select(post.id).where(post.id == post_id, _visible(post, user_id))):
         return
     raise _POST_NOT_FOUND
 
@@ -202,7 +243,11 @@ async def count_new_posts(
     """How many posts arrived after `since` (exclusive), for the "N new posts"
     button (#291): the open feed polls this instead of reloading every post."""
     post = CommunityInteraction
-    query = select(func.count()).select_from(post).where(post.created_at > since)
+    query = (
+        select(func.count())
+        .select_from(post)
+        .where(post.created_at > since, _visible(post, current_user.id))
+    )
     if type:
         query = query.where(post.type.in_(type))
     return NewPostCount(count=await db.scalar(query) or 0)
@@ -248,7 +293,7 @@ async def delete_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSessi
 @router.put("/posts/{post_id}/love", status_code=status.HTTP_204_NO_CONTENT)
 async def love_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
     """Idempotent: loving a post twice keeps one love."""
-    await _post_exists(db, post_id)
+    await _post_exists(db, current_user.id, post_id)
     await db.execute(
         insert(CommunityReaction)
         .values(interaction_id=post_id, user_id=current_user.id, reaction_type="love")
@@ -260,7 +305,7 @@ async def love_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession
 
 @router.delete("/posts/{post_id}/love", status_code=status.HTTP_204_NO_CONTENT)
 async def unlove_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
-    await _post_exists(db, post_id)
+    await _post_exists(db, current_user.id, post_id)
     await db.execute(
         delete(CommunityReaction).where(
             CommunityReaction.interaction_id == post_id,
@@ -294,10 +339,13 @@ async def list_comments(
     post_id: uuid.UUID, current_user: CurrentUser, db: DbSession
 ) -> list[CommentRead]:
     """Oldest first."""
-    await _post_exists(db, post_id)
+    await _post_exists(db, current_user.id, post_id)
     query = (
         _comments_query()
-        .where(CommunityComment.interaction_id == post_id)
+        .where(
+            CommunityComment.interaction_id == post_id,
+            _visible(CommunityComment, current_user.id),
+        )
         .order_by(CommunityComment.created_at, CommunityComment.id)
     )
     return [_to_comment(row, current_user.id) for row in (await db.execute(query)).all()]
@@ -310,7 +358,7 @@ async def add_comment(
     post_id: uuid.UUID, payload: CommentCreate, current_user: CurrentUser, db: DbSession
 ) -> CommentRead:
     _require_confirmed(current_user)
-    await _post_exists(db, post_id)
+    await _post_exists(db, current_user.id, post_id)
     _check_crisis(payload.content, payload.crisis_ok)
     await _moderate(db, current_user, payload.content)
     comment = CommunityComment(
@@ -334,6 +382,288 @@ async def delete_comment(
     if comment is None:
         raise _COMMENT_NOT_FOUND
     await db.delete(comment)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- reports and blocks (#289) -----------------------------------------------
+
+# Open reports from this many members hide a post or comment until a
+# moderator restores or removes it.
+AUTO_HIDE_REPORTS = 3
+
+
+async def _file_report(
+    db: DbSession,
+    user: CurrentUser,
+    target: CommunityInteraction | CommunityComment,
+    payload: ReportCreate,
+) -> None:
+    if target.user_id == user.id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="You can't report your own words.",
+        )
+    column = (
+        CommunityReport.interaction_id
+        if isinstance(target, CommunityInteraction)
+        else CommunityReport.comment_id
+    )
+    details = (payload.details or "").strip() or None
+    await db.execute(
+        insert(CommunityReport)
+        .values(
+            {
+                "reporter_id": user.id,
+                column.key: target.id,
+                "reason": payload.reason,
+                "details": details,
+            }
+        )
+        .on_conflict_do_nothing()
+    )
+    open_reports = await db.scalar(
+        select(func.count())
+        .select_from(CommunityReport)
+        .where(column == target.id, CommunityReport.resolved_at.is_(None))
+    )
+    if target.hidden_at is None and open_reports >= AUTO_HIDE_REPORTS:
+        target.hidden_at = func.now()
+    await db.commit()
+
+
+@router.post("/posts/{post_id}/report", status_code=status.HTTP_204_NO_CONTENT)
+async def report_post(
+    post_id: uuid.UUID, payload: ReportCreate, current_user: CurrentUser, db: DbSession
+) -> Response:
+    """The reader stops seeing the post at once; three members' reports hide
+    it for everyone until a moderator looks."""
+    post = CommunityInteraction
+    target = await db.scalar(
+        select(post).where(post.id == post_id, _visible(post, current_user.id))
+    )
+    if target is None:
+        raise _POST_NOT_FOUND
+    await _file_report(db, current_user, target, payload)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/comments/{comment_id}/report", status_code=status.HTTP_204_NO_CONTENT)
+async def report_comment(
+    comment_id: uuid.UUID, payload: ReportCreate, current_user: CurrentUser, db: DbSession
+) -> Response:
+    comment = CommunityComment
+    target = await db.scalar(
+        select(comment).where(comment.id == comment_id, _visible(comment, current_user.id))
+    )
+    if target is None:
+        raise _COMMENT_NOT_FOUND
+    await _file_report(db, current_user, target, payload)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/blocks", status_code=status.HTTP_204_NO_CONTENT)
+async def block_member(payload: BlockCreate, current_user: CurrentUser, db: DbSession) -> Response:
+    """Blocks whoever wrote the post or comment. The app sends what it shows,
+    never a user id, so blocking an anonymous writer reveals nobody."""
+    if payload.post_id is not None:
+        post = CommunityInteraction
+        row = (
+            await db.execute(
+                select(post.user_id, post.anonymous).where(
+                    post.id == payload.post_id, _visible(post, current_user.id)
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            raise _POST_NOT_FOUND
+        author, anonymous = row.user_id, bool(row.anonymous)
+    else:
+        # Comments under an anonymous post show no names either, so a block
+        # made from one shows none.
+        comment = CommunityComment
+        row = (
+            await db.execute(
+                select(comment.user_id, CommunityInteraction.anonymous)
+                .join(CommunityInteraction, CommunityInteraction.id == comment.interaction_id)
+                .where(comment.id == payload.comment_id, _visible(comment, current_user.id))
+            )
+        ).one_or_none()
+        if row is None:
+            raise _COMMENT_NOT_FOUND
+        author, anonymous = row.user_id, bool(row.anonymous)
+    if author == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="You can't block yourself."
+        )
+    block = insert(CommunityBlock).values(
+        blocker_id=current_user.id, blocked_id=author, anonymous=anonymous
+    )
+    # Once blocked from something signed with a name, the list shows the name.
+    await db.execute(
+        block.on_conflict_do_update(
+            index_elements=["blocker_id", "blocked_id"],
+            set_={"anonymous": and_(CommunityBlock.anonymous, block.excluded.anonymous)},
+        )
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/blocks", response_model=list[BlockRead])
+async def list_blocks(current_user: CurrentUser, db: DbSession) -> list[BlockRead]:
+    """Newest first. A block made from an anonymous post shows no name."""
+    query = (
+        select(CommunityBlock, Profile.pseudonym)
+        .outerjoin(Profile, Profile.id == CommunityBlock.blocked_id)
+        .where(CommunityBlock.blocker_id == current_user.id)
+        .order_by(CommunityBlock.created_at.desc(), CommunityBlock.id)
+    )
+    return [
+        BlockRead(
+            id=block.id,
+            pseudonym=None if block.anonymous else pseudonym,
+            created_at=block.created_at,
+        )
+        for block, pseudonym in (await db.execute(query)).all()
+    ]
+
+
+@router.delete("/blocks/{block_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unblock_member(block_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
+    result = await db.execute(
+        delete(CommunityBlock).where(
+            CommunityBlock.id == block_id, CommunityBlock.blocker_id == current_user.id
+        )
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Block not found")
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- moderation (#289) --------------------------------------------------------
+
+Moderator = Annotated[User, Depends(require_moderator)]
+ModeratedKind = Literal["posts", "comments"]
+_MODERATION_QUEUE_LIMIT = 500
+
+
+@router.get("/moderation/reports", response_model=list[ReportedItem])
+async def moderation_queue(moderator: Moderator, db: DbSession) -> list[ReportedItem]:
+    """Posts and comments with open reports, most reported first."""
+    reports = (
+        await db.scalars(
+            select(CommunityReport)
+            .where(CommunityReport.resolved_at.is_(None))
+            .order_by(CommunityReport.created_at)
+            .limit(_MODERATION_QUEUE_LIMIT)
+        )
+    ).all()
+    groups: dict[tuple[str, uuid.UUID], list[CommunityReport]] = {}
+    for report in reports:
+        if report.interaction_id is not None:
+            key = ("post", report.interaction_id)
+        else:
+            key = ("comment", report.comment_id)
+        groups.setdefault(key, []).append(report)
+
+    targets: dict[tuple[str, uuid.UUID], tuple] = {}
+    post_ids = [i for kind, i in groups if kind == "post"]
+    comment_ids = [i for kind, i in groups if kind == "comment"]
+    if post_ids:
+        post = CommunityInteraction
+        rows = await db.execute(
+            select(post, Profile.pseudonym)
+            .outerjoin(Profile, Profile.id == post.user_id)
+            .where(post.id.in_(post_ids))
+        )
+        for item, pseudonym in rows.all():
+            name = None if item.anonymous else pseudonym
+            targets[("post", item.id)] = (item.message, name, bool(item.anonymous), item)
+    if comment_ids:
+        # Replies under an anonymous post show no names in the app; nor here.
+        rows = await db.execute(
+            _comments_query()
+            .add_columns(CommunityInteraction.anonymous)
+            .join(CommunityInteraction, CommunityInteraction.id == CommunityComment.interaction_id)
+            .where(CommunityComment.id.in_(comment_ids))
+        )
+        for item, pseudonym, under_anonymous in rows.all():
+            hidden_name = bool(under_anonymous)
+            name = None if hidden_name else pseudonym
+            targets[("comment", item.id)] = (item.content, name, hidden_name, item)
+
+    queue = []
+    for key, items in groups.items():
+        if key not in targets:
+            continue
+        words, author, anonymous, item = targets[key]
+        reasons: dict[str, int] = {}
+        for report in items:
+            reasons[report.reason] = reasons.get(report.reason, 0) + 1
+        queue.append(
+            ReportedItem(
+                kind=key[0],
+                id=key[1],
+                text=words,
+                author=author,
+                anonymous=anonymous,
+                created_at=item.created_at,
+                hidden_at=item.hidden_at,
+                report_count=len(items),
+                reasons=reasons,
+                details=[r.details for r in items if r.details],
+                first_reported_at=items[0].created_at,
+            )
+        )
+    queue.sort(key=lambda entry: (-entry.report_count, entry.first_reported_at))
+    return queue
+
+
+async def _moderated(
+    db: DbSession, kind: ModeratedKind, item_id: uuid.UUID
+) -> CommunityInteraction | CommunityComment:
+    model = CommunityInteraction if kind == "posts" else CommunityComment
+    item = await db.get(model, item_id)
+    if item is None:
+        raise _POST_NOT_FOUND if kind == "posts" else _COMMENT_NOT_FOUND
+    return item
+
+
+@router.post("/moderation/{kind}/{item_id}/{action}", status_code=status.HTTP_204_NO_CONTENT)
+async def moderate_item(
+    kind: ModeratedKind,
+    item_id: uuid.UUID,
+    action: Literal["hide", "restore"],
+    moderator: Moderator,
+    db: DbSession,
+) -> Response:
+    """Hide keeps it from everyone but its author; restore shows it again.
+    Either way its open reports are closed."""
+    item = await _moderated(db, kind, item_id)
+    if action == "hide":
+        if item.hidden_at is None:
+            item.hidden_at = func.now()
+    else:
+        item.hidden_at = None
+    column = CommunityReport.interaction_id if kind == "posts" else CommunityReport.comment_id
+    await db.execute(
+        update(CommunityReport)
+        .where(column == item_id, CommunityReport.resolved_at.is_(None))
+        .values(resolved_at=func.now(), resolved_by=moderator.id)
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/moderation/{kind}/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_item(
+    kind: ModeratedKind, item_id: uuid.UUID, moderator: Moderator, db: DbSession
+) -> Response:
+    """Removes it for good; its reports, comments and loves go with it."""
+    item = await _moderated(db, kind, item_id)
+    await db.delete(item)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

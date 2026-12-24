@@ -10,9 +10,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.models.community import COMMENT_MAX_LENGTH
+from app.models.community import COMMENT_MAX_LENGTH, REPORT_DETAILS_MAX_LENGTH
 
 # What the app writes: a milestone from the share dialog, the automatic
 # "N days" share from the sobriety counter, a support note, and a finished
@@ -95,3 +95,58 @@ class CommunityStats(BaseModel):
     milestones_this_week: int
     loves_this_week: int
     comments_this_week: int
+
+
+# --- reports, blocks and moderation (#289) -----------------------------------
+
+ReportReason = Literal["harassment", "unsafe", "spam", "other"]
+
+
+class ReportCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: ReportReason
+    details: str | None = Field(default=None, max_length=REPORT_DETAILS_MAX_LENGTH)
+
+
+class BlockCreate(BaseModel):
+    """Block whoever wrote this post or comment. The server finds the author,
+    so the app never learns who wrote an anonymous one."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    post_id: uuid.UUID | None = None
+    comment_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_target(self) -> "BlockCreate":
+        if (self.post_id is None) == (self.comment_id is None):
+            raise ValueError("Give either post_id or comment_id.")
+        return self
+
+
+class BlockRead(BaseModel):
+    id: uuid.UUID
+    # None when the block came from an anonymous post or comment.
+    pseudonym: str | None
+    created_at: datetime
+
+
+ReportedKind = Literal["post", "comment"]
+
+
+class ReportedItem(BaseModel):
+    """One reported post or comment with its open reports, for moderators."""
+
+    kind: ReportedKind
+    id: uuid.UUID
+    text: str | None
+    # None for an anonymous post: moderators judge the words, not the writer.
+    author: str | None
+    anonymous: bool
+    created_at: datetime | None
+    hidden_at: datetime | None
+    report_count: int
+    reasons: dict[str, int]
+    details: list[str]
+    first_reported_at: datetime

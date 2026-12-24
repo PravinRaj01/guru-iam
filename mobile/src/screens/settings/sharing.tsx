@@ -1,6 +1,7 @@
 // Settings → Sharing and privacy (#130): what supporters can see, whether to
 // hear from them and what the lock screen shows (saved to the account), then
-// the app lock, which belongs to this phone and applies at once.
+// the members blocked in the community (#289), then the app lock, which
+// belongs to this phone and applies at once.
 import { useState } from "react";
 
 import type { PrivacySettings, Profile } from "@guru/shared/api/profileService";
@@ -13,6 +14,7 @@ import { confirmOwner, phoneHasLock, type LockAfter } from "@/lib/app-lock";
 import { useLanguage } from "@/providers/language-provider";
 import { useLock } from "@/providers/lock-provider";
 
+import { BlockedMembers } from "./blocked-members";
 import { Divider, SaveRow, SwitchRow } from "./parts";
 import { prefsOf, saveProblem, useSaveProfile } from "./use-save-profile";
 
@@ -96,6 +98,7 @@ export function SharingSettings({ profile }: { profile: Profile }) {
           onSave={onSave}
         />
       </Card>
+      <BlockedMembers />
       <AppLockSettings />
     </>
   );

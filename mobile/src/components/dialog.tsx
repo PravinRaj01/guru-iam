@@ -35,7 +35,7 @@ export interface DialogOptions {
   /** An action sheet from the bottom, for a menu of options. */
   sheet?: boolean;
   /** The icon at the top of a dialog. Defaults to "danger" when a button deletes. */
-  tone?: "success" | "error" | "danger";
+  tone?: "success" | "error" | "danger" | "block";
 }
 
 interface Shown {
@@ -59,12 +59,15 @@ export const OPTION_ICONS = {
   edit: { ios: "pencil", android: "edit", web: "edit" },
   delete: { ios: "trash", android: "delete", web: "delete" },
   check: { ios: "checkmark", android: "check", web: "check" },
+  report: { ios: "flag", android: "flag", web: "flag" },
+  block: { ios: "nosign", android: "block", web: "block" },
 } satisfies Record<string, Icon>;
 
 const TONES = {
   success: { icon: { ios: "checkmark.circle", android: "check_circle", web: "check_circle" }, color: "success" },
   error: { icon: { ios: "exclamationmark.circle", android: "error", web: "error" }, color: "destructive" },
   danger: { icon: OPTION_ICONS.delete, color: "destructive" },
+  block: { icon: OPTION_ICONS.block, color: "destructive" },
 } satisfies Record<NonNullable<DialogOptions["tone"]>, { icon: Icon; color: keyof Palette }>;
 
 export function DialogHost() {

@@ -10,6 +10,7 @@ import { Comments } from "@/screens/community/comments";
 import { EditPost } from "@/screens/community/edit-post";
 import { captureSize } from "@/screens/community/milestone-picture";
 import { ShareMilestone } from "@/screens/community/share";
+import { BlockedMembers } from "@/screens/settings/blocked-members";
 import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
 
 const now = new Date();
@@ -221,7 +222,7 @@ describe("Community feed", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/post/[id]", params: { id: "p1", anonymous: "1" } });
   });
 
-  it("offers to edit or delete only your own post, and asks before deleting", async () => {
+  it("offers to edit or delete your own post, and asks before deleting", async () => {
     const api = fakeApi(
       routes({
         "GET /community/posts": { body: [post("p1", { is_mine: true }), post("p2")] },
@@ -231,9 +232,10 @@ describe("Community feed", () => {
     await renderWithProviders(<Community />);
 
     const options = await screen.findAllByRole("button", { name: "Post options" });
-    expect(options).toHaveLength(1);
+    expect(options).toHaveLength(2);
 
     await fireEvent.press(options[0]);
+    expect(alertButtons().map((b: { text: string }) => b.text)).toEqual(["Edit", "Delete", "Cancel"]);
     await pressAlert("Edit");
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/edit-post",
@@ -265,6 +267,49 @@ describe("Community feed", () => {
 describe("Comments", () => {
   beforeEach(() => ask({ id: "p1", anonymous: "0" }));
 
+  it("reports someone else's post with a reason, then drops it from the feed (#289)", async () => {
+    const api = fakeApi(
+      routes({
+        "GET /community/posts": { body: [post("p2")] },
+        "POST /community/posts/p2/report": { status: 204 },
+      }),
+    );
+    await renderWithProviders(<Community />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Post options" }));
+    expect(alertButtons().map((b: { text: string }) => b.text)).toEqual(["Report", "Block member", "Cancel"]);
+    await pressAlert("Report");
+    expect(alert).toHaveBeenLastCalledWith("Report this post", expect.any(String), expect.any(Array), { sheet: true });
+    const before = urls(api).filter((u) => u.includes("/community/posts?")).length;
+    await act(() => pressAlert("Spam or selling"));
+
+    const [report] = sent(api, "POST", "/community/posts/p2/report");
+    expect(JSON.parse(String(report[1].body))).toEqual({ reason: "spam" });
+    expect(alert).toHaveBeenLastCalledWith("Thanks for telling us", "You won't see it again.", undefined, {
+      tone: "success",
+    });
+    await waitFor(() =>
+      expect(urls(api).filter((u) => u.includes("/community/posts?")).length).toBeGreaterThan(before),
+    );
+  });
+
+  it("blocks a writer only after asking (#289)", async () => {
+    const api = fakeApi(
+      routes({ "GET /community/posts": { body: [post("p2")] }, "POST /community/blocks": { status: 204 } }),
+    );
+    await renderWithProviders(<Community />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Post options" }));
+    await pressAlert("Block member");
+    expect(alert).toHaveBeenLastCalledWith("Block this member?", expect.any(String), expect.any(Array), {
+      tone: "block",
+    });
+    expect(sent(api, "POST", "/community/blocks")).toHaveLength(0);
+    await act(() => pressAlert("Block"));
+    const [block] = sent(api, "POST", "/community/blocks");
+    expect(JSON.parse(String(block[1].body))).toEqual({ post_id: "p2" });
+  });
+
   it("lists the comments with who wrote them", async () => {
     fakeApi(routes({ "GET /community/posts/p1/comments": { body: [comment("c1")] } }));
     await renderWithProviders(<Comments />);
@@ -273,6 +318,26 @@ describe("Comments", () => {
     expect(screen.getByText("Arun")).toBeTruthy();
     expect(screen.getByText("Comments (1)")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete comment" })).toBeNull();
+  });
+
+  it("reports someone else's comment (#289)", async () => {
+    const api = fakeApi(
+      routes({
+        "GET /community/posts/p1/comments": { body: [comment("c1")] },
+        "POST /community/comments/c1/report": { status: 204 },
+      }),
+    );
+    ask({ id: "p1" });
+    await renderWithProviders(<Comments />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Comment options" }));
+    await pressAlert("Report");
+    expect(alert).toHaveBeenLastCalledWith("Report this comment", expect.any(String), expect.any(Array), {
+      sheet: true,
+    });
+    await act(() => pressAlert("Harassment or bullying"));
+    const [report] = sent(api, "POST", "/community/comments/c1/report");
+    expect(JSON.parse(String(report[1].body))).toEqual({ reason: "harassment" });
   });
 
   it("keeps commenters anonymous on an anonymous post", async () => {
@@ -513,5 +578,33 @@ describe("Edit a post", () => {
       }),
     );
     expect(router.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("Blocked members", () => {
+  it("lists blocked members, anonymous ones without a name, and unblocks (#289)", async () => {
+    const api = fakeApi(
+      routes({
+        "GET /community/blocks": {
+          body: [
+            { id: "b1", pseudonym: "Lou", created_at: "2026-12-20T10:00:00Z" },
+            { id: "b2", pseudonym: null, created_at: "2026-12-21T10:00:00Z" },
+          ],
+        },
+        "DELETE /community/blocks/b1": { status: 204 },
+      }),
+    );
+    await renderWithProviders(<BlockedMembers />);
+
+    expect(await screen.findByText("Lou")).toBeTruthy();
+    expect(screen.getByText("Anonymous member")).toBeTruthy();
+    await fireEvent.press(screen.getAllByRole("button", { name: "Unblock" })[0]);
+    await waitFor(() => expect(sent(api, "DELETE", "/community/blocks/b1")).toHaveLength(1));
+  });
+
+  it("says how to block when nobody is blocked", async () => {
+    fakeApi(routes({ "GET /community/blocks": { body: [] } }));
+    await renderWithProviders(<BlockedMembers />);
+    expect(await screen.findByTestId("blocked-empty")).toBeTruthy();
   });
 });

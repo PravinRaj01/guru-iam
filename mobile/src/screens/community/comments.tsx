@@ -1,6 +1,7 @@
 // A post's comments as a sheet over the feed (the web's CommentsDialog): read
-// them, add a supportive one (moderated on the server), delete your own. The
-// list refreshes every 15 s while open, as the web does.
+// them, add a supportive one (moderated on the server), delete your own,
+// report someone else's or block its writer (#289). The list refreshes every
+// 15 s while open, as the web does.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -20,7 +21,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { radius, spacing } from "@/theme";
 
-import { commentsKey, crisisPause, FEED_KEY, refusal, STATS_KEY } from "./use-community";
+import { commentsKey, crisisPause, FEED_KEY, refusal, safetyOptions, STATS_KEY } from "./use-community";
 
 const MAX = 500;
 
@@ -82,6 +83,14 @@ export function Comments() {
       },
     ]);
 
+  const options = (commentId: string) =>
+    dialog.alert(
+      t("community.card.commentOptions"),
+      undefined,
+      [...safetyOptions({ commentId }, t, refresh), { text: t("common.cancel"), style: "cancel" }],
+      { sheet: true },
+    );
+
   let list;
   if (comments.isPending) list = <LoadingState compact />;
   else if (comments.isError && !comments.data)
@@ -122,7 +131,13 @@ export function Comments() {
             color={colors.destructive}
             onPress={() => remove(c.id)}
           />
-        ) : null}
+        ) : (
+          <IconButton
+            icon={{ ios: "ellipsis", android: "more_vert", web: "more_vert" }}
+            label={t("community.card.commentOptions")}
+            onPress={() => options(c.id)}
+          />
+        )}
       </View>
     ));
 

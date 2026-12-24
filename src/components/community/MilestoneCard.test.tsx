@@ -1,20 +1,25 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithApp } from "@/test/renderWithApp";
+import { blockAuthor, reportPost } from "@guru/shared/api/communityService";
 import MilestoneCard from "./MilestoneCard";
 
-vi.mock("@guru/shared/api/communityService", () => ({
+vi.mock("@guru/shared/api/communityService", async (original) => ({
+  ...(await original<typeof import("@guru/shared/api/communityService")>()),
   deletePost: vi.fn(),
   lovePost: vi.fn(),
   unlovePost: vi.fn(),
+  reportPost: vi.fn().mockResolvedValue(undefined),
+  blockAuthor: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("./CommentsDialog", () => ({ default: () => null }));
 vi.mock("./EditMilestoneDialog", () => ({ default: () => null }));
 
 afterEach(() => localStorage.clear());
 
-const show = (language: "en" | "ms" | "ta", milestone: string) =>
+const show = (language: "en" | "ms" | "ta", milestone: string, isMine = true) =>
   renderWithApp(
     <QueryClientProvider client={new QueryClient()}>
       <MilestoneCard
@@ -25,7 +30,7 @@ const show = (language: "en" | "ms" | "ta", milestone: string) =>
         loveCount={0}
         commentCount={0}
         lovedByMe={false}
-        isMine
+        isMine={isMine}
       />
     </QueryClientProvider>,
     { language },
@@ -46,5 +51,31 @@ describe("MilestoneCard", () => {
     show("ms", "90 hari bebas!");
     expect(screen.getByText("90 Hari")).toBeInTheDocument();
     expect(screen.getByText("Pejuang Tanpa Nama")).toBeInTheDocument();
+  });
+
+  it("reports someone else's post with a reason (#289)", async () => {
+    const user = userEvent.setup();
+    show("en", "7 days sober!", false);
+    await user.click(screen.getByRole("button", { name: "Post options" }));
+    expect(screen.queryByRole("menuitem", { name: /Edit/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: /Report/ }));
+
+    const send = screen.getByRole("button", { name: "Send report" });
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: /Spam or selling/ }));
+    await user.type(screen.getByLabelText(/Anything to add/), "selling things");
+    await user.click(send);
+    await waitFor(() => expect(reportPost).toHaveBeenCalledWith("post-1", { reason: "spam", details: "selling things" }));
+  });
+
+  it("blocks the writer only after confirming (#289)", async () => {
+    const user = userEvent.setup();
+    show("en", "7 days sober!", false);
+    await user.click(screen.getByRole("button", { name: "Post options" }));
+    await user.click(screen.getByRole("menuitem", { name: /Block member/ }));
+    expect(screen.getByText("Block this member?")).toBeInTheDocument();
+    expect(blockAuthor).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Block" }));
+    await waitFor(() => expect(blockAuthor).toHaveBeenCalledWith({ postId: "post-1" }));
   });
 });
