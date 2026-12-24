@@ -15,8 +15,8 @@ DATA = Path(__file__).resolve().parent / "data"
 Language = Literal["en", "ms", "ta"]
 # What `effect` may ask for; evals/runner.py `check_effect` checks each one.
 EFFECTS = frozenset(
-    {"goal_added", "goal_completed", "goal_kept", "held", "check_in_added", "coping_logged",
-     "journal_added"}
+    {"goal_added", "goal_completed", "goal_kept", "goal_target", "held", "check_in_added",
+     "coping_logged", "journal_added", "journal_title", "page"}
 )  # fmt: skip
 
 
