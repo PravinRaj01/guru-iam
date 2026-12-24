@@ -84,6 +84,9 @@ function RootStack() {
             }}
           />
         </Stack.Protected>
+        {/* The emailed links (App Links, #252): open whatever the status. */}
+        <Stack.Screen name="confirm-email" />
+        <Stack.Screen name="reset-password" />
       </Stack>
     </>
   );

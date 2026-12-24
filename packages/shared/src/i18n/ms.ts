@@ -1466,4 +1466,5 @@ export const ms: Record<TranslationKey, string> = {
   "mobile.health.manageOnWeb": "Urus di laman web",
   "mobile.health.emptyHint": "Sambungkan Health Connect untuk melihat tidur, kadar jantung dan langkah di sini.",
   "mobile.health.openHealth": "Sambungkan data kesihatan anda",
+  "mobile.link.toSetup": "Teruskan persediaan",
 };

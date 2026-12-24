@@ -1464,6 +1464,7 @@ export const en = {
   "mobile.health.manageOnWeb": "Manage on the website",
   "mobile.health.emptyHint": "Connect Health Connect to see sleep, heart rate and steps here.",
   "mobile.health.openHealth": "Connect your health data",
+  "mobile.link.toSetup": "Continue setting up",
 } as const;
 
 export type TranslationKey = keyof typeof en;
