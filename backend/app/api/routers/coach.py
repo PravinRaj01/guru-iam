@@ -127,6 +127,7 @@ async def chat(payload: ChatRequest, current_user: CurrentUser, db: DbSession) -
     metrics = _metrics(turn)
     metadata: dict[str, Any] = {
         "tools_used": turn.tools_used,
+        "done_tools": turn.done_tools,
         "response_time_ms": response_ms,
         "agent_metrics": metrics.model_dump(),
     }
