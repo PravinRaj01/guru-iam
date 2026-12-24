@@ -49,6 +49,12 @@
         {
           "microphonePermission": "Allow Guru to use the microphone for voice notes in your journal."
         }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Guru to use Face ID to unlock the app when the app lock is on."
+        }
       ]
     ],
     "experiments": {

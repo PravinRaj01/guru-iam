@@ -17,6 +17,7 @@ jest.mock("expo-secure-store", () => {
 // An English phone unless a test says otherwise.
 jest.mock("expo-localization", () => ({
   getLocales: jest.fn(() => [{ languageCode: "en", languageTag: "en-US" }]),
+  getCalendars: jest.fn(() => [{ timeZone: "Asia/Kuala_Lumpur" }]),
 }));
 
 beforeEach(() => {
@@ -46,7 +47,15 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 // The native date picker has no Jest renderer.
-jest.mock("@expo/ui/community/datetime-picker", () => ({ DateTimePicker: () => null }));
+// A test picks a date or time with fireEvent(picker, "valueChange", event, date).
+jest.mock("@expo/ui/community/datetime-picker", () => {
+  const { createElement } = jest.requireActual("react");
+  const { View } = jest.requireActual("react-native");
+  return {
+    DateTimePicker: ({ testID, onValueChange }: { testID?: string; onValueChange?: unknown }) =>
+      createElement(View, { testID: testID ?? "date-picker", onValueChange }),
+  };
+});
 
 // Haptics do nothing in tests; the saved query cache lives in memory.
 jest.mock("expo-haptics", () => ({
@@ -58,6 +67,19 @@ jest.mock("expo-haptics", () => ({
 
 // Keeping the screen on: tests check it was asked for while a guide runs.
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
+
+// The app lock: a phone with a screen lock that says yes unless a test says otherwise.
+jest.mock("expo-local-authentication", () => ({
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+  getEnrolledLevelAsync: jest.fn(async () => 3),
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+}));
+jest.mock("expo-screen-capture", () => ({
+  preventScreenCaptureAsync: jest.fn(async () => {}),
+  allowScreenCaptureAsync: jest.fn(async () => {}),
+  enableAppSwitcherProtectionAsync: jest.fn(async () => {}),
+  disableAppSwitcherProtectionAsync: jest.fn(async () => {}),
+}));
 
 // The milestone picture: capturing gives a file, and the share sheet opens.
 jest.mock("react-native-view-shot", () => ({ captureRef: jest.fn(async () => "file:///tmp/milestone.png") }));
@@ -124,6 +146,20 @@ jest.mock("@expo/ui", () => {
     Host: ({ children }: { children: unknown }) => children,
     Slider: ({ onValueChange, value }: { onValueChange: (v: number) => void; value: number }) =>
       createElement(View, { testID: "slider", accessibilityValue: { now: value }, onValueChange }),
+    // A dropdown found by its label; fireEvent(picker, "valueChange", value) chooses.
+    Picker: Object.assign(
+      ({
+        accessibilityLabel,
+        selectedValue,
+        onValueChange,
+      }: {
+        accessibilityLabel?: string;
+        selectedValue: unknown;
+        onValueChange: (v: unknown) => void;
+      }) =>
+        createElement(View, { accessibilityLabel, accessibilityValue: { text: String(selectedValue) }, onValueChange }),
+      { Item: () => null },
+    ),
   };
 });
 
