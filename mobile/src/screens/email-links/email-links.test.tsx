@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Alert, Text } from "react-native";
+import { Text } from "react-native";
 
 import { useAuth } from "@/providers/auth-provider";
+import { dialog } from "@/components/dialog";
 import { ConfirmEmail } from "@/screens/email-links/confirm-email";
 import { ResetPassword } from "@/screens/email-links/reset-password";
 import { fakeApi, profile, renderWithProviders, saveSession, sessionResponse, user } from "@/test-utils";
@@ -15,7 +16,7 @@ function Status() {
 
 let alert: jest.SpyInstance;
 beforeEach(() => {
-  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
   jest.mocked(router.replace).mockClear();
 });
 afterEach(() => jest.restoreAllMocks());

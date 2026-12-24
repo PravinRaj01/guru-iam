@@ -1,10 +1,10 @@
 // Settings → Account → Password (#260), with the phone's Google dialog faked.
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Alert } from "react-native";
 
 import { SESSION_STORAGE_KEY } from "@guru/shared/api/client";
 
 import { getGoogleIdToken } from "@/lib/google-sign-in";
+import { dialog } from "@/components/dialog";
 import { deviceStorage } from "@/lib/storage";
 import { PasswordSettings } from "@/screens/settings/password";
 import { fakeApi as fakeRoutes, profile, renderWithProviders, saveSession, sessionResponse, user } from "@/test-utils";
@@ -33,7 +33,7 @@ function fakeApi(routes: Parameters<typeof fakeRoutes>[0]) {
 beforeEach(() => {
   mockAvailable = true;
   idToken.mockReset();
-  jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  jest.spyOn(dialog, "alert").mockImplementation(() => {});
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -68,7 +68,9 @@ describe("Password settings", () => {
 
     expect(api.calls).toHaveLength(1);
     expect(deviceStorage.getItem(SESSION_STORAGE_KEY)).toContain("fresh");
-    expect(Alert.alert).toHaveBeenCalledWith("Password changed", expect.stringContaining("Other devices"));
+    expect(dialog.alert).toHaveBeenCalledWith("Password changed", expect.stringContaining("Other devices"), undefined, {
+      tone: "success",
+    });
     expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
   });
 
@@ -82,7 +84,7 @@ describe("Password settings", () => {
     await press("Save new password");
 
     expect(screen.getByText("Your current password is wrong.")).toBeTruthy();
-    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(dialog.alert).not.toHaveBeenCalled();
   });
 
   it("checks the fields before sending", async () => {
@@ -120,7 +122,9 @@ describe("Password settings", () => {
     await press("Confirm with Google");
 
     expect(api.calls).toHaveLength(1);
-    expect(Alert.alert).toHaveBeenCalledWith("Password added", expect.stringContaining("or with Google"));
+    expect(dialog.alert).toHaveBeenCalledWith("Password added", expect.stringContaining("or with Google"), undefined, {
+      tone: "success",
+    });
   });
 
   it("does nothing when the Google dialog is closed", async () => {

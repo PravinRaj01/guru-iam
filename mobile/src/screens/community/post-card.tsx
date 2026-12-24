@@ -4,7 +4,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { deletePost, type CommunityPost } from "@guru/shared/api/communityService";
 import { dateLocales, fill } from "@guru/shared/i18n";
@@ -13,6 +13,7 @@ import { relativeTime } from "@guru/shared/logic/relativeTime";
 
 import { AppText } from "@/components/app-text";
 import { IconButton } from "@/components/icon-button";
+import { dialog, OPTION_ICONS } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { MIN_TOUCH, radius, spacing, type Palette } from "@/theme";
@@ -52,14 +53,14 @@ export function PostCard({ post, onChanged }: { post: CommunityPost; onChanged: 
       await love(post);
     } catch (error) {
       const { title, body } = refusal(error, t);
-      Alert.alert(title, body);
+      dialog.alert(title, body, undefined, { tone: "error" });
     } finally {
       setLoving(false);
     }
   };
 
   const remove = () =>
-    Alert.alert(t("community.card.deleteTitle"), t("community.card.deleteDesc"), [
+    dialog.alert(t("community.card.deleteTitle"), t("community.card.deleteDesc"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -70,21 +71,27 @@ export function PostCard({ post, onChanged }: { post: CommunityPost; onChanged: 
             onChanged();
           } catch (error) {
             const { title, body } = refusal(error, t);
-            Alert.alert(title, body);
+            dialog.alert(title, body, undefined, { tone: "error" });
           }
         },
       },
     ]);
 
   const options = () =>
-    Alert.alert(t("community.card.options"), undefined, [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("common.delete"), style: "destructive", onPress: remove },
-      {
-        text: t("common.edit"),
-        onPress: () => router.push({ pathname: "/edit-post", params: { id: post.id, message: text } }),
-      },
-    ]);
+    dialog.alert(
+      t("community.card.options"),
+      undefined,
+      [
+        {
+          text: t("common.edit"),
+          icon: OPTION_ICONS.edit,
+          onPress: () => router.push({ pathname: "/edit-post", params: { id: post.id, message: text } }),
+        },
+        { text: t("common.delete"), style: "destructive", icon: OPTION_ICONS.delete, onPress: remove },
+        { text: t("common.cancel"), style: "cancel" },
+      ],
+      { sheet: true },
+    );
 
   const openComments = () =>
     router.push({ pathname: "/post/[id]", params: { id: post.id, anonymous: anonymous ? "1" : "0" } });

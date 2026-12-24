@@ -5,7 +5,7 @@
 // password. Either way this phone stays signed in, every other device is
 // signed out, and an email says what changed.
 import { useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { changePassword } from "@guru/shared/api/authService";
 import { ApiError } from "@guru/shared/api/client";
@@ -19,6 +19,7 @@ import { FormAlert } from "@/components/form-alert";
 import { PasswordStrength } from "@/components/password-strength";
 import { Stepper } from "@/components/stepper";
 import { TextField, type TextInputHandle } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { getGoogleIdToken, googleSignInAvailable } from "@/lib/google-sign-in";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
@@ -241,8 +242,9 @@ export function PasswordSettings() {
   const done = () => {
     const added = openAs === "add";
     setOpenAs(null);
-    if (added) Alert.alert(t("settings.passwordAdded"), t("settings.passwordAddedDesc"));
-    else Alert.alert(t("settings.passwordChanged"), t("settings.passwordChangedDesc"));
+    if (added)
+      dialog.alert(t("settings.passwordAdded"), t("settings.passwordAddedDesc"), undefined, { tone: "success" });
+    else dialog.alert(t("settings.passwordChanged"), t("settings.passwordChangedDesc"), undefined, { tone: "success" });
   };
   const cancel = () => setOpenAs(null);
   const shownAdds = openAs ? openAs === "add" : adding;

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 
 import { addComment, COMMUNITY_POLL_MS, deleteComment, listComments } from "@guru/shared/api/communityService";
 import { dateLocales, fill } from "@guru/shared/i18n";
@@ -15,6 +15,7 @@ import { AppText } from "@/components/app-text";
 import { IconButton } from "@/components/icon-button";
 import { ErrorState, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { radius, spacing } from "@/theme";
@@ -56,14 +57,14 @@ export function Comments() {
       refresh();
     } catch (error) {
       const { title, body } = refusal(error, t);
-      Alert.alert(title, body);
+      dialog.alert(title, body, undefined, { tone: "error" });
     } finally {
       setSending(false);
     }
   };
 
   const remove = (commentId: string) =>
-    Alert.alert(t("community.comments.delete"), undefined, [
+    dialog.alert(t("community.comments.delete"), undefined, [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("common.delete"),
@@ -74,7 +75,7 @@ export function Comments() {
             refresh();
           } catch (error) {
             const { title, body } = refusal(error, t);
-            Alert.alert(title, body);
+            dialog.alert(title, body, undefined, { tone: "error" });
           }
         },
       },

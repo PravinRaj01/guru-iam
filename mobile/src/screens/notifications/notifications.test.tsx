@@ -1,10 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import { Alert } from "react-native";
 
 import type { AppNotification } from "@guru/shared/api/notificationService";
 
 import { Notifications } from "@/screens/notifications";
+import { dialog } from "@/components/dialog";
 import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
 
 const item = (overrides: Partial<AppNotification> = {}): AppNotification => ({
@@ -84,7 +84,7 @@ describe("Notifications", () => {
   });
 
   it("asks before clearing them all", async () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
     const api = fakeApi(routes({ "DELETE /notifications": { status: 204 } }));
     await renderWithProviders(<Notifications />);
 

@@ -2,7 +2,7 @@
 // A tap opens its screen and marks it read; a long press (or the screen
 // reader's actions) marks it read or unread, or removes it.
 import { SymbolView, type AndroidSymbol, type SFSymbol } from "expo-symbols";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import type { AppNotification, NotificationType } from "@guru/shared/api/notificationService";
 import { dateLocales } from "@guru/shared/i18n";
@@ -10,6 +10,7 @@ import { notificationText } from "@guru/shared/logic/notificationText";
 import { relativeTime } from "@guru/shared/logic/relativeTime";
 
 import { AppText } from "@/components/app-text";
+import { dialog, OPTION_ICONS } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { MIN_TOUCH, radius, spacing, type Palette } from "@/theme";
@@ -41,11 +42,16 @@ export function NotificationItem({
   const toggleLabel = t(unread ? "notifications.markRead" : "notifications.markUnread");
 
   const options = () =>
-    Alert.alert(title, undefined, [
-      { text: toggleLabel, onPress: onToggleRead },
-      { text: t("notifications.remove"), style: "destructive", onPress: onRemove },
-      { text: t("common.cancel"), style: "cancel" },
-    ]);
+    dialog.alert(
+      title,
+      undefined,
+      [
+        { text: toggleLabel, icon: OPTION_ICONS.check, onPress: onToggleRead },
+        { text: t("notifications.remove"), style: "destructive", icon: OPTION_ICONS.delete, onPress: onRemove },
+        { text: t("common.cancel"), style: "cancel" },
+      ],
+      { sheet: true },
+    );
 
   return (
     <Pressable

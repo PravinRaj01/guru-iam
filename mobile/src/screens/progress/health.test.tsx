@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as WebBrowser from "expo-web-browser";
-import { Alert, AppState, Linking, Platform } from "react-native";
+import { AppState, Linking, Platform } from "react-native";
 import * as HC from "react-native-health-connect";
 
 import { inSystemSheet } from "@/lib/app-lock";
+import { dialog } from "@/components/dialog";
 import { Health } from "@/screens/progress/health";
 import {
   daysToRead,
@@ -83,7 +84,7 @@ const pressAlert = async (text: string) => {
 
 beforeEach(() => {
   jest.replaceProperty(Platform, "OS", "android");
-  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
   hc.getSdkStatus.mockResolvedValue(3);
   hc.getGrantedPermissions.mockResolvedValue(READS);
   hc.requestPermission.mockResolvedValue(READS);

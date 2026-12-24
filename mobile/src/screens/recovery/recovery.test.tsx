@@ -3,9 +3,9 @@ import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Speech from "expo-speech";
-import { Alert } from "react-native";
 
 import { Recovery } from "@/screens/recovery";
+import { dialog } from "@/components/dialog";
 import { speechChunks } from "@/screens/recovery/coping/meditations";
 import { fakeApi, renderWithProviders, saveSession } from "@/test-utils";
 
@@ -135,7 +135,7 @@ describe("Journal", () => {
   });
 
   it("asks before deleting an entry", async () => {
-    const alert = jest.spyOn(Alert, "alert");
+    const alert = jest.spyOn(dialog, "alert");
     const api = fakeApi(routes({ "DELETE /journal-entries/e1": { status: 204 } }));
     await renderWithProviders(<Recovery />);
 

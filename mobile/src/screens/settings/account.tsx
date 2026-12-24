@@ -3,13 +3,14 @@
 // a confirmation that names what goes. Deleting the account in the app is
 // what Play and Apple require (MOBILE_PLAN.md §11).
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import type { TranslationKey } from "@guru/shared/i18n";
 
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
+import { dialog } from "@/components/dialog";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -46,15 +47,15 @@ export function AccountSettings() {
     setBusy(which);
     try {
       await action();
-      Alert.alert(t(done));
+      dialog.alert(t(done), undefined, undefined, { tone: "success" });
     } catch (error) {
-      Alert.alert(t("common.error"), saveProblem(error, t));
+      dialog.alert(t("common.error"), saveProblem(error, t), undefined, { tone: "error" });
       setBusy(null);
     }
   };
 
   const confirmReset = () =>
-    Alert.alert(
+    dialog.alert(
       t("settings.resetConfirm"),
       `${t("settings.resetLoses")}\n${list(RESET_LOSES)}\n\n${t("settings.resetKeeps")}`,
       [
@@ -68,7 +69,7 @@ export function AccountSettings() {
     );
 
   const confirmDelete = () =>
-    Alert.alert(
+    dialog.alert(
       t("settings.deleteConfirm"),
       `${t("settings.cantUndo")}\n\n${t("settings.deleteLoses")}\n${list(DELETE_LOSES)}`,
       [

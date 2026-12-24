@@ -4,7 +4,7 @@
 // email again, like Forgot password.
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ApiError } from "@guru/shared/api/client";
 import type { TranslationKey } from "@guru/shared/i18n";
@@ -16,6 +16,7 @@ import { FormAlert } from "@/components/form-alert";
 import { FormFrame } from "@/components/form-frame";
 import { PasswordStrength } from "@/components/password-strength";
 import { TextField, type TextInputHandle } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { authProblem } from "@/lib/auth-errors";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
@@ -58,7 +59,7 @@ function ChooseNewPassword({ token, onAskAgain }: { token: string; onAskAgain: (
     setLoading(true);
     try {
       await resetPassword(token, password);
-      Alert.alert(t("reset.done"), t("reset.doneDesc"));
+      dialog.alert(t("reset.done"), t("reset.doneDesc"), undefined, { tone: "success" });
       router.replace("/");
     } catch (error) {
       if (error instanceof ApiError && error.status === 400) setExpired(true);

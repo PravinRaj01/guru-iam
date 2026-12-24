@@ -2,9 +2,9 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import { subDays } from "date-fns";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { Alert } from "react-native";
 
 import { Today } from "@/screens/today";
+import { dialog } from "@/components/dialog";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 import { fakeApi, profile, renderWithProviders, saveSession, testQueryClient } from "@/test-utils";
 
@@ -142,7 +142,7 @@ describe("Today", () => {
   });
 
   it("asks before recording a relapse, then records it", async () => {
-    const alert = jest.spyOn(Alert, "alert");
+    const alert = jest.spyOn(dialog, "alert");
     const api = fakeApi(routes({ "POST /relapses": { body: { id: "r1" } } }));
     await renderWithProviders(<Today />);
 

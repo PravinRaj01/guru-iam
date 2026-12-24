@@ -1,4 +1,5 @@
-// The web's Button: primary (filled), outline and ghost, at least 44 pt tall.
+// The web's Button: primary (filled), destructive (filled red, for deleting),
+// outline and ghost, at least 44 pt tall.
 // While loading it shows a spinner, is read out as busy and ignores presses.
 // An optional icon sits before the label (the Google mark, for example).
 import type { ReactNode } from "react";
@@ -8,7 +9,7 @@ import { AppText } from "@/components/app-text";
 import { useTheme } from "@/providers/theme-provider";
 import { MIN_TOUCH, radius, spacing } from "@/theme";
 
-type Variant = "primary" | "outline" | "ghost";
+type Variant = "primary" | "destructive" | "outline" | "ghost";
 
 export function Button({
   label,
@@ -31,7 +32,14 @@ export function Button({
 }) {
   const { colors } = useTheme();
   const inactive = disabled || loading;
-  const text = variant === "primary" ? colors["primary-foreground"] : variant === "outline" ? colors.foreground : colors.primary;
+  const text =
+    variant === "primary"
+      ? colors["primary-foreground"]
+      : variant === "destructive"
+        ? colors["destructive-foreground"]
+        : variant === "outline"
+          ? colors.foreground
+          : colors.primary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,6 +51,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         variant === "primary" && { backgroundColor: colors.primary },
+        variant === "destructive" && { backgroundColor: colors.destructive },
         variant === "outline" && { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.background },
         pressed && { opacity: 0.85 },
         disabled && !loading && { opacity: 0.5 },

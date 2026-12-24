@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { subDays } from "date-fns";
 import * as Sharing from "expo-sharing";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
-import { Alert } from "react-native";
 import { captureRef } from "react-native-view-shot";
 
 import { Community } from "@/screens/community";
+import { dialog } from "@/components/dialog";
 import { Comments } from "@/screens/community/comments";
 import { EditPost } from "@/screens/community/edit-post";
 import { captureSize } from "@/screens/community/milestone-picture";
@@ -70,7 +70,7 @@ beforeEach(() => {
   jest.mocked(router.back).mockClear();
   jest.mocked(captureRef).mockClear();
   jest.mocked(Sharing.shareAsync).mockClear();
-  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
 });
 afterEach(() => alert.mockRestore());
 
@@ -173,7 +173,9 @@ describe("Community feed", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: "Love, 3" }));
 
-    await waitFor(() => expect(alert).toHaveBeenCalledWith("Confirm your email first", expect.any(String)));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith("Confirm your email first", expect.any(String), undefined, { tone: "error" }),
+    );
     expect(await screen.findByRole("button", { name: "Love, 3" })).not.toBeSelected();
   });
 
@@ -280,7 +282,11 @@ describe("Comments", () => {
     await fireEvent.changeText(screen.getByLabelText("Add a supportive comment…"), "rude words");
     await fireEvent.press(screen.getByRole("button", { name: "Post comment" }));
 
-    await waitFor(() => expect(alert).toHaveBeenCalledWith("Content not allowed", "Please keep comments supportive."));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith("Content not allowed", "Please keep comments supportive.", undefined, {
+        tone: "error",
+      }),
+    );
     expect(screen.getByLabelText("Add a supportive comment…").props.value).toBe("rude words");
   });
 
@@ -311,7 +317,7 @@ describe("Share a milestone", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Share milestone" }));
 
     await waitFor(() => expect(posted).toEqual([{ type: "milestone", message: "10 days sober!", anonymous: true }]));
-    expect(alert).toHaveBeenCalledWith("Milestone shared! 🎉", expect.any(String));
+    expect(alert).toHaveBeenCalledWith("Milestone shared! 🎉", expect.any(String), undefined, { tone: "success" });
     expect(router.back).toHaveBeenCalled();
   });
 
@@ -354,7 +360,7 @@ describe("Share a milestone", () => {
         { type: "goal_completed", message: "I finished my goal: Walk 20 minutes 🎯", anonymous: true },
       ]),
     );
-    expect(alert).toHaveBeenCalledWith("Goal shared! 🎯", expect.any(String));
+    expect(alert).toHaveBeenCalledWith("Goal shared! 🎯", expect.any(String), undefined, { tone: "success" });
   });
 
   it("stays open and says what to do when the email isn't confirmed", async () => {
@@ -364,7 +370,12 @@ describe("Share a milestone", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Share milestone" }));
 
     await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith("Confirm your email first", expect.stringContaining("Open the link")),
+      expect(alert).toHaveBeenCalledWith(
+        "Confirm your email first",
+        expect.stringContaining("Open the link"),
+        undefined,
+        { tone: "error" },
+      ),
     );
     expect(router.back).not.toHaveBeenCalled();
   });
@@ -397,7 +408,9 @@ describe("Share a milestone", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Share outside Guru" }));
 
     await waitFor(() =>
-      expect(alert).toHaveBeenCalledWith("Couldn't share", "This phone couldn't open its share menu."),
+      expect(alert).toHaveBeenCalledWith("Couldn't share", "This phone couldn't open its share menu.", undefined, {
+        tone: "error",
+      }),
     );
     expect(captureRef).not.toHaveBeenCalled();
   });
@@ -429,7 +442,11 @@ describe("Edit a post", () => {
     await fireEvent.changeText(screen.getByLabelText("Update your milestone…"), "30 days, no regrets");
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
 
-    await waitFor(() => expect(alert).toHaveBeenCalledWith("Content not allowed", "Please keep posts supportive."));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith("Content not allowed", "Please keep posts supportive.", undefined, {
+        tone: "error",
+      }),
+    );
     expect(router.back).not.toHaveBeenCalled();
   });
 });

@@ -4,13 +4,14 @@
 // "mark all read" and "clear all". With nothing yet, it says how to get some.
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import type { AppNotification } from "@guru/shared/api/notificationService";
 
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { ErrorState, LoadingState } from "@/components/states";
+import { dialog } from "@/components/dialog";
 import { appRoute } from "@/lib/notification-routes";
 import { useNotifications } from "@/lib/use-notifications";
 import { useLanguage } from "@/providers/language-provider";
@@ -37,7 +38,7 @@ export function Notifications() {
     router.push(appRoute(n.url));
   };
   const clearAll = () =>
-    Alert.alert(t("notifications.clearTitle"), t("notifications.clearDesc"), [
+    dialog.alert(t("notifications.clearTitle"), t("notifications.clearDesc"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("notifications.clearConfirm"), style: "destructive", onPress: bell.clear },
     ]);

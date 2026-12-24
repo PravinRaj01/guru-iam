@@ -6,7 +6,7 @@
 import * as Speech from "expo-speech";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { generateMeditation } from "@guru/shared/api/aiService";
 import { fill, type TranslationKey } from "@guru/shared/i18n";
@@ -15,6 +15,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { ProgressBar } from "@/components/progress-bar";
+import { dialog } from "@/components/dialog";
 import { problemText } from "@/lib/problem";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -158,7 +159,7 @@ export function Meditations() {
           onError: () => {
             if (run.current !== mine) return;
             stop();
-            Alert.alert(t("coping.audioFailed"), t("mobile.coping.speechFailed"));
+            dialog.alert(t("coping.audioFailed"), t("mobile.coping.speechFailed"), undefined, { tone: "error" });
           },
           onDone:
             i === chunks.length - 1
@@ -173,7 +174,9 @@ export function Meditations() {
     } catch (error) {
       if (run.current !== mine) return;
       stop();
-      Alert.alert(t("coping.meditationFailed"), problemText(error, t, "coping.tryAgain"));
+      dialog.alert(t("coping.meditationFailed"), problemText(error, t, "coping.tryAgain"), undefined, {
+        tone: "error",
+      });
     }
   };
 
