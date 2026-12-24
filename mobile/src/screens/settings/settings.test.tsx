@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
@@ -12,7 +12,7 @@ import { THEME_KEY } from "@/providers/theme-provider";
 import { Settings } from "@/screens/settings";
 import { SettingsSection } from "@/screens/settings/section";
 import type { SettingsSectionId } from "@/screens/settings/sections";
-import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
+import { fakeApi, profile, Providers, renderWithProviders, saveSession, sessionResponse } from "@/test-utils";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
@@ -295,6 +295,23 @@ describe("App lock", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "Unlock" }));
     await waitFor(() => expect(screen.queryByText("Guru is locked")).toBeNull());
+  });
+
+  it("doesn't ask after a password sign-in when the saved session was refused", async () => {
+    deviceStorage.setItem(APP_LOCK_KEY, JSON.stringify({ on: true, after: 60 }));
+    saveSession({ expires_at: Math.floor(Date.now() / 1000) - 10 });
+    fakeApi({
+      "POST /auth/refresh": { status: 401, body: { detail: "Invalid refresh token" } },
+      "POST /auth/login": { body: sessionResponse() },
+      "GET /profiles/me": { body: profile() },
+    });
+    const { result } = await renderHook(() => useAuth(), { wrapper: Providers });
+    await waitFor(() => expect(result.current.status).toBe("signedOut"));
+
+    await act(() => result.current.signIn("kavi@example.com", "test-password"));
+
+    expect(result.current.status).toBe("signedIn");
+    expect(screen.queryByText("Guru is locked")).toBeNull();
   });
 
   it("locks again after the chosen time away, and not after a shorter one", async () => {

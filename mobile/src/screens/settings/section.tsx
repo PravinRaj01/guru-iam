@@ -1,5 +1,6 @@
 // One Settings section on its own screen. Sections that change the profile
 // wait for it; the rest (appearance, AI, account) show at once.
+import { useHeaderHeight } from "expo-router/react-navigation";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from "react-native";
 
@@ -29,6 +30,8 @@ function WithProfile({ children }: { children: (profile: Profile) => ReactNode }
 
 export function SettingsSection({ id }: { id: SettingsSectionId }) {
   const { colors } = useTheme();
+  // The section sits under the stack header, which the keyboard offset must include.
+  const headerHeight = useHeaderHeight();
   const panes: Record<SettingsSectionId, ReactNode> = {
     profile: <WithProfile>{(p) => <ProfileSettings profile={p} />}</WithProfile>,
     appearance: <AppearanceSettings />,
@@ -45,7 +48,11 @@ export function SettingsSection({ id }: { id: SettingsSectionId }) {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={headerHeight}
+      style={styles.flex}
+    >
       <ScrollView
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={styles.content}

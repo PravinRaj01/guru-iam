@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Modal, StyleSheet, View } from "react-native";
 
-import { getStoredSession } from "@guru/shared/api/client";
+import { getStoredSession, onSessionChange } from "@guru/shared/api/client";
 
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
@@ -37,6 +37,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(() => readLockSetting().on && getStoredSession() !== null);
   const leftAt = useRef<number | null>(null);
   const active = status === "signedIn" && setting.on;
+
+  // A session refused at launch, or a sign-out, ends the lock: signing in
+  // again with a password doesn't ask a second time.
+  useEffect(() => onSessionChange((next) => !next && setLocked(false)), []);
 
   useEffect(() => {
     void hideScreen(active);
