@@ -10,6 +10,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.api.routers.community import clear_stats_cache
 from app.services.moderation import (
     CAPS_REASON,
     EMPTY_REASON,
@@ -300,6 +301,83 @@ async def test_crisis_words_pause_for_the_helplines(client: httpx.AsyncClient, t
     assert (posted.status_code, edited.status_code, comment.status_code) == (201, 200, 201)
 
 
+async def test_feed_pages_follow_on_in_every_order(client: httpx.AsyncClient) -> None:
+    """#290: `after` the last post of a page gives the next one, with nothing
+    repeated or skipped, newest first and in the popular orders."""
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    posts = [await _post(client, alice, f"Day {n}") for n in range(5)]
+    # Loves: Day 1 twice, Day 3 once; comments: Day 4 once
+    for session, n in ((alice, 1), (bob, 1), (bob, 3)):
+        await client.put(f"{API}/posts/{posts[n]['id']}/love", headers=bearer(session))
+    await client.post(
+        f"{API}/posts/{posts[4]['id']}/comments", headers=bearer(bob), json={"content": "Yes!"}
+    )
+
+    async def pages(**params) -> list[list[str]]:
+        found, after = [], None
+        while True:
+            page = await _feed(
+                client, alice, mine=True, limit=2, **params, **({"after": after} if after else {})
+            )
+            if not page:
+                return found
+            found.append([p["message"] for p in page])
+            after = page[-1]["id"]
+
+    assert await pages() == [["Day 4", "Day 3"], ["Day 2", "Day 1"], ["Day 0"]]
+    assert await pages(sort="loves") == [["Day 1", "Day 3"], ["Day 4", "Day 2"], ["Day 0"]]
+    assert await pages(sort="comments") == [["Day 4", "Day 3"], ["Day 2", "Day 1"], ["Day 0"]]
+
+    gone = await client.get(
+        f"{API}/posts", headers=bearer(alice), params={"after": str(uuid.uuid4())}
+    )
+    assert gone.status_code == 404
+
+
+async def test_counts_stay_in_step_with_loves_and_comments(client: httpx.AsyncClient) -> None:
+    """#291: the stored counts follow every love, unlove, comment and delete."""
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    post = await _post(client, alice, "One month")
+    head = bearer(bob)
+
+    await client.put(f"{API}/posts/{post['id']}/love", headers=head)
+    await client.put(f"{API}/posts/{post['id']}/love", headers=head)  # still one
+    comment = (
+        await client.post(
+            f"{API}/posts/{post['id']}/comments", headers=head, json={"content": "Hi"}
+        )
+    ).json()
+    await client.post(f"{API}/posts/{post['id']}/comments", headers=head, json={"content": "Wow"})
+    [mine] = await _feed(client, alice, mine=True)
+    assert (mine["love_count"], mine["comment_count"]) == (1, 2)
+
+    await client.delete(f"{API}/posts/{post['id']}/love", headers=head)
+    await client.delete(f"{API}/comments/{comment['id']}", headers=head)
+    [mine] = await _feed(client, alice, mine=True)
+    assert (mine["love_count"], mine["comment_count"]) == (0, 1)
+
+
+async def test_new_post_count_since_the_newest_seen(client: httpx.AsyncClient) -> None:
+    """#291: the open feed asks how many posts are newer than its top one."""
+    alice = await _member(client, "Alice")
+    seen = await _post(client, alice, "Seen")
+
+    async def new(**params) -> int:
+        response = await client.get(
+            f"{API}/posts/new",
+            headers=bearer(alice),
+            params={"since": seen["created_at"], **params},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["count"]
+
+    assert await new() == 0
+    await _post(client, alice, "Fresh")
+    await _post(client, alice, "Shared goal", type="goal_completed")
+    assert await new() == 2
+    assert await new(type="goal_completed") == 1
+
+
 async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:
     alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
     before = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
@@ -314,6 +392,10 @@ async def test_stats_and_heartbeat(client: httpx.AsyncClient) -> None:
     for session in (alice, bob, bob):
         assert (await client.post(f"{API}/heartbeat", headers=bearer(session))).status_code == 204
 
+    # Cached for a minute (#291): the same answer until it runs out
+    cached = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
+    assert cached == before
+    clear_stats_cache()
     after = (await client.get(f"{API}/stats", headers=bearer(alice))).json()
     assert after["total_members"] >= 2
     assert after["online_members"] - before["online_members"] == 2

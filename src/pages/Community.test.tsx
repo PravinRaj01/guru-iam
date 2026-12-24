@@ -11,13 +11,16 @@ vi.mock("@/components/community/ShareMilestoneDialog", () => ({
   default: ({ open }: { open: boolean }) => (open ? <div role="dialog">Share dialog</div> : null),
 }));
 vi.mock("@/components/community/MilestoneCard", () => ({ default: ({ milestone }: { milestone: string }) => <article>{milestone}</article> }));
-vi.mock("@guru/shared/api/communityService", () => ({
-  COMMUNITY_POLL_MS: 15_000,
-  CELEBRATIONS: ["milestone", "goal_completed"],
+vi.mock("@guru/shared/api/communityService", async (original) => ({
+  ...(await original<typeof import("@guru/shared/api/communityService")>()),
   listPosts: vi.fn(),
+  countNewPosts: vi.fn(),
   getCommunityStats: async () => ({ total_members: 1240, online_members: 7, milestones_this_week: 18, loves_this_week: 96, comments_this_week: 31 }),
   sendHeartbeat: async () => undefined,
 }));
+
+const post = (n: number) =>
+  ({ id: `p${n}`, message: `Post ${n}`, created_at: new Date(Date.UTC(2026, 11, 1, 0, 0, 60 - n)).toISOString() }) as never;
 
 const show = () =>
   renderWithApp(
@@ -27,7 +30,8 @@ const show = () =>
   );
 
 beforeEach(() => {
-  vi.mocked(community.listPosts).mockResolvedValue([]);
+  vi.mocked(community.listPosts).mockReset().mockResolvedValue([]);
+  vi.mocked(community.countNewPosts).mockReset().mockResolvedValue(0);
 });
 
 describe("Community", () => {
@@ -70,5 +74,31 @@ describe("Community", () => {
     fireEvent.click(screen.getByRole("button", { name: "Most comments" }));
     expect(await screen.findByRole("button", { name: "Most comments", pressed: true })).toBeInTheDocument();
     expect(community.listPosts).toHaveBeenLastCalledWith(expect.objectContaining({ sort: "comments" }));
+  });
+
+  it("shows older posts a page at a time (#290)", async () => {
+    vi.mocked(community.listPosts)
+      .mockResolvedValueOnce(Array.from({ length: 20 }, (_, n) => post(n)))
+      .mockResolvedValueOnce([post(20), post(21)]);
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Show older posts" }));
+
+    expect(await screen.findByText("Post 21")).toBeInTheDocument();
+    expect(community.listPosts).toHaveBeenLastCalledWith(expect.objectContaining({ after: "p19", limit: 20 }));
+    expect(screen.queryByRole("button", { name: "Show older posts" })).not.toBeInTheDocument();
+    expect(screen.getByText("You've seen every post")).toBeInTheDocument();
+  });
+
+  it("offers the new posts instead of reloading the feed (#291)", async () => {
+    vi.mocked(community.listPosts).mockResolvedValueOnce([post(1)]).mockResolvedValue([post(0), post(1)]);
+    vi.mocked(community.countNewPosts).mockResolvedValueOnce(1);
+    window.scrollTo = vi.fn();
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "1 new post" }));
+
+    expect(await screen.findByText("Post 0")).toBeInTheDocument();
+    expect(community.countNewPosts).toHaveBeenCalledWith(expect.objectContaining({ since: (post(1) as { created_at: string }).created_at }));
   });
 });

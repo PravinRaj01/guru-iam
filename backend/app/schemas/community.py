@@ -85,6 +85,10 @@ class CommentCreate(BaseModel):
     crisis_ok: bool = False
 
 
+class NewPostCount(BaseModel):
+    count: int
+
+
 class CommunityStats(BaseModel):
     total_members: int
     online_members: int

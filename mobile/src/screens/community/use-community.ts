@@ -1,7 +1,8 @@
-// The community's data, as the web's Community page reads it: the feed (polled
-// every 15 s while the tab is open, as the web replaced realtime), the week's
-// stats, the online heartbeat, loves, and the words for a refused post.
-import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+// The community's data, as the web's Community page reads it: the feed in pages
+// of 20 (#290), the count of newer posts asked every 15 s while the tab is open
+// (#291), the week's stats, the online heartbeat, loves, and the words for a
+// refused post.
+import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { router, useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -10,8 +11,14 @@ import { ApiError } from "@guru/shared/api/client";
 import {
   CELEBRATIONS,
   COMMUNITY_POLL_MS,
+  countNewPosts,
+  FEED_PAGE_SIZE,
+  feedPosts,
   getCommunityStats,
+  HEARTBEAT_MS,
   isCrisisPause,
+  newestPostTime,
+  nextFeedPage,
   listPosts,
   lovePost,
   needsConfirmedEmail,
@@ -37,20 +44,37 @@ export const commentsKey = (postId: string) => ["community-comments", postId] as
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Pages of 20; the list asks for the next at its end (#290). Not polled
+ * (#291): `useNewPosts` says when there's something new. */
 export function useFeed(feed: Feed, popularBy: PopularBy) {
-  const focused = useIsFocused();
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: [...FEED_KEY, feed, popularBy],
-    queryFn: () => {
-      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: 20 };
+    queryFn: ({ pageParam }) => {
+      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: FEED_PAGE_SIZE, after: pageParam };
       if (feed === "my-posts") options.mine = true;
       if (feed === "week") options.since = new Date(Date.now() - WEEK_MS).toISOString();
       if (feed === "most-supported") options.sort = popularBy === "likes" ? "loves" : "comments";
       return listPosts(options);
     },
-    // Only while the tab is in front; React Query also pauses in the background.
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextFeedPage,
+  });
+  return { ...query, posts: query.data ? feedPosts(query.data.pages) : undefined };
+}
+
+/** How many posts are newer than the top one, asked every 15 s while the tab
+ * is in front, on the newest-first feeds only (#291). */
+export function useNewPosts(feed: Feed, posts: readonly CommunityPost[] | undefined) {
+  const focused = useIsFocused();
+  const newest = posts ? newestPostTime(posts) : undefined;
+  const watches = feed === "latest" || feed === "week";
+  const { data = 0 } = useQuery({
+    queryKey: ["community-new", newest],
+    queryFn: () => countNewPosts({ since: newest!, type: CELEBRATIONS }),
+    enabled: watches && !!newest && focused,
     refetchInterval: focused ? COMMUNITY_POLL_MS : false,
   });
+  return watches ? data : 0;
 }
 
 export function useStats() {
@@ -62,7 +86,7 @@ export function useStats() {
   });
 }
 
-/** "Online now" counts members seen in the last five minutes: a beat a minute while here. */
+/** "Online now" counts members seen in the last five minutes: a beat every two minutes while here. */
 export function useHeartbeat() {
   const focused = useIsFocused();
   useEffect(() => {
@@ -72,7 +96,7 @@ export function useHeartbeat() {
       if (AppState.currentState !== "background") sendHeartbeat().catch(() => undefined);
     };
     beat();
-    const timer = setInterval(beat, 60_000);
+    const timer = setInterval(beat, HEARTBEAT_MS);
     const subscription = AppState.addEventListener("change", (state) => state === "active" && beat());
     return () => {
       clearInterval(timer);
@@ -81,10 +105,12 @@ export function useHeartbeat() {
   }, [focused]);
 }
 
-/** Every cached feed list, with one post changed. */
+/** Every cached feed, every page, with one post changed. */
 function patchPost(queryClient: QueryClient, postId: string, change: (post: CommunityPost) => CommunityPost) {
-  queryClient.setQueriesData<CommunityPost[]>({ queryKey: FEED_KEY }, (posts) =>
-    posts?.map((p) => (p.id === postId ? change(p) : p)),
+  queryClient.setQueriesData<InfiniteData<CommunityPost[]>>({ queryKey: FEED_KEY }, (data) =>
+    data?.pages
+      ? { ...data, pages: data.pages.map((page) => page.map((p) => (p.id === postId ? change(p) : p))) }
+      : data,
   );
 }
 
