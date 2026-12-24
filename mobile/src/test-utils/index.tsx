@@ -86,8 +86,16 @@ export function fakeApi(routes: Record<string, Reply | Handler>) {
   return mock;
 }
 
-/** A query cache like each test gets; pass one in to start with data already there. */
-export const testQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/**
+ * A query cache like each test gets; pass one in to start with data already
+ * there. `gcTime: Infinity` schedules no garbage-collection timer: the
+ * default 5-minute one kept Jest running after a test file finished (#230).
+ * Each test gets a fresh cache, so nothing piles up.
+ */
+export const testQueryClient = () =>
+  new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } },
+  });
 
 /** The app's providers, with a fresh query cache for each test unless one is given. */
 export function Providers({ children, queryClient }: { children: ReactNode; queryClient?: QueryClient }) {
