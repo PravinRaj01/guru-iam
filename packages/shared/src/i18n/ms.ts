@@ -1393,4 +1393,12 @@ export const ms: Record<TranslationKey, string> = {
   "mobile.coping.awake": "Skrin kekal menyala sehingga ia tamat atau anda berhenti.",
   "mobile.coping.hideScript": "Sembunyikan skrip",
   "mobile.coping.speechFailed": "Tidak dapat membacanya dengan kuat. Semak tetapan teks-ke-pertuturan telefon.",
+  "mobile.coach.chatsHint": "Pilih sembang untuk diteruskan, atau mulakan yang baharu.",
+  "mobile.coach.openChats": "Buka sembang anda",
+  "mobile.coach.newHint": "Mesej anda yang seterusnya memulakan sembang baharu.",
+  "mobile.coach.gone": "Perbualan ini tidak wujud lagi. Mulakan yang baharu.",
+  "mobile.coach.unavailable": "Jurulatih AI tidak tersedia sekarang. Sila cuba lagi nanti.",
+  "mobile.coach.renameHint": "Taip nama baharu, kemudian simpan.",
+  "mobile.coach.deleteFailed": "Tidak dapat memadam sembang",
+  "mobile.coach.call": "Hubungi {name}, {number}",
 };

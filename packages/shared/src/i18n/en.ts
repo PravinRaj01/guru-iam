@@ -1391,6 +1391,14 @@ export const en = {
   "mobile.coping.awake": "The screen stays on until it ends or you stop.",
   "mobile.coping.hideScript": "Hide script",
   "mobile.coping.speechFailed": "Couldn't read it aloud. Check the phone's text-to-speech settings.",
+  "mobile.coach.chatsHint": "Pick a chat to carry on, or start a new one.",
+  "mobile.coach.openChats": "Open your chats",
+  "mobile.coach.newHint": "Your next message starts a new chat.",
+  "mobile.coach.gone": "This conversation no longer exists. Start a new one.",
+  "mobile.coach.unavailable": "The AI coach isn't available right now. Please try again later.",
+  "mobile.coach.renameHint": "Type a new name, then save.",
+  "mobile.coach.deleteFailed": "Couldn't delete the chat",
+  "mobile.coach.call": "Call {name}, {number}",
 } as const;
 
 export type TranslationKey = keyof typeof en;

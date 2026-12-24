@@ -24,6 +24,13 @@ export function appRoute(url: unknown): Href {
   if (typeof url !== "string" || !url.startsWith("/")) return "/";
   const path = url.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (OWN[path]) return OWN[path];
+  // A coach check-in opens its own conversation.
+  if (path === "/ai-agent") {
+    // Read by hand: React Native's URLSearchParams is only partly there.
+    const match = /[?&]conversation=([^&#]+)/.exec(url);
+    const conversation = match ? decodeURIComponent(match[1]) : null;
+    if (conversation) return { pathname: "/coach", params: { conversation } };
+  }
   for (const section of SECTIONS) {
     const page = section.pages.find((p) => p.webPath === path);
     if (page) return page.route ?? TAB[section.route];

@@ -33,7 +33,13 @@ export type RecoveryTab = (typeof RECOVERY_TABS)[number];
 export const recoveryTab = (tab: RecoveryTab): Href => ({ pathname: "/recovery", params: { tab } });
 
 export const SECTIONS: Section[] = [
-  { id: "today", route: "index", labelKey: "nav.today", icon: { sf: "house.fill", md: "home" }, pages: [{ labelKey: "nav.dashboard", webPath: "/" }] },
+  {
+    id: "today",
+    route: "index",
+    labelKey: "nav.today",
+    icon: { sf: "house.fill", md: "home" },
+    pages: [{ labelKey: "nav.dashboard", webPath: "/" }],
+  },
   {
     id: "recovery",
     route: "recovery",
@@ -62,7 +68,7 @@ export const SECTIONS: Section[] = [
     route: "coach",
     labelKey: "nav.coach",
     icon: { sf: "bubble.left.and.bubble.right.fill", md: "forum" },
-    pages: [{ labelKey: "nav.aiCoach", webPath: "/ai-agent" }],
+    pages: [{ labelKey: "nav.aiCoach", webPath: "/ai-agent", route: "/coach" }],
   },
   {
     id: "community",
