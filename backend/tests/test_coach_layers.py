@@ -371,6 +371,9 @@ def test_said_by_user() -> None:
         ('Should I create the goal "Run 5k"? Reply yes to confirm.', False),
         ("What goal would you like to set up?", False),
         ("I can set up a goal once you tell me what it is.", False),
+        ("Shall I set up the goal for you?", False),
+        ("Should I add it? Reply yes to confirm.", False),
+        ("Great question! I've added it.", True),
     ],
 )
 def test_claims_saved(reply: str, claims: bool) -> None:

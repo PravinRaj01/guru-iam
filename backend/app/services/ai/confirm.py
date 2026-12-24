@@ -207,9 +207,16 @@ _CLAIMS_SAVED = re.compile(
 )
 
 
+_SENTENCES = re.compile(r"[^.!?？\n]+[.!?？]*")
+
+
 def claims_saved(reply: str) -> bool:
-    """Whether the reply tells the user something was created, saved or logged."""
-    return bool(_CLAIMS_SAVED.search(reply))
+    """Whether the reply tells the user something was created, saved or
+    logged. An offer ("Shall I set up the goal?") is a question, not a claim."""
+    return any(
+        _CLAIMS_SAVED.search(sentence) and not sentence.rstrip().endswith(("?", "？"))
+        for sentence in _SENTENCES.findall(reply)
+    )
 
 
 def asks_yes_to_delete_or_change(reply: str) -> bool:
