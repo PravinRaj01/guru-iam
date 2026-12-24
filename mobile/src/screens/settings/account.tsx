@@ -16,6 +16,7 @@ import { useTheme } from "@/providers/theme-provider";
 import { spacing } from "@/theme";
 
 import { Divider } from "./parts";
+import { PasswordSettings } from "./password";
 import { saveProblem } from "./use-save-profile";
 
 const RESET_LOSES: TranslationKey[] = [
@@ -108,6 +109,8 @@ export function AccountSettings() {
           }}
         />
       </Card>
+
+      <PasswordSettings />
 
       <Card
         title={t("settings.danger")}

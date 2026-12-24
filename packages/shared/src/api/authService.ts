@@ -102,6 +102,22 @@ export const resetPassword = async (token: string, password: string): Promise<Se
   return saveSession(response);
 };
 
+/** Changes the password (send the current one), or adds one to an account
+ * made with Google (send a Google ID token from the last few minutes) (#260).
+ * This device gets a fresh session; every other session ends. */
+export const changePassword = async (input: {
+  newPassword: string;
+  currentPassword?: string;
+  googleCredential?: string;
+}): Promise<Session> => {
+  const response = await apiClient.post<SessionResponse>("/auth/password", {
+    new_password: input.newPassword,
+    current_password: input.currentPassword ?? null,
+    google_credential: input.googleCredential ?? null,
+  });
+  return saveSession(response);
+};
+
 type AuthEvent = "SIGNED_IN" | "SIGNED_OUT";
 
 export const auth = {

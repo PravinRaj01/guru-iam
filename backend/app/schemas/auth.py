@@ -49,6 +49,17 @@ class ResetPasswordRequest(BaseModel):
     password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
 
 
+class PasswordChangeRequest(BaseModel):
+    """Changes the signed-in member's password, with the current one, or adds
+    one to an account made with Google, with a fresh Google ID token (#260)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    new_password: str = Field(min_length=PASSWORD_MIN, max_length=PASSWORD_MAX)
+    current_password: str | None = Field(default=None, max_length=PASSWORD_MAX)
+    google_credential: str | None = Field(default=None, min_length=1, max_length=4096)
+
+
 class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 

@@ -35,6 +35,7 @@ from app.schemas.auth import (
     ForgotPasswordRequest,
     GoogleSignInRequest,
     LoginRequest,
+    PasswordChangeRequest,
     RefreshRequest,
     ResetPasswordRequest,
     SessionResponse,
@@ -66,6 +67,16 @@ _INVALID_GOOGLE = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Google sign-in didn't work. Please try again.",
 )
+# 400, not 401: the clients read a 401 as an expired session and sign out.
+_WRONG_CURRENT_PASSWORD = HTTPException(
+    status_code=status.HTTP_400_BAD_REQUEST, detail="Your current password is wrong."
+)
+_GOOGLE_NOT_CONFIRMED = HTTPException(
+    status_code=status.HTTP_400_BAD_REQUEST,
+    detail="Google didn't confirm it's you. Please try again.",
+)
+# How long a Google confirmation counts as fresh for adding a password.
+_GOOGLE_CONFIRM_WINDOW = timedelta(minutes=10)
 _TOO_MANY = HTTPException(
     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
     detail="Too many attempts. Please wait a few minutes and try again.",
@@ -392,6 +403,83 @@ async def reset_password(
     user.last_sign_in_at = now
     session, _ = await _start_session(db, user, request)
     await db.commit()
+    return session
+
+
+@router.post("/password", response_model=SessionResponse)
+async def change_password(
+    payload: PasswordChangeRequest,
+    current_user: CurrentUser,
+    request: Request,
+    db: DbSession,
+    background: BackgroundTasks,
+) -> SessionResponse:
+    """Changes the signed-in member's password, or adds one to an account
+    made with Google (#260). A password account proves it's the member with
+    the current password; a Google-only account with a Google sign-in from
+    the last few minutes, for the Google account linked to it, so a stolen
+    session alone can't set a password. Every other session ends and this
+    device gets a fresh one, as with a reset, and an email says what changed."""
+    ip = login_throttle.client_ip(request)
+    key = f"password:{current_user.id}"
+    if await login_throttle.is_limited(db, email=key, ip=ip):
+        raise _TOO_MANY
+
+    def refuse(error: HTTPException) -> HTTPException:
+        login_throttle.record(db, email=key, ip=ip, succeeded=False)
+        return error
+
+    now = datetime.now(UTC)
+    had_password = current_user.password_hash is not None
+    if had_password:
+        if not payload.current_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Enter your current password."
+            )
+        valid, _ = verify_password(payload.current_password, current_user.password_hash)
+        if not valid:
+            error = refuse(_WRONG_CURRENT_PASSWORD)
+            await db.commit()
+            raise error
+    else:
+        if not payload.google_credential:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Confirm with Google first."
+            )
+        if not settings.google_signin_client_id:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Google sign-in isn't set up.",
+            )
+        try:
+            identity = await google_signin.verify(payload.google_credential)
+        except google_signin.InvalidGoogleToken as exc:
+            logger.warning("Google confirmation refused: %s", exc)
+            error = refuse(_GOOGLE_NOT_CONFIRMED)
+            await db.commit()
+            raise error from exc
+        link = await db.get(GoogleAccount, identity.sub)
+        fresh = (
+            identity.issued_at is not None and now - identity.issued_at <= _GOOGLE_CONFIRM_WINDOW
+        )
+        if link is None or link.user_id != current_user.id or not fresh:
+            error = refuse(_GOOGLE_NOT_CONFIRMED)
+            await db.commit()
+            raise error
+
+    login_throttle.record(db, email=key, ip=ip, succeeded=True)
+    current_user.password_hash = hash_password(payload.new_password)
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == current_user.id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    session, _ = await _start_session(db, current_user, request)
+    language = await _language(db, current_user)
+    await db.commit()
+    if mailer.configured():
+        notice = account_email.PASSWORD_CHANGED if had_password else account_email.PASSWORD_ADDED
+        background.add_task(account_email.notify, current_user.email, notice, language)
     return session
 
 

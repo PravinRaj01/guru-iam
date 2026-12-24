@@ -9,6 +9,7 @@ that Google has verified the email. No client secret and no redirect.
 import math
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -48,6 +49,8 @@ class GoogleIdentity:
     # The first name only (#204): enough to greet the member, less than the
     # full name for a recovery app. None when Google sends neither name.
     first_name: str | None = None
+    # When Google issued the token: adding a password asks for a recent one (#260).
+    issued_at: datetime | None = None
 
 
 async def _fetch_keys() -> dict[str, Any]:
@@ -98,7 +101,12 @@ async def verify(token: str) -> GoogleIdentity:
     email = claims.get("email")
     if not email or claims.get("email_verified") is not True:
         raise InvalidGoogleToken("email missing or not verified by Google")
-    return GoogleIdentity(sub=str(claims["sub"]), email=str(email), first_name=_first_name(claims))
+    return GoogleIdentity(
+        sub=str(claims["sub"]),
+        email=str(email),
+        first_name=_first_name(claims),
+        issued_at=datetime.fromtimestamp(int(claims["iat"]), UTC),
+    )
 
 
 def _first_name(claims: dict[str, Any]) -> str | None:
