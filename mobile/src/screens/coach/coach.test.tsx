@@ -19,13 +19,19 @@ const conversation = (id: string, title = "New Conversation") => ({
   created_at: now,
   updated_at: now,
 });
-const message = (id: string, role: "user" | "assistant", content: string, conversationId = "c1") => ({
+const message = (
+  id: string,
+  role: "user" | "assistant",
+  content: string,
+  conversationId = "c1",
+  metadata: Record<string, unknown> | null = null,
+) => ({
   id,
   user_id: "user-1",
   conversation_id: conversationId,
   role,
   content,
-  metadata: null,
+  metadata,
   created_at: now,
 });
 const reply = (conversationId: string, text: string, answer: string) => ({
@@ -84,6 +90,20 @@ describe("Coach", () => {
     await renderWithProviders(<Coach />);
 
     expect(await screen.findByText("Checking in on you.")).toBeTruthy();
+  });
+
+  it("opens what the coach made from the buttons under its reply (#270)", async () => {
+    const saved = message("m6", "assistant", "Saved it and set the goal.", "c2", {
+      done_tools: ["create_journal_entry", "create_goal"],
+    });
+    ask({ conversation: "c2" });
+    fakeApi(routes({ "GET /conversations/c2/messages": { body: [message("m5", "user", "Save this", "c2"), saved] } }));
+    await renderWithProviders(<Coach />);
+
+    await fireEvent.press(await screen.findByRole("link", { name: "Open journal" }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/recovery", params: { tab: "journal" } });
+    await fireEvent.press(screen.getByRole("link", { name: "Open goals" }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/recovery", params: { tab: "goals" } });
   });
 
   it("carries on as a new chat when the open one was deleted", async () => {
