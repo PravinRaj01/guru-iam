@@ -87,6 +87,10 @@
       "dependencies": {
         "@expo-google-fonts/alfa-slab-one": "^0.4.1",
         "@expo/ui": "~58.2.1",
+        "@formatjs/intl-getcanonicallocales": "^4.0.2",
+        "@formatjs/intl-locale": "^5.6.1",
+        "@formatjs/intl-pluralrules": "^8.0.0",
+        "@formatjs/intl-relativetimeformat": "^13.0.7",
         "@guru/shared": "workspace:*",
         "@react-native-async-storage/async-storage": "2.2.0",
         "@tanstack/query-async-storage-persister": "^5.108.9",
@@ -582,6 +586,22 @@
     "@floating-ui/react-dom": ["@floating-ui/react-dom@2.1.2", "", { "dependencies": { "@floating-ui/dom": "^1.0.0" }, "peerDependencies": { "react": ">=16.8.0", "react-dom": ">=16.8.0" } }, "sha512-06okr5cgPzMNBy+Ycse2A6udMi4bqwW/zgBF/rwjcNqWkyr82Mcg8b0vjX8OJpZFy/FKjJmw6wV7t44kK6kW7A=="],
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.8", "", {}, "sha512-kym7SodPp8/wloecOpcmSnWJsK7M0E5Wg8UcFA+uO4B9s5d0ywXOEro/8HM9x0rW+TljRzul/14UYz3TleT3ig=="],
+
+    "@formatjs/bigdecimal": ["@formatjs/bigdecimal@0.2.12", "", {}, "sha512-KSFLj/KBZfanDW3BpMytGLrZFB8gGvxbtJkB2NBkw3SW0nR8Yno2Ea2s62vCFaJ4GHfGMWDoXfBxzpfKwOfgAg=="],
+
+    "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
+
+    "@formatjs/intl-getcanonicallocales": ["@formatjs/intl-getcanonicallocales@4.0.2", "", {}, "sha512-LtxSgwU52/3DyHke3OUQXFKuHrdtdnOzX6FDZagrLX7WQkUAKO+sSx9/Ovz/jxTX30a0XoVnl5yeSzinSOrQvw=="],
+
+    "@formatjs/intl-locale": ["@formatjs/intl-locale@5.6.1", "", { "dependencies": { "@formatjs/intl-getcanonicallocales": "4.0.2", "@formatjs/intl-supportedvaluesof": "3.2.1" } }, "sha512-9s48B/zCJ67t/kKJeoHbnfSyYgxorg92qGpIlCVx/aQUQuprN/tCP0439sLBFglZJqbg7NczWl//ID7msjy8nw=="],
+
+    "@formatjs/intl-localematcher": ["@formatjs/intl-localematcher@0.10.4", "", { "dependencies": { "@formatjs/fast-memoize": "3.1.8" } }, "sha512-G8uaHxciSKWiKRuBsB/kXd1401ZFXn9OB6N6wXH831b5ffJAnTUOH0dNOvPbMojAntwzvIohGoB8Av+D/yiB+A=="],
+
+    "@formatjs/intl-pluralrules": ["@formatjs/intl-pluralrules@8.0.0", "", { "dependencies": { "@formatjs/bigdecimal": "0.2.12", "@formatjs/intl-localematcher": "0.10.4" } }, "sha512-RlFkoGCjgD3QNb9KaTAH2hkmUYBTUUBnqG3bgFrJwqocS4Pcu9RQoeQ+Yho2ZLIJZ+VI2YHz+GCalO9VYUZuYw=="],
+
+    "@formatjs/intl-relativetimeformat": ["@formatjs/intl-relativetimeformat@13.0.7", "", { "dependencies": { "@formatjs/intl-localematcher": "0.10.4" } }, "sha512-swWfUhZ+uTyqJ7I1B6bk/hQek98Ty3uxMabMDOW7wfL/SpCePj4a6XNsPJmVobzXXzX7vUy0GjmOojThVhy3/g=="],
+
+    "@formatjs/intl-supportedvaluesof": ["@formatjs/intl-supportedvaluesof@3.2.1", "", { "dependencies": { "@formatjs/fast-memoize": "3.1.8" } }, "sha512-AhMFL0BToHRzpYYkBSySGHqT4d5k5R0VJCxUzO0Dx++oxesIPgcmLYkG+agjPwZtqhg7Ri7KXD1WlYIMvdwL5w=="],
 
     "@guru/mobile": ["@guru/mobile@workspace:mobile"],
 
