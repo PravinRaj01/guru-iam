@@ -2,9 +2,10 @@ import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/re
 import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import * as ScreenCapture from "expo-screen-capture";
-import { Alert, Appearance, AppState, Text, type AppStateStatus } from "react-native";
+import { Appearance, AppState, Text, type AppStateStatus } from "react-native";
 
 import { APP_LOCK_KEY, readLockSetting } from "@/lib/app-lock";
+import { dialog } from "@/components/dialog";
 import { deviceStorage } from "@/lib/storage";
 import { useAuth } from "@/providers/auth-provider";
 import { LANGUAGE_KEY } from "@/providers/language-provider";
@@ -74,7 +75,7 @@ beforeEach(() => {
   saveSession();
   jest.mocked(router.push).mockClear();
   jest.mocked(LocalAuthentication.authenticateAsync).mockClear();
-  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
 });
 afterEach(() => alert.mockRestore());
 
@@ -394,7 +395,7 @@ describe("AI model", () => {
         { base_url: "https://api.groq.com/openai/v1", api_key: "gsk_test_key_abcd", chat_model: "openai/gpt-oss-120b" },
       ]),
     );
-    expect(alert).toHaveBeenCalledWith("Switched", expect.any(String));
+    expect(alert).toHaveBeenCalledWith("Switched", expect.any(String), undefined, { tone: "success" });
     expect(await screen.findByText("Your own model")).toBeTruthy();
     expect(screen.getByText("•••• abcd")).toBeTruthy();
   });
@@ -441,7 +442,9 @@ describe("AI model", () => {
     await pressAlert("Yes, use the shared models");
 
     expect(await screen.findByText("Shared models")).toBeTruthy();
-    expect(alert).toHaveBeenLastCalledWith("Back on the shared models", expect.any(String));
+    expect(alert).toHaveBeenLastCalledWith("Back on the shared models", expect.any(String), undefined, {
+      tone: "success",
+    });
   });
 });
 
@@ -494,7 +497,7 @@ describe("Account", () => {
     await fireEvent.press(screen.getByRole("button", { name: "Delete my account" }));
     await pressAlert("Yes, delete everything");
 
-    await waitFor(() => expect(alert).toHaveBeenLastCalledWith("Error", "Server error"));
+    await waitFor(() => expect(alert).toHaveBeenLastCalledWith("Error", "Server error", undefined, { tone: "error" }));
     expect(screen.getByTestId("status").props.children).toBe("signedIn");
   });
 });

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import {
   getAiModel,
@@ -27,6 +27,7 @@ import { FormAlert } from "@/components/form-alert";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Stepper } from "@/components/stepper";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { AI_MODEL_KEY } from "@/screens/coach/use-coach";
@@ -214,7 +215,7 @@ function Setup({ settings, onClose }: { settings: AiModelSettings; onClose: () =
     setSaving(true);
     try {
       queryClient.setQueryData(AI_MODEL_KEY, await saveOwnAiModel(toBody(form)));
-      Alert.alert(t("aiModel.switchedTitle"), t("aiModel.switchedDesc"));
+      dialog.alert(t("aiModel.switchedTitle"), t("aiModel.switchedDesc"), undefined, { tone: "success" });
       onClose();
     } catch (e) {
       setError(message(e, t("aiModel.switchFailed")));
@@ -367,7 +368,7 @@ function Status({ settings, onSetup }: { settings: AiModelSettings; onSetup: () 
   const own = settings.mode === "own";
 
   const goShared = () =>
-    Alert.alert(t("aiModel.goBack"), t("aiModel.confirmBack"), [
+    dialog.alert(t("aiModel.goBack"), t("aiModel.confirmBack"), [
       { text: t("aiModel.keepMine"), style: "cancel" },
       {
         text: t("aiModel.yesShared"),
@@ -375,9 +376,9 @@ function Status({ settings, onSetup }: { settings: AiModelSettings; onSetup: () 
           setLeaving(true);
           try {
             queryClient.setQueryData(AI_MODEL_KEY, await switchToSharedModels());
-            Alert.alert(t("aiModel.backTitle"), t("aiModel.backDesc"));
+            dialog.alert(t("aiModel.backTitle"), t("aiModel.backDesc"), undefined, { tone: "success" });
           } catch (e) {
-            Alert.alert(t("aiModel.changeFailed"), message(e, t("aiModel.tryAgain")));
+            dialog.alert(t("aiModel.changeFailed"), message(e, t("aiModel.tryAgain")), undefined, { tone: "error" });
           } finally {
             setLeaving(false);
           }

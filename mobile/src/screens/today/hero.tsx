@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { differenceInDays, differenceInSeconds } from "date-fns";
 import { useEffect, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ApiError } from "@guru/shared/api/client";
 import { createRelapse } from "@guru/shared/api/recoveryService";
@@ -15,6 +15,7 @@ import { nextMilestone } from "@guru/shared/logic/milestones";
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { ProgressBar } from "@/components/progress-bar";
+import { dialog } from "@/components/dialog";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -64,16 +65,21 @@ export function Hero({ startDate }: { startDate: string }) {
         queryClient.invalidateQueries({ queryKey: PROFILE_KEY }),
         queryClient.invalidateQueries({ queryKey: TODAY_KEYS.checkIns }),
       ]);
-      Alert.alert(t("sobriety.recorded"), t("sobriety.recordedDesc"));
+      dialog.alert(t("sobriety.recorded"), t("sobriety.recordedDesc"), undefined, { tone: "success" });
     } catch (error) {
-      Alert.alert(t("common.error"), t(error instanceof ApiError ? "auth.somethingWrong" : "mobile.needsConnection"));
+      dialog.alert(
+        t("common.error"),
+        t(error instanceof ApiError ? "auth.somethingWrong" : "mobile.needsConnection"),
+        undefined,
+        { tone: "error" },
+      );
     } finally {
       setRecording(false);
     }
   };
 
   const confirmRelapse = () =>
-    Alert.alert(t("sobriety.recordRelapse"), t("sobriety.relapseDesc"), [
+    dialog.alert(t("sobriety.recordRelapse"), t("sobriety.relapseDesc"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("sobriety.recordRelapseBtn"), style: "destructive", onPress: () => void record() },
     ]);

@@ -1,8 +1,9 @@
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Alert, Linking } from "react-native";
+import { Linking } from "react-native";
 
 import { blocks } from "@/components/markdown-text";
+import { dialog } from "@/components/dialog";
 import { Coach } from "@/screens/coach";
 import { Chats } from "@/screens/coach/chats";
 import { CrisisHelp } from "@/screens/coach/crisis-help";
@@ -135,7 +136,7 @@ describe("Coach", () => {
   });
 
   it("gives the message back when it couldn't be sent", async () => {
-    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+    const alert = jest.spyOn(dialog, "alert").mockImplementation(() => {});
     fakeApi(routes({ "POST /ai/chat": { status: 503, body: { detail: "No model" } } }));
     await renderWithProviders(<Coach />);
     await screen.findByText("Hi");
@@ -210,7 +211,7 @@ describe("Chats sheet", () => {
   });
 
   it("asks before deleting a chat", async () => {
-    const alert = jest.spyOn(Alert, "alert");
+    const alert = jest.spyOn(dialog, "alert");
     const api = fakeApi(routes({ "DELETE /conversations/c1": { status: 204 } }));
     await renderWithProviders(<Chats />);
 

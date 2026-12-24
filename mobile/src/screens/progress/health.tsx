@@ -7,7 +7,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, AppState, Linking, StyleSheet, Switch, View } from "react-native";
+import { AppState, Linking, StyleSheet, Switch, View } from "react-native";
 
 import { getAiModel } from "@guru/shared/api/aiService";
 import { ApiError } from "@guru/shared/api/client";
@@ -30,6 +30,7 @@ import { Card } from "@/components/card";
 import { FormAlert } from "@/components/form-alert";
 import { ErrorState, LoadingState } from "@/components/states";
 import { Stepper } from "@/components/stepper";
+import { dialog } from "@/components/dialog";
 import {
   askForAccess,
   dayKey,
@@ -236,7 +237,7 @@ function PhoneHealthCard() {
   };
 
   const disconnect = () =>
-    Alert.alert(t("mobile.health.disconnectTitle"), t("mobile.health.disconnectBody"), [
+    dialog.alert(t("mobile.health.disconnectTitle"), t("mobile.health.disconnectBody"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("health.disconnect"),

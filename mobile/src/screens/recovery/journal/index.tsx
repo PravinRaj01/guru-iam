@@ -3,7 +3,7 @@
 // the phone's saved copy without signal; saving needs a connection.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { analyzeJournalSentiment } from "@guru/shared/api/aiService";
 import {
@@ -21,6 +21,7 @@ import { Card } from "@/components/card";
 import { FormAlert } from "@/components/form-alert";
 import { ErrorState, LoadingState, OfflineNote } from "@/components/states";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { tapSaved } from "@/lib/haptics";
 import { problemText } from "@/lib/problem";
 import { PROFILE_KEY } from "@/providers/auth-provider";
@@ -93,7 +94,7 @@ export function Journal({ onEdit }: { onEdit?: () => void }) {
   };
 
   const remove = (entry: JournalEntry) =>
-    Alert.alert(t("journal.deleteTitle"), t("journal.deleteDescription"), [
+    dialog.alert(t("journal.deleteTitle"), t("journal.deleteDescription"), [
       { text: t("journal.cancel"), style: "cancel" },
       {
         text: t("journal.delete"),
@@ -104,7 +105,9 @@ export function Journal({ onEdit }: { onEdit?: () => void }) {
             if (editing?.id === entry.id) reset();
             refresh();
           } catch (error) {
-            Alert.alert(t("journal.deleteFailed"), problemText(error, t, "auth.somethingWrong"));
+            dialog.alert(t("journal.deleteFailed"), problemText(error, t, "auth.somethingWrong"), undefined, {
+              tone: "error",
+            });
           }
         },
       },
@@ -117,7 +120,9 @@ export function Journal({ onEdit }: { onEdit?: () => void }) {
       await analyzeJournalSentiment(entry.id);
       await queryClient.invalidateQueries({ queryKey: JOURNAL_KEY });
     } catch (error) {
-      Alert.alert(t("journal.analyseFailed"), problemText(error, t, "auth.somethingWrong"));
+      dialog.alert(t("journal.analyseFailed"), problemText(error, t, "auth.somethingWrong"), undefined, {
+        tone: "error",
+      });
     } finally {
       setAnalysing(null);
     }

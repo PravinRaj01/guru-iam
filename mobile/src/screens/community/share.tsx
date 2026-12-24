@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { differenceInDays } from "date-fns";
 import { useRef, useState } from "react";
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { createPost } from "@guru/shared/api/communityService";
 import { getMyProfile } from "@guru/shared/api/profileService";
@@ -16,6 +16,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { tapSuccess } from "@/lib/haptics";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
@@ -53,11 +54,16 @@ export function ShareMilestone() {
       tapSuccess();
       void queryClient.invalidateQueries({ queryKey: FEED_KEY });
       void queryClient.invalidateQueries({ queryKey: STATS_KEY });
-      Alert.alert(t(goal ? "community.shareGoal.done" : "community.share.done"), t("community.share.doneDesc"));
+      dialog.alert(
+        t(goal ? "community.shareGoal.done" : "community.share.done"),
+        t("community.share.doneDesc"),
+        undefined,
+        { tone: "success" },
+      );
       router.back();
     } catch (error) {
       const { title, body } = refusal(error, t, "community.share.failed");
-      Alert.alert(title, body);
+      dialog.alert(title, body, undefined, { tone: "error" });
     } finally {
       setPosting(false);
     }
@@ -68,9 +74,12 @@ export function ShareMilestone() {
     setSending(true);
     try {
       const opened = await sharePicture(picture.current, t("mobile.community.shareOutside"));
-      if (!opened) Alert.alert(t("community.share.failed"), t("mobile.community.shareOutsideFailed"));
+      if (!opened)
+        dialog.alert(t("community.share.failed"), t("mobile.community.shareOutsideFailed"), undefined, {
+          tone: "error",
+        });
     } catch {
-      Alert.alert(t("community.share.failed"), t("mobile.community.shareOutsideFailed"));
+      dialog.alert(t("community.share.failed"), t("mobile.community.shareOutsideFailed"), undefined, { tone: "error" });
     } finally {
       setSending(false);
     }

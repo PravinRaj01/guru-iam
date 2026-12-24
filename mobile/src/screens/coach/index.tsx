@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
-import { Alert, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, View } from "react-native";
 
 import { createConversation, customTitle, type ChatMessage } from "@guru/shared/api/chatService";
 import { ApiError } from "@guru/shared/api/client";
@@ -17,6 +17,7 @@ import { AppHeader } from "@/components/app-header";
 import { AppText } from "@/components/app-text";
 import { IconButton } from "@/components/icon-button";
 import { ErrorState, LoadingState } from "@/components/states";
+import { dialog } from "@/components/dialog";
 import { problemText } from "@/lib/problem";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -74,7 +75,9 @@ export function Coach() {
     } catch (error) {
       setInput(message); // nothing was saved: give the text back
       const reason = error instanceof Error && id ? error.message : problemText(error, t, "mobile.coach.unavailable");
-      Alert.alert(t("chatbot.notSent"), fill(t("chatbot.notSentHint"), { error: reason }));
+      dialog.alert(t("chatbot.notSent"), fill(t("chatbot.notSentHint"), { error: reason }), undefined, {
+        tone: "error",
+      });
     } finally {
       setSending(false);
     }

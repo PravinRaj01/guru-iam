@@ -4,7 +4,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { customTitle, deleteConversation, renameConversation, type Conversation } from "@guru/shared/api/chatService";
@@ -16,6 +16,7 @@ import { Button } from "@/components/button";
 import { IconButton } from "@/components/icon-button";
 import { ErrorState, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { problemText } from "@/lib/problem";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -58,7 +59,7 @@ export function Chats() {
   };
 
   const remove = (c: Conversation) =>
-    Alert.alert(t("chatbot.deleteTitle"), t("chatbot.deleteDesc"), [
+    dialog.alert(t("chatbot.deleteTitle"), t("chatbot.deleteDesc"), [
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("chatbot.deleteConfirm"),
@@ -69,7 +70,9 @@ export function Chats() {
             queryClient.removeQueries({ queryKey: messagesKey(c.id) });
             void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
           } catch (error) {
-            Alert.alert(t("mobile.coach.deleteFailed"), problemText(error, t, "auth.somethingWrong"));
+            dialog.alert(t("mobile.coach.deleteFailed"), problemText(error, t, "auth.somethingWrong"), undefined, {
+              tone: "error",
+            });
           }
         },
       },

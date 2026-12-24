@@ -5,7 +5,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import {
   completeGoalDay,
@@ -24,6 +24,7 @@ import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { IconButton } from "@/components/icon-button";
 import { ErrorState, LoadingState } from "@/components/states";
+import { dialog } from "@/components/dialog";
 import { tapSaved, tapSuccess } from "@/lib/haptics";
 import { problemText } from "@/lib/problem";
 import { PROFILE_KEY } from "@/providers/auth-provider";
@@ -66,7 +67,8 @@ export function Goals() {
     void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
   };
 
-  const fail = (error: unknown) => Alert.alert(t("goals.actionFailed"), problemText(error, t, "auth.somethingWrong"));
+  const fail = (error: unknown) =>
+    dialog.alert(t("goals.actionFailed"), problemText(error, t, "auth.somethingWrong"), undefined, { tone: "error" });
 
   /** Runs a change to one goal, with that goal's controls off meanwhile. */
   const act = async (goal: Goal, action: () => Promise<unknown>, after?: () => void) => {
@@ -106,7 +108,7 @@ export function Goals() {
   };
 
   const remove = (goal: Goal) =>
-    Alert.alert(t("goals.deleteTitle"), t("goals.deleteDescription"), [
+    dialog.alert(t("goals.deleteTitle"), t("goals.deleteDescription"), [
       { text: t("goals.cancel"), style: "cancel" },
       {
         text: t("goals.delete"),

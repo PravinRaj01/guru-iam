@@ -3,13 +3,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 
 import { editPost } from "@guru/shared/api/communityService";
 
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { TextField } from "@/components/text-field";
+import { dialog } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
 
@@ -34,7 +35,7 @@ export function EditPost() {
       router.back();
     } catch (error) {
       const { title, body } = refusal(error, t);
-      Alert.alert(title, body);
+      dialog.alert(title, body, undefined, { tone: "error" });
     } finally {
       setSaving(false);
     }
