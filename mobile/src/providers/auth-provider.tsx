@@ -45,6 +45,10 @@ interface AuthValue {
   startOver: () => Promise<void>;
   /** Deletes the account and all its data, then signs out. */
   deleteAccount: () => Promise<void>;
+  /** Sets a new password from an emailed link and signs in; other sessions end. */
+  resetPassword: (token: string, password: string) => Promise<void>;
+  /** Reads the account again, after the email is confirmed. Signed out, nothing. */
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -151,6 +155,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await pending.current;
   }, []);
 
+  const resetPassword = useCallback(async (token: string, password: string) => {
+    await authService.resetPassword(token, password);
+    await pending.current;
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    if (!getStoredSession()) return;
+    try {
+      await authService.refreshCurrentUser();
+    } catch {
+      // Offline: the account is read again at the next start.
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       status,
@@ -162,8 +180,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       finishOnboarding,
       startOver,
       deleteAccount,
+      resetPassword,
+      refreshUser,
     }),
-    [status, session, signIn, signUp, signInWithGoogle, signOut, finishOnboarding, startOver, deleteAccount],
+    [
+      status,
+      session,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      signOut,
+      finishOnboarding,
+      startOver,
+      deleteAccount,
+      resetPassword,
+      refreshUser,
+    ],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
