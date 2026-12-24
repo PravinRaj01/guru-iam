@@ -36,6 +36,13 @@ function RootStack() {
     headerTintColor: colors.foreground,
     headerShadowVisible: false,
   };
+  // A native bottom sheet over the current screen (the coach's chats and help).
+  const sheet = (detents: number[]) => ({
+    presentation: "formSheet" as const,
+    sheetAllowedDetents: detents,
+    sheetGrabberVisible: true,
+    contentStyle: { backgroundColor: colors.background },
+  });
   return (
     <>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -52,6 +59,8 @@ function RootStack() {
           {/* Outside the tabs, so Today, Recovery and a reminder can all open it, and Back returns there. */}
           <Stack.Screen name="check-in" options={{ ...pageHeader, title: t("checkIn.title") }} />
           <Stack.Screen name="notifications" options={{ ...pageHeader, title: t("notifications.title") }} />
+          <Stack.Screen name="chats" options={sheet([0.6, 1])} />
+          <Stack.Screen name="crisis-help" options={sheet([0.7, 1])} />
         </Stack.Protected>
       </Stack>
     </>

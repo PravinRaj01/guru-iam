@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { Coach } from "@/screens/coach";
 
 export default function CoachTab() {
-  return <SectionPlaceholder id="coach" />;
+  return <Coach />;
 }

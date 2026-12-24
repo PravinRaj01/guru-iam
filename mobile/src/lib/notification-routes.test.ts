@@ -5,13 +5,17 @@ describe("appRoute", () => {
     ["/check-in", "/check-in"], // the daily reminder: the app has it
     ["/progress", "/progress"], // the weekly report
     ["/achievements", "/progress"], // milestones: their section until the app has the page
-    ["/ai-agent?conversation=abc", "/coach"], // a coach check-in
+    ["/ai-agent", "/coach"],
     ["/settings", "/settings"], // the test notification
     ["/settings#reminders", "/settings"],
     ["/community", "/community"],
     ["/", "/"],
   ])("opens %s at %s", (url, route) => {
     expect(appRoute(url)).toBe(route);
+  });
+
+  it("opens a coach check-in at its conversation", () => {
+    expect(appRoute("/ai-agent?conversation=abc")).toEqual({ pathname: "/coach", params: { conversation: "abc" } });
   });
 
   it.each(["journal", "goals", "coping"])("opens /%s in its Recovery tab", (tab) => {

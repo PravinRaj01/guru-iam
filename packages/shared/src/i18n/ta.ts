@@ -1393,4 +1393,12 @@ export const ta: Record<TranslationKey, string> = {
   "mobile.coping.awake": "முடியும் வரை அல்லது நீங்கள் நிறுத்தும் வரை திரை ஒளிரும்.",
   "mobile.coping.hideScript": "உரையை மறை",
   "mobile.coping.speechFailed": "உரக்கப் படிக்க முடியவில்லை. தொலைபேசியின் உரை-பேச்சு அமைப்புகளைச் சரிபாருங்கள்.",
+  "mobile.coach.chatsHint": "தொடர ஓர் உரையாடலைத் தேர்ந்தெடுங்கள், அல்லது புதியதைத் தொடங்குங்கள்.",
+  "mobile.coach.openChats": "உங்கள் உரையாடல்களைத் திற",
+  "mobile.coach.newHint": "உங்கள் அடுத்த செய்தி புதிய உரையாடலைத் தொடங்கும்.",
+  "mobile.coach.gone": "இந்த உரையாடல் இப்போது இல்லை. புதியதைத் தொடங்குங்கள்.",
+  "mobile.coach.unavailable": "AI வழிகாட்டி இப்போது கிடைக்கவில்லை. பிறகு மீண்டும் முயலுங்கள்.",
+  "mobile.coach.renameHint": "புதிய பெயரைத் தட்டச்சு செய்து சேமியுங்கள்.",
+  "mobile.coach.deleteFailed": "உரையாடலை நீக்க முடியவில்லை",
+  "mobile.coach.call": "{name} அழை, {number}",
 };

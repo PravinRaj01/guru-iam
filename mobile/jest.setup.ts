@@ -26,7 +26,14 @@ beforeEach(() => {
 // Navigation: screens call router and Link; the tests check what they asked for.
 jest.mock("expo-router", () => ({
   Link: ({ children }: { children: unknown }) => children,
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true), setParams: jest.fn() },
+  router: {
+    push: jest.fn(),
+    replace: jest.fn(),
+    back: jest.fn(),
+    canGoBack: jest.fn(() => true),
+    setParams: jest.fn(),
+    dismissTo: jest.fn(),
+  },
   useLocalSearchParams: jest.fn(() => ({})),
 }));
 jest.mock("expo-router/react-navigation", () => ({
@@ -85,7 +92,10 @@ jest.mock("expo-audio", () => {
     RecordingPresets: { HIGH_QUALITY: { extension: ".m4a", numberOfChannels: 2, bitRate: 128000 } },
     useAudioRecorder: () => recorder,
     useAudioRecorderState: () => ({ isRecording: state.recording, durationMillis: 0 }),
-    requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: state.granted, status: state.granted ? "granted" : "denied" })),
+    requestRecordingPermissionsAsync: jest.fn(async () => ({
+      granted: state.granted,
+      status: state.granted ? "granted" : "denied",
+    })),
     setAudioModeAsync: jest.fn(async () => {}),
   };
 });
