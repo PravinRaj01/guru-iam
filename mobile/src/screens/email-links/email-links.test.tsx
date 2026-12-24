@@ -97,11 +97,18 @@ describe("Confirm email", () => {
     expect(screen.queryByRole("button", { name: "Send a new link" })).toBeNull();
   });
 
-  it("says to try again when the connection drops", async () => {
-    fakeApi({ "POST /auth/email/confirm": new TypeError("Network request failed") });
+  it("offers to try again when the connection drops", async () => {
+    let calls = 0;
+    fakeApi({
+      "POST /auth/email/confirm": () => (++calls === 1 ? new TypeError("Network request failed") : { status: 204 }),
+    });
     await renderWithProviders(<ConfirmEmail token="tok-5" />);
     expect(await screen.findByText("We couldn't confirm your email")).toBeTruthy();
-    expect(screen.getByText("Check your connection and open the link again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send a new link" })).toBeNull();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Email confirmed")).toBeTruthy();
+    expect(calls).toBe(2);
   });
 
   it("treats a link without a token as expired", async () => {

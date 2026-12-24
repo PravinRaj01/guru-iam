@@ -34,6 +34,7 @@ export function ConfirmEmail({ token }: { token?: string }) {
   const [state, setState] = useState<State>(token ? "working" : "expired");
   const [resent, setResent] = useState<TranslationKey | null>(null);
   const [sending, setSending] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const signedIn = status === "signedIn" || status === "onboarding";
 
   useEffect(() => {
@@ -54,7 +55,12 @@ export function ConfirmEmail({ token }: { token?: string }) {
     return () => {
       active = false;
     };
-  }, [token, refreshUser]);
+  }, [token, refreshUser, attempt]);
+
+  const retry = () => {
+    setState("working");
+    setAttempt((n) => n + 1);
+  };
 
   const resend = async () => {
     setSending(true);
@@ -109,7 +115,12 @@ export function ConfirmEmail({ token }: { token?: string }) {
         style={{ borderColor: `${colors.destructive}99`, borderWidth: 1 }}
       >
         <View style={styles.actions}>
-          {signedIn ? (
+          {!expired ? (
+            <>
+              <Button label={t("blocks.retry")} onPress={retry} />
+              <Button variant="ghost" label={t(nextLabel)} onPress={next} />
+            </>
+          ) : signedIn ? (
             <>
               <Button
                 label={t("confirm.resend")}
