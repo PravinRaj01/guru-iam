@@ -4,6 +4,7 @@
 // tabs for everyone else. Push (reminders on this phone) and the app lock sit
 // inside auth. The splash stays up until fonts are loaded and a saved session
 // has been checked.
+import "@/lib/intl-polyfills";
 import "@/lib/api";
 
 import { AlfaSlabOne_400Regular, useFonts } from "@expo-google-fonts/alfa-slab-one";
