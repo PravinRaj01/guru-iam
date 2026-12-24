@@ -98,7 +98,7 @@ const sections: LegalSection[] = [
           your Progress page can show your trends next to your check-ins, mood and urges.
         </p>
         <ul>
-          <li>Those readings are used only for features you see: your Progress page and history, the coach's answers and the insights you ask for.</li>
+          <li>Those readings are used only for features you see: your Progress page and history, the coach's answers, the insights you ask for and the supportive check above.</li>
           <li>Readings reach an AI service only if you agree to it when you connect, or if you use your own AI model, as with Google Health above. Without either, the AI features leave them out.</li>
           <li>Readings are sent to Guru over an encrypted connection and stored with your account. They're never sold, never used for ads, never shared with data brokers and never used for any other purpose.</li>
           <li>Disconnect at any time on the Health page: the app stops reading and the AI agreement ends. Readings already saved stay in your history until you start over or delete your account. To remove Guru's access in Android itself, turn it off in Health Connect's settings.</li>
