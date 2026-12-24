@@ -34,6 +34,14 @@ describe("Privacy", () => {
     expect(within(section).getByText(/never writes anything to Health Connect/)).toBeInTheDocument();
   });
 
+  it("says how the app carries notifications and keeps the sign-in", () => {
+    renderWithApp(<Privacy />, { path: "/privacy" });
+    const security = document.getElementById("storage-security")!;
+    expect(within(security).getByText(/Expo's push service and then Google's Firebase Cloud Messaging/)).toBeInTheDocument();
+    expect(within(security).getByText(/never the fingerprint, face or code/)).toBeInTheDocument();
+    expect(screen.getByText(/in your phone's secure storage/)).toBeInTheDocument();
+  });
+
   it("names the Settings buttons as they are now", () => {
     renderWithApp(<Privacy />, { path: "/privacy" });
     expect(screen.getByText("Settings → Account → Delete my account")).toBeInTheDocument();
