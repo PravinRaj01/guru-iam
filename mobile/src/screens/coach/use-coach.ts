@@ -22,8 +22,10 @@ const KEEP = new Set(["chat-messages", "conversations", "ai-motivation", "proact
 
 export const useConversations = () => useQuery({ queryKey: CONVERSATIONS_KEY, queryFn: () => listConversations() });
 
+// Fresh for 30 s, so a chat filled in here (a new one, a reply) isn't reloaded
+// over the top the moment the screen shows it.
 export const useMessages = (id: string | null) =>
-  useQuery({ queryKey: messagesKey(id), queryFn: () => listMessages(id!), enabled: !!id });
+  useQuery({ queryKey: messagesKey(id), queryFn: () => listMessages(id!), enabled: !!id, staleTime: 30_000 });
 
 export function useSendToCoach() {
   const queryClient = useQueryClient();
@@ -61,6 +63,8 @@ export function useSendToCoach() {
       queryClient.setQueryData<ChatMessage[]>(key, without);
       throw new Error(friendly(error));
     }
+    // A load that started while waiting has the rows from before this save.
+    await queryClient.cancelQueries({ queryKey: key });
     queryClient.setQueryData<ChatMessage[]>(key, (rows) => [...without(rows), reply.user_message, reply.message]);
     void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }); // it moved to the top
     if (reply.tools_used.length > 0) {

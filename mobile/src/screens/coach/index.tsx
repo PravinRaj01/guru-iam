@@ -25,7 +25,7 @@ import { MIN_TOUCH, radius, spacing } from "@/theme";
 import { Composer } from "./composer";
 import { Message, Thinking } from "./message";
 import { Starters } from "./starters";
-import { CONVERSATIONS_KEY, useConversations, useMessages, useSendToCoach } from "./use-coach";
+import { CONVERSATIONS_KEY, messagesKey, useConversations, useMessages, useSendToCoach } from "./use-coach";
 
 /** What a link (or the sheet) asked for: a conversation id, or "new". */
 type Asked = { conversation?: string; at?: string };
@@ -66,6 +66,7 @@ export function Coach() {
     try {
       if (!id) {
         id = (await createConversation()).id;
+        queryClient.setQueryData(messagesKey(id), []); // nothing to load yet
         setChoice({ key: askedKey, id });
         void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
       }

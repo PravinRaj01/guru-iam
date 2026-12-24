@@ -105,7 +105,7 @@ describe("Coach", () => {
   it("starts a chat from a starter, making it with the first message", async () => {
     const made: unknown[] = [];
     const sent: unknown[] = [];
-    fakeApi(
+    const api = fakeApi(
       routes({
         "GET /conversations": { body: [] },
         "POST /conversations": (body) => (made.push(body), { body: conversation("c3") }),
@@ -116,11 +116,18 @@ describe("Coach", () => {
         ),
       }),
     );
+    // A load of the new chat that lands after the reply mustn't wipe it.
+    globalThis.fetch = ((url: string, init?: object) =>
+      url.includes("/conversations/c3/messages")
+        ? new Promise((done) => setTimeout(() => done(api(url, init)), 50))
+        : api(url, init)) as unknown as typeof fetch;
     await renderWithProviders(<Coach />);
 
     await fireEvent.press(await screen.findByRole("button", { name: "How am I doing?" }));
 
     expect(await screen.findByText("You're doing well.")).toBeTruthy();
+    await act(() => new Promise((done) => setTimeout(done, 100)));
+    expect(screen.getByText("You're doing well.")).toBeTruthy();
     expect(made).toHaveLength(1);
     expect(sent).toEqual([
       { conversation_id: "c3", message: "Can you analyze my overall progress and give me insights?" },
