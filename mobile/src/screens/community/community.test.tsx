@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { subDays } from "date-fns";
 import * as Sharing from "expo-sharing";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
@@ -322,6 +322,37 @@ describe("Comments", () => {
       }),
     );
     expect(screen.getByLabelText("Add a supportive comment…").props.value).toBe("rude words");
+  });
+
+  it("shows the helplines before a comment that sounds like a crisis, then posts it if asked (#288)", async () => {
+    const posted: unknown[] = [];
+    fakeApi(
+      routes({
+        "GET /community/posts/p1/comments": { body: [] },
+        "POST /community/posts/p1/comments": (body) => {
+          posted.push(body);
+          return (body as { crisis_ok?: boolean }).crisis_ok
+            ? { body: comment("c2") }
+            : { status: 409, body: { detail: { code: "crisis", message: "…" } } };
+        },
+      }),
+    );
+    await renderWithProviders(<Comments />);
+    await screen.findByText("No comments yet. Be the first to comment!");
+
+    await fireEvent.changeText(screen.getByLabelText("Add a supportive comment…"), "I want to die");
+    await fireEvent.press(screen.getByRole("button", { name: "Post comment" }));
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Before you post", expect.any(String), expect.any(Array)));
+    const buttons = alert.mock.calls.at(-1)![2] as { text: string; onPress?: () => unknown }[];
+    expect(buttons.map((b) => b.text)).toEqual(["See helplines", "Post anyway", "Not now"]);
+    expect(posted).toEqual([{ content: "I want to die" }]);
+
+    await act(async () => {
+      await buttons[1].onPress?.();
+    });
+    expect(posted).toEqual([{ content: "I want to die" }, { content: "I want to die", crisis_ok: true }]);
+    expect(screen.getByLabelText("Add a supportive comment…").props.value).toBe("");
   });
 
   it("deletes your own comment after asking", async () => {

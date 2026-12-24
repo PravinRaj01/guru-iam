@@ -20,6 +20,7 @@ export const COACH_DESTINATIONS = [
   "achievements",
   "health",
   "community",
+  "reminders",
 ] as const;
 export type CoachDestination = (typeof COACH_DESTINATIONS)[number];
 
@@ -31,6 +32,7 @@ const DESTINATIONS: Record<string, CoachDestination> = {
   complete_goal: "goals",
   create_check_in: "progress",
   log_coping_activity: "coping",
+  schedule_reminder: "reminders",
 };
 
 export const COACH_DESTINATION_LABELS: Record<CoachDestination, TranslationKey> = {
@@ -42,6 +44,7 @@ export const COACH_DESTINATION_LABELS: Record<CoachDestination, TranslationKey> 
   achievements: "chatbot.open.achievements",
   health: "chatbot.open.health",
   community: "chatbot.open.community",
+  reminders: "chatbot.open.reminders",
 };
 
 function isDestination(value: unknown): value is CoachDestination {

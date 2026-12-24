@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@guru/shared/logic/errors";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { fill } from "@guru/shared/i18n";
+import { useCrisisPause } from "./CrisisPause";
 
 interface ShareMilestoneDialogProps {
   open: boolean;
@@ -34,21 +35,26 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnony
   const { toast } = useToast();
   const { t } = useLanguage();
   const queryClient = useQueryClient();
+  const crisis = useCrisisPause();
 
   const maxChars = 280;
   const remainingChars = maxChars - message.length;
 
-  const handleShare = async () => {
+  const handleShare = async (crisisOk = false) => {
     setLoading(true);
     try {
-      // The server moderates the post and refuses it with a 422.
-      await createPost({
-        type: goal ? "goal_completed" : "milestone",
-        message:
-          message.trim() ||
-          (goal ? fill(t("community.shareGoal.default"), { goal }) : fill(t("community.share.default"), { days: daysSober })),
-        anonymous,
-      });
+      // The server moderates the post and refuses it with a 422, or holds it
+      // for the helplines with a 409 (#288).
+      await createPost(
+        {
+          type: goal ? "goal_completed" : "milestone",
+          message:
+            message.trim() ||
+            (goal ? fill(t("community.shareGoal.default"), { goal }) : fill(t("community.share.default"), { days: daysSober })),
+          anonymous,
+        },
+        crisisOk,
+      );
 
       toast({
         title: t(goal ? "community.shareGoal.done" : "community.share.done"),
@@ -62,6 +68,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnony
       onShared?.();
       onClose();
     } catch (error) {
+      if (crisis.pause(error, () => void handleShare(true))) return;
       const refused = error instanceof ApiError && error.status === 422;
       const unconfirmed = needsConfirmedEmail(error);
       toast({
@@ -135,7 +142,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnony
               {t("common.cancel")}
             </Button>
             <Button
-              onClick={handleShare}
+              onClick={() => void handleShare()}
               className="flex-1 bg-gradient-primary"
               disabled={loading}
             >
@@ -153,6 +160,7 @@ const ShareMilestoneDialog = ({ open, onClose, daysSober = 0, goal, defaultAnony
             </Button>
           </div>
         </div>
+        {crisis.dialog}
       </DialogContent>
     </Dialog>
   );

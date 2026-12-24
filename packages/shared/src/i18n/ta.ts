@@ -1171,6 +1171,11 @@ export const ta: Record<TranslationKey, string> = {
   "crisis.hours.allDay": "24 மணி நேரம்",
   "crisis.hours.heal": "காலை 8 முதல் நள்ளிரவு வரை, மலாய், ஆங்கிலம், தமிழில்",
   "crisis.elsewhere": "அமெரிக்காவில் 988 ஐ அழையுங்கள் அல்லது குறுஞ்செய்தி அனுப்புங்கள். மற்ற நாடுகள்:",
+  "crisis.pause.title": "பதிவிடும் முன்",
+  "crisis.pause.description": "இப்போது நிலைமை மிகவும் கடினமாக இருப்பது போல் தெரிகிறது. இதைத் தனியாக எதிர்கொள்ள வேண்டியதில்லை: இந்தத் தொடர்புகள் இரவும் பகலும் உங்களுக்காக உள்ளன.",
+  "crisis.pause.post": "இருந்தாலும் பதிவிடு",
+  "crisis.pause.back": "இப்போது வேண்டாம்",
+  "crisis.pause.helplines": "உதவி எண்களைப் பாருங்கள்",
   "chatbot.qa.howAmIDoing": "நான் எப்படி இருக்கிறேன்?",
   "chatbot.qa.journalInsights": "டைரி நுண்ணறிவுகள்",
   "chatbot.qa.setGoal": "இலக்கு அமை",
@@ -1186,6 +1191,7 @@ export const ta: Record<TranslationKey, string> = {
   "chatbot.open.achievements": "சாதனைகளைப் பாருங்கள்",
   "chatbot.open.health": "உங்கள் உடல்நலத் தரவைப் பாருங்கள்",
   "chatbot.open.community": "சமூகத்தைத் திற",
+  "chatbot.open.reminders": "நினைவூட்டல் அமைப்புகள்",
 
   // Sobriety Counter
   "sobriety.title": "சுத்தமான நாட்கள்",

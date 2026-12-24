@@ -406,6 +406,33 @@ def test_lets_coach_pick(message: str, picks: bool) -> None:
     assert lets_coach_pick(SimpleNamespace(user_texts=["earlier", message])) is picks  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize(
+    ("value", "message", "said"),
+    [
+        ("20:00", "Remind me to check in at 8pm", True),
+        ("20:00", "at 8 pm please", True),
+        ("20:00", "I want it at 8 tonight", True),
+        ("20:00", "20:00", True),
+        ("20:30", "8:30pm", True),
+        ("20:30", "8.30 malam", True),
+        ("20:00", "pukul 8 malam", True),
+        ("09:00", "9 o'clock", True),
+        ("21:00", "9 மணி", True),
+        ("00:00", "12am", True),
+        ("12:00", "12pm", True),
+        ("20:00", "8am", False),  # the wrong half of the day
+        ("20:00", "remind me in the evening", False),  # no time given
+        ("20:00", "at 18:00", False),
+        ("20:00", "8", False),  # a bare number could be anything
+    ],
+)
+def test_reminder_time_said(value: str, message: str, said: bool) -> None:
+    """#286: the reminder is only set at a time the user gave."""
+    from app.services.ai.tools.actions import time_said
+
+    assert time_said(value, [message]) is said
+
+
 def test_sanitize_output_strips_tool_leaks() -> None:
     text = 'get_user_progress\n<function=get_active_goals>{"a":1}</function>\nYou are doing well.'
     assert output.sanitize_output(text) == "You are doing well."

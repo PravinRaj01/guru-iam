@@ -12,6 +12,7 @@ import { editPost } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
 import { errorMessage } from "@guru/shared/logic/errors";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useCrisisPause } from "./CrisisPause";
 
 interface EditMilestoneDialogProps {
   open: boolean;
@@ -32,15 +33,20 @@ const EditMilestoneDialog = ({
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const { t } = useLanguage();
+  const crisis = useCrisisPause();
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim() || loading) return;
+    void save();
+  };
 
+  const save = async (crisisOk = false) => {
     setLoading(true);
     try {
-      // The server moderates the edit and refuses it with a 422.
-      await editPost(interactionId, message.trim());
+      // The server moderates the edit and refuses it with a 422, or holds it
+      // for the helplines with a 409 (#288).
+      await editPost(interactionId, message.trim(), crisisOk);
 
       toast({
         title: t("community.edit.done"),
@@ -49,6 +55,7 @@ const EditMilestoneDialog = ({
       onUpdated();
       onClose();
     } catch (error) {
+      if (crisis.pause(error, () => void save(true))) return;
       const refused = error instanceof ApiError && error.status === 422;
       toast({
         title: t(refused ? "community.notAllowed" : "common.error"),
@@ -90,6 +97,7 @@ const EditMilestoneDialog = ({
             </Button>
           </div>
         </form>
+        {crisis.dialog}
       </DialogContent>
     </Dialog>
   );

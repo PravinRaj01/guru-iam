@@ -1171,6 +1171,11 @@ export const ms: Record<TranslationKey, string> = {
   "crisis.hours.allDay": "24 jam",
   "crisis.hours.heal": "8 pagi hingga 12 malam, dalam bahasa Melayu, Inggeris dan Tamil",
   "crisis.elsewhere": "Di AS, hubungi atau SMS 988. Negara lain:",
+  "crisis.pause.title": "Sebelum anda menghantar",
+  "crisis.pause.description": "Nampaknya keadaan sangat sukar sekarang. Anda tidak perlu menghadapinya seorang diri: talian ini sedia membantu, siang dan malam.",
+  "crisis.pause.post": "Hantar juga",
+  "crisis.pause.back": "Bukan sekarang",
+  "crisis.pause.helplines": "Lihat talian bantuan",
   "chatbot.qa.howAmIDoing": "Macam mana saya?",
   "chatbot.qa.journalInsights": "Cerapan jurnal",
   "chatbot.qa.setGoal": "Tetapkan matlamat",
@@ -1186,6 +1191,7 @@ export const ms: Record<TranslationKey, string> = {
   "chatbot.open.achievements": "Lihat pencapaian",
   "chatbot.open.health": "Lihat data kesihatan anda",
   "chatbot.open.community": "Buka komuniti",
+  "chatbot.open.reminders": "Tetapan peringatan",
 
   // Sobriety Counter
   "sobriety.title": "Hari Bersih",

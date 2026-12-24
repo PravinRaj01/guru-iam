@@ -1169,6 +1169,11 @@ export const en = {
   "crisis.hours.allDay": "24 hours",
   "crisis.hours.heal": "8 am to midnight, in Malay, English and Tamil",
   "crisis.elsewhere": "In the US, call or text 988. Elsewhere:",
+  "crisis.pause.title": "Before you post",
+  "crisis.pause.description": "It sounds like things are really hard right now. You don't have to face this alone: these lines are there for you, day and night.",
+  "crisis.pause.post": "Post anyway",
+  "crisis.pause.back": "Not now",
+  "crisis.pause.helplines": "See helplines",
   "chatbot.qa.howAmIDoing": "How am I doing?",
   "chatbot.qa.journalInsights": "Journal insights",
   "chatbot.qa.setGoal": "Set a goal",
@@ -1185,6 +1190,7 @@ export const en = {
   "chatbot.open.achievements": "See achievements",
   "chatbot.open.health": "See your health data",
   "chatbot.open.community": "Open community",
+  "chatbot.open.reminders": "Reminder settings",
 
   // Sobriety Counter
   "sobriety.title": "Days Sober",

@@ -176,26 +176,19 @@ async def escalate_crisis(ctx: ToolContext, args: CrisisArgs) -> dict[str, Any]:
     }
 
 
-class InterventionArgs(Args):
-    intervention_type: str = Field(default="support", max_length=100)
-    was_helpful: bool | None = None
-
-
 @tool(
     "log_intervention",
-    "Note that you proactively helped the user through a hard moment.",
+    "Note that you proactively helped the user through a hard moment (an urge, a craving, "
+    "a bad day), so the app counts it as proactive support.",
     kind="support",
     routes=SUPPORT,
-    args=InterventionArgs,
-    parameters=params(
-        {
-            "intervention_type": {"type": "string", "description": "What kind of help"},
-            "was_helpful": {"type": "boolean"},
-        },
-        ["intervention_type"],
-    ),
 )
-async def log_intervention(ctx: ToolContext, args: InterventionArgs) -> dict[str, Any]:
+async def log_intervention(ctx: ToolContext, _: Args) -> dict[str, Any]:
+    """Labels this request's log row `proactive_support`, a fixed name so the
+    admin's intervention counts don't split into whatever words a model chose.
+    It takes no arguments (#287): it used to take `was_helpful`, but only the
+    member can say whether help helped (`ai_interventions.was_helpful`, from
+    their feedback), so a model's guess was never stored."""
     if ctx.intervention_type is None:
         ctx.intervention_type = "proactive_support"
     return {"logged": True}

@@ -109,7 +109,7 @@ describe("Coach", () => {
   it("opens the pages the coach chose to show (#280)", async () => {
     const shown = message("m6", "assistant", "Here you go.", "c2", {
       done_tools: [],
-      pages: ["check_in", "community"],
+      pages: ["check_in", "community", "reminders"],
     });
     ask({ conversation: "c2" });
     fakeApi(
@@ -121,6 +121,8 @@ describe("Coach", () => {
     expect(router.push).toHaveBeenCalledWith("/check-in");
     await fireEvent.press(screen.getByRole("link", { name: "Open community" }));
     expect(router.push).toHaveBeenCalledWith("/community");
+    await fireEvent.press(screen.getByRole("link", { name: "Reminder settings" }));
+    expect(router.push).toHaveBeenCalledWith("/settings/reminders");
   });
 
   it("carries on as a new chat when the open one was deleted", async () => {

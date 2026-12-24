@@ -106,11 +106,12 @@ class ChatTurn:
 
     @property
     def pages(self) -> list[str]:
-        """The pages the coach put a button to (show_app_page), once each and
-        in order (#280)."""
+        """The pages the coach put a button to (show_app_page, #280), or that
+        a tool pointed to (schedule_reminder's Settings, #286), once each and in
+        order."""
         pages: list[str] = []
         for use in self.uses:
-            page = use.result.get("page") if use.name == "show_app_page" and use.ok else None
+            page = use.result.get("page") if use.ok else None
             if isinstance(page, str) and page not in pages:
                 pages.append(page)
         return pages

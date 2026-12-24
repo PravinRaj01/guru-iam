@@ -3,7 +3,7 @@
 // (#291), the week's stats, the online heartbeat, loves, and the words for a
 // refused post.
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { useIsFocused } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
@@ -16,6 +16,7 @@ import {
   feedPosts,
   getCommunityStats,
   HEARTBEAT_MS,
+  isCrisisPause,
   newestPostTime,
   nextFeedPage,
   listPosts,
@@ -27,6 +28,7 @@ import {
 } from "@guru/shared/api/communityService";
 import type { TranslationKey } from "@guru/shared/i18n";
 
+import { dialog } from "@/components/dialog";
 import { isNetworkError } from "@/lib/problem";
 
 type T = (key: TranslationKey) => string;
@@ -130,6 +132,21 @@ export function useLove() {
       void queryClient.invalidateQueries({ queryKey: STATS_KEY });
     }
   };
+}
+
+/**
+ * #288: true when the server held a post, comment or edit that sounds like a
+ * crisis. The dialog offers the helplines; "Post anyway" runs `again`, which
+ * sends it with crisisOk.
+ */
+export function crisisPause(error: unknown, t: T, again: () => unknown): boolean {
+  if (!isCrisisPause(error)) return false;
+  dialog.alert(t("crisis.pause.title"), t("crisis.pause.description"), [
+    { text: t("crisis.pause.helplines"), onPress: () => router.push("/crisis-help") },
+    { text: t("crisis.pause.post"), onPress: again },
+    { text: t("crisis.pause.back"), style: "cancel" },
+  ]);
+  return true;
 }
 
 /** The title and words for a post, comment or edit that didn't go through. */

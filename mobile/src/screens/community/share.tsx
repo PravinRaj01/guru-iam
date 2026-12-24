@@ -24,7 +24,7 @@ import { useTheme } from "@/providers/theme-provider";
 import { radius, spacing } from "@/theme";
 
 import { MilestonePicture, sharePicture, type PictureHandle } from "./milestone-picture";
-import { FEED_KEY, refusal, STATS_KEY } from "./use-community";
+import { crisisPause, FEED_KEY, refusal, STATS_KEY } from "./use-community";
 
 const MAX = 280;
 
@@ -46,11 +46,15 @@ export function ShareMilestone() {
   const anonymous = anonymousChoice ?? !profile.data?.privacy_settings?.share_milestones;
   const line = goal ? fill(t("community.shareGoal.default"), { goal }) : fill(t("community.share.default"), { days });
 
-  const post = async () => {
+  const post = async (crisisOk = false) => {
     setPosting(true);
     try {
-      // The server moderates the post and refuses it with a 422.
-      await createPost({ type: goal ? "goal_completed" : "milestone", message: message.trim() || line, anonymous });
+      // The server moderates the post and refuses it with a 422, or holds it
+      // for the helplines with a 409 (#288).
+      await createPost(
+        { type: goal ? "goal_completed" : "milestone", message: message.trim() || line, anonymous },
+        crisisOk,
+      );
       tapSuccess();
       void queryClient.invalidateQueries({ queryKey: FEED_KEY });
       void queryClient.invalidateQueries({ queryKey: STATS_KEY });
@@ -62,6 +66,7 @@ export function ShareMilestone() {
       );
       router.back();
     } catch (error) {
+      if (crisisPause(error, t, () => post(true))) return;
       const { title, body } = refusal(error, t, "community.share.failed");
       dialog.alert(title, body, undefined, { tone: "error" });
     } finally {

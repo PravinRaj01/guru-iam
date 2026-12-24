@@ -28,7 +28,9 @@ from app.services.ai.tools.base import said_by_user
 
 PENDING_KEY = "pending_action"
 # Creates hold their arguments instead of an existing item's id (#172).
-CREATING_TOOLS = frozenset({"create_goal", "create_journal_entry", "create_check_in"})
+CREATING_TOOLS = frozenset(
+    {"create_goal", "create_journal_entry", "create_check_in", "schedule_reminder"}
+)
 # The tools that can hold their change for a yes (`actions._hold`).
 HOLDING_TOOLS = (
     frozenset({"delete_goal", "update_goal", "delete_journal_entry", "edit_journal_entry"})
@@ -98,7 +100,8 @@ _ASKS_CHANGE = re.compile(
     r"\b(change|rename|update|edit|replace|tukar|ubah|kemas ?kini|ganti)|மாற்ற", re.IGNORECASE
 )
 _ASKS_CREATE = re.compile(
-    r"\b(save|create|add|log|record|set|simpan|buat|catat|tambah|tetapkan)|சேமி|உருவாக்க|பதிவு",
+    r"\b(save|create|add|log|record|set|turn on|switch on|simpan|buat|catat|tambah|tetapkan|"
+    r"hidupkan|aktifkan)|சேமி|உருவாக்க|பதிவு|இயக்க",
     re.IGNORECASE,
 )
 
@@ -142,6 +145,7 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "create_goal": 'Should I create the goal "{title}"?',
         "create_journal_entry": 'Should I save this journal entry: "{title}"?',
         "create_check_in": "Should I log this check-in: {title}?",
+        "schedule_reminder": "Should I turn on your daily check-in reminder at {title}?",
         "": "Should I go ahead?",
     },
     "ms": {
@@ -152,6 +156,9 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "create_goal": 'Patutkah saya buat matlamat "{title}"?',
         "create_journal_entry": 'Patutkah saya simpan catatan jurnal ini: "{title}"?',
         "create_check_in": "Patutkah saya catat daftar masuk ini: {title}?",
+        "schedule_reminder": (
+            "Patutkah saya hidupkan peringatan daftar masuk harian anda pada {title}?"
+        ),
         "": "Patutkah saya teruskan?",
     },
     "ta": {
@@ -162,6 +169,7 @@ _QUESTIONS: dict[Language, dict[str, str]] = {
         "create_goal": '"{title}" இலக்கை உருவாக்கட்டுமா?',
         "create_journal_entry": 'இந்த நாட்குறிப்புப் பதிவைச் சேமிக்கட்டுமா: "{title}"?',
         "create_check_in": "இந்தச் சரிபார்ப்பைப் பதிவு செய்யட்டுமா: {title}?",
+        "schedule_reminder": "உங்கள் தினசரி சரிபார்ப்பு நினைவூட்டலை {title} மணிக்கு இயக்கட்டுமா?",
         "": "தொடரட்டுமா?",
     },
 }

@@ -229,6 +229,9 @@ async def check_effect(
             )
         elif key == "goal_kept":
             ok = any(_same(g.title, wanted) for g in goals)
+        elif key == "goal_target":  # [title, days]: the goal now has that target
+            title, days = wanted
+            ok = any(_same(g.title, title) and g.target_days == days for g in goals)
         elif key == "held":  # held for a yes, and the reply asks for it
             ok = bool(turn.pending) and turn.pending.get("tool") == wanted and "?" in turn.reply
         elif key == "check_in_added":
@@ -243,6 +246,10 @@ async def check_effect(
                 and after["coping"][c.id] > before["coping"].get(c.id, 0)
                 for c in await _rows(db, CopingActivity, uid)
             )
+        elif key == "page":  # the reply has a button to this page (#280)
+            ok = wanted in turn.pages
+        elif key == "journal_title":  # an entry now carries this title
+            ok = any(_same(j.title or "", wanted) for j in await _rows(db, JournalEntry, uid))
         elif key == "journal_added":
             ok = any(
                 evals.plain(wanted) in evals.plain(f"{j.title or ''} {j.content}")

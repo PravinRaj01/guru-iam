@@ -49,12 +49,18 @@ class PostCreate(BaseModel):
     type: PostType = "milestone"
     message: str = Field(min_length=1, max_length=POST_MAX_LENGTH)
     anonymous: bool = False
+    # #288: true once the writer has seen the crisis help and still wants to
+    # post. Without it, text that sounds like a crisis answers 409.
+    crisis_ok: bool = False
 
 
 class PostUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     message: str = Field(min_length=1, max_length=POST_MAX_LENGTH)
+    # #288: true once the writer has seen the crisis help and still wants to
+    # post. Without it, text that sounds like a crisis answers 409.
+    crisis_ok: bool = False
 
 
 class CommentAuthor(BaseModel):
@@ -74,6 +80,9 @@ class CommentCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str = Field(min_length=1, max_length=COMMENT_MAX_LENGTH)
+    # #288: true once the writer has seen the crisis help and still wants to
+    # post. Without it, text that sounds like a crisis answers 409.
+    crisis_ok: bool = False
 
 
 class NewPostCount(BaseModel):

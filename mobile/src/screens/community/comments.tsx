@@ -20,7 +20,7 @@ import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { radius, spacing } from "@/theme";
 
-import { commentsKey, FEED_KEY, refusal, STATS_KEY } from "./use-community";
+import { commentsKey, crisisPause, FEED_KEY, refusal, STATS_KEY } from "./use-community";
 
 const MAX = 500;
 
@@ -47,15 +47,16 @@ export function Comments() {
     void queryClient.invalidateQueries({ queryKey: STATS_KEY });
   };
 
-  const send = async () => {
+  const send = async (crisisOk = false) => {
     const content = text.trim();
     if (!content || sending) return;
     setSending(true);
     try {
-      await addComment(id, content);
+      await addComment(id, content, crisisOk);
       setText("");
       refresh();
     } catch (error) {
+      if (crisisPause(error, t, () => send(true))) return;
       const { title, body } = refusal(error, t);
       dialog.alert(title, body, undefined, { tone: "error" });
     } finally {

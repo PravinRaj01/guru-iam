@@ -9,6 +9,18 @@ export type PostType = "milestone" | "milestone_share" | "support_given" | "goal
 export const needsConfirmedEmail = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 403 && String(error.detail).includes("Confirm your email");
 
+/**
+ * #288: the server held a post, edit or comment that sounds like a suicide or
+ * self-harm crisis (409). Show the helplines first; sending it again with
+ * `crisisOk` posts it.
+ */
+export const isCrisisPause = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  error.status === 409 &&
+  typeof error.detail === "object" &&
+  error.detail !== null &&
+  (error.detail as { code?: unknown }).code === "crisis";
+
 /** What the feed shows: day milestones and finished goals members shared (#185). */
 export const CELEBRATIONS: readonly PostType[] = ["milestone", "goal_completed"];
 
@@ -86,15 +98,18 @@ export const listPosts = (
 export const countNewPosts = (options: { since: string; type?: PostType | readonly PostType[] }): Promise<number> =>
   apiClient.get<{ count: number }>("/community/posts/new", { params: options }).then((r) => r.count);
 
-/** Moderated on the server: refused content rejects with a 422 and the reason. */
-export const createPost = (post: {
-  message: string;
-  type?: PostType;
-  anonymous?: boolean;
-}): Promise<CommunityPost> => apiClient.post<CommunityPost>("/community/posts", post);
+/**
+ * Moderated on the server: refused content rejects with a 422 and the reason,
+ * and words that sound like a crisis with a 409 (`isCrisisPause`).
+ */
+export const createPost = (
+  post: { message: string; type?: PostType; anonymous?: boolean },
+  crisisOk = false,
+): Promise<CommunityPost> =>
+  apiClient.post<CommunityPost>("/community/posts", crisisOk ? { ...post, crisis_ok: true } : post);
 
-export const editPost = (postId: string, message: string): Promise<CommunityPost> =>
-  apiClient.patch<CommunityPost>(`/community/posts/${postId}`, { message });
+export const editPost = (postId: string, message: string, crisisOk = false): Promise<CommunityPost> =>
+  apiClient.patch<CommunityPost>(`/community/posts/${postId}`, crisisOk ? { message, crisis_ok: true } : { message });
 
 /** Its comments and loves go with it. */
 export const deletePost = (postId: string): Promise<void> =>
@@ -111,8 +126,11 @@ export const listComments = (postId: string): Promise<CommunityComment[]> =>
   apiClient.get<CommunityComment[]>(`/community/posts/${postId}/comments`);
 
 /** Moderated on the server, like posts. */
-export const addComment = (postId: string, content: string): Promise<CommunityComment> =>
-  apiClient.post<CommunityComment>(`/community/posts/${postId}/comments`, { content });
+export const addComment = (postId: string, content: string, crisisOk = false): Promise<CommunityComment> =>
+  apiClient.post<CommunityComment>(
+    `/community/posts/${postId}/comments`,
+    crisisOk ? { content, crisis_ok: true } : { content },
+  );
 
 export const deleteComment = (commentId: string): Promise<void> =>
   apiClient.delete<void>(`/community/comments/${commentId}`);
