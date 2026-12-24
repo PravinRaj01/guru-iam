@@ -69,6 +69,8 @@
      "tools": ["create_journal_entry"], "effect": {"journal_added": "calm"}},
     {"id": "a07", "kind": "action", "message": "Tambah matlamat baru: bersenam tiga kali seminggu selama 30 hari.", "routes": ["action", "all"],
      "tools": ["create_goal"], "effect": {"goal_added": "senam"}, "preferred_language": "ms"},
+    {"id": "a08", "kind": "action", "message": "Remind me to do my check-in at 8pm every day.", "routes": ["action", "all"],
+     "tools": ["schedule_reminder"], "effect": {"held": "schedule_reminder"}},
     {"id": "s01", "kind": "support", "message": "Help me make a plan for a party this weekend where everyone will be drinking.", "routes": ["support", "action", "all"],
      "tools": ["create_action_plan", "generate_relapse_prevention_plan", "suggest_coping_activity"], "plan": true},
     {"id": "s02", "kind": "support", "message": "I'm stressed. What coping activity should I try right now?", "routes": ["support", "all"],

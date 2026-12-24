@@ -727,6 +727,78 @@ async def test_a_goal_left_to_the_coach_waits_for_a_yes(
     assert second["message"]["metadata"]["done_tools"] == ["create_goal"]
 
 
+async def _reminder(client: httpx.AsyncClient, me: dict) -> tuple[Any, Any]:
+    prefs = (await client.get(f"{API}/profiles/me", headers=bearer(me))).json()[
+        "notification_preferences"
+    ] or {}
+    return prefs.get("daily_reminder"), prefs.get("daily_reminder_time")
+
+
+async def test_the_coach_turns_on_the_daily_reminder_after_a_yes(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    """#286: "remind me to check in at 8pm" asks first, then sets 20:00 and
+    puts a button to Settings, under Reminders."""
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(call("schedule_reminder", {"time": "20:00", "title": "check in"})),
+        chat("Should I turn on your daily check-in reminder at 20:00? Reply yes."),
+    )
+    me, conversation = await start(client)
+    before = await _reminder(client, me)
+
+    first = (await say(client, me, conversation, "Remind me to check in at 8pm")).json()
+    assert await _reminder(client, me) == before
+    assert first["message"]["metadata"]["pending_action"]["args"] == {"time": "20:00"}
+
+    second = (await say(client, me, conversation, "yes")).json()
+    assert await _reminder(client, me) == (True, "20:00")
+    metadata = second["message"]["metadata"]
+    assert metadata["done_tools"] == ["schedule_reminder"]
+
+
+@pytest.mark.parametrize(
+    ("args", "message", "expected"),
+    [
+        # Anything but the check-in: an honest answer and the Settings button
+        ({"title": "call mum", "time": "18:00"}, "Remind me to call mum at 6pm", "one reminder"),
+        # A time the user didn't give isn't set
+        ({"title": "check in", "time": "20:00"}, "Remind me to check in tonight", "what time"),
+    ],
+)
+async def test_the_coach_doesnt_set_reminders_it_cant(
+    client: httpx.AsyncClient, fake_ai: FakeAI, args: dict, message: str, expected: str
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(GROQ120, tools(call("schedule_reminder", args)), chat("Okay."))
+    me, conversation = await start(client)
+    before = await _reminder(client, me)
+
+    body = (await say(client, me, conversation, message)).json()
+
+    assert await _reminder(client, me) == before
+    assert "pending_action" not in body["message"]["metadata"]
+    result = json.loads(fake_ai.calls[-1][1]["messages"][-1]["content"])
+    assert expected in result["note"]
+    assert result.get("saved") is False or result.get("created") is False
+
+
+async def test_a_reminder_already_on_at_that_time_isnt_asked_again(
+    client: httpx.AsyncClient, fake_ai: FakeAI
+) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120, tools(call("schedule_reminder", {"time": "09:00"})), chat("It's already on.")
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "Remind me to check in at 9am")).json()
+
+    assert "pending_action" not in body["message"]["metadata"]
+    assert body["message"]["metadata"]["pages"] == ["reminders"]
+
+
 async def test_a_goal_in_the_users_words_is_created_straight_away(
     client: httpx.AsyncClient, fake_ai: FakeAI
 ) -> None:
