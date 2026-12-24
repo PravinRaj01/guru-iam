@@ -1,0 +1,118 @@
+// The community's data, as the web's Community page reads it: the feed (polled
+// every 15 s while the tab is open, as the web replaced realtime), the week's
+// stats, the online heartbeat, loves, and the words for a refused post.
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useIsFocused } from "expo-router";
+import { useEffect } from "react";
+import { AppState } from "react-native";
+
+import { ApiError } from "@guru/shared/api/client";
+import {
+  CELEBRATIONS,
+  COMMUNITY_POLL_MS,
+  getCommunityStats,
+  listPosts,
+  lovePost,
+  needsConfirmedEmail,
+  sendHeartbeat,
+  unlovePost,
+  type CommunityPost,
+} from "@guru/shared/api/communityService";
+import type { TranslationKey } from "@guru/shared/i18n";
+
+type T = (key: TranslationKey) => string;
+
+export type Feed = "latest" | "most-supported" | "week" | "my-posts";
+export const FEEDS: readonly Feed[] = ["latest", "most-supported", "week", "my-posts"];
+export type PopularBy = "likes" | "comments";
+
+/** The web's keys, so a share or a love refreshes every list. */
+export const FEED_KEY = ["community-interactions"] as const;
+export const STATS_KEY = ["community-stats"] as const;
+export const commentsKey = (postId: string) => ["community-comments", postId] as const;
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function useFeed(feed: Feed, popularBy: PopularBy) {
+  const focused = useIsFocused();
+  return useQuery({
+    queryKey: [...FEED_KEY, feed, popularBy],
+    queryFn: () => {
+      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: 20 };
+      if (feed === "my-posts") options.mine = true;
+      if (feed === "week") options.since = new Date(Date.now() - WEEK_MS).toISOString();
+      if (feed === "most-supported") options.sort = popularBy === "likes" ? "loves" : "comments";
+      return listPosts(options);
+    },
+    // Only while the tab is in front; React Query also pauses in the background.
+    refetchInterval: focused ? COMMUNITY_POLL_MS : false,
+  });
+}
+
+export function useStats() {
+  const focused = useIsFocused();
+  return useQuery({
+    queryKey: STATS_KEY,
+    queryFn: getCommunityStats,
+    refetchInterval: focused ? COMMUNITY_POLL_MS * 2 : false,
+  });
+}
+
+/** "Online now" counts members seen in the last five minutes: a beat a minute while here. */
+export function useHeartbeat() {
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) return;
+    const beat = () => {
+      // Not from the background; "unknown" right after launch still counts.
+      if (AppState.currentState !== "background") sendHeartbeat().catch(() => undefined);
+    };
+    beat();
+    const timer = setInterval(beat, 60_000);
+    const subscription = AppState.addEventListener("change", (state) => state === "active" && beat());
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [focused]);
+}
+
+/** Every cached feed list, with one post changed. */
+function patchPost(queryClient: QueryClient, postId: string, change: (post: CommunityPost) => CommunityPost) {
+  queryClient.setQueriesData<CommunityPost[]>({ queryKey: FEED_KEY }, (posts) =>
+    posts?.map((p) => (p.id === postId ? change(p) : p)),
+  );
+}
+
+/** Loves or unloves at once on screen, then checks with the server. Throws if it failed. */
+export function useLove() {
+  const queryClient = useQueryClient();
+  return async (post: CommunityPost) => {
+    const loved = !post.loved_by_me;
+    await queryClient.cancelQueries({ queryKey: FEED_KEY });
+    patchPost(queryClient, post.id, (p) => ({
+      ...p,
+      loved_by_me: loved,
+      love_count: Math.max(0, p.love_count + (loved ? 1 : -1)),
+    }));
+    try {
+      await (loved ? lovePost(post.id) : unlovePost(post.id));
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: FEED_KEY });
+      void queryClient.invalidateQueries({ queryKey: STATS_KEY });
+    }
+  };
+}
+
+/** The title and words for a post, comment or edit that didn't go through. */
+export function refusal(
+  error: unknown,
+  t: T,
+  failed: TranslationKey = "common.error",
+): { title: string; body: string } {
+  if (needsConfirmedEmail(error)) return { title: t("community.confirmFirst"), body: t("community.confirmFirstDesc") };
+  if (error instanceof ApiError && error.status === 422)
+    return { title: t("community.notAllowed"), body: error.message || t("auth.somethingWrong") };
+  if (error instanceof ApiError) return { title: t(failed), body: error.message || t("auth.somethingWrong") };
+  return { title: t(failed), body: t("mobile.needsConnection") };
+}
