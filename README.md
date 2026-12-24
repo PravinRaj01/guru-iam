@@ -6,7 +6,7 @@
 
 <h1 align="center">guru.</h1>
 
-**A recovery companion for people quitting alcohol, smoking, drugs, gambling, gaming, pornography or another habit: daily check-ins, a journal, goals, coping tools, a peer community and an AI coach that works in English, Malay and Tamil.**
+**A recovery companion for people quitting alcohol, smoking, drugs, gambling, gaming, pornography or another habit: daily check-ins, a journal, goals, coping tools, a peer community and an AI coach that works in English, Malay and Tamil. On the web as an installable PWA, and as a native Android app.**
 
 <p align="center">
   <a href="https://guru-iam.vercel.app"><strong>guru-iam.vercel.app</strong></a>
@@ -14,9 +14,11 @@
 
 | | |
 | --- | --- |
-| **App** | [guru-iam.vercel.app](https://guru-iam.vercel.app) (installable as a PWA) |
+| **Web app** | [guru-iam.vercel.app](https://guru-iam.vercel.app) (installable as a PWA) |
+| **Android app** | Expo (React Native), built on EAS; test builds only, not on Google Play yet |
 | **API** | `https://guru-iam-api.vercel.app/api/v1` |
 | **Frontend** | React 19, TypeScript, Vite 7, Tailwind 4, Bun |
+| **Mobile** | Expo SDK 58, React Native 0.88, Expo Router |
 | **Backend** | FastAPI (async), SQLAlchemy 2, Neon Postgres, Vercel |
 
 Guru was called "I Am Sober" until December 2026. It started on Supabase and now runs on its own FastAPI backend; [`MIGRATION_LOG.md`](MIGRATION_LOG.md) records what moved and what changed for members.
@@ -27,6 +29,8 @@ Guru was called "I Am Sober" until December 2026. It started on Supabase and now
 
 - [Features](#features)
 - [Using the app](#using-the-app)
+  - [On the web](#on-the-web)
+  - [On Android](#on-android)
 - [How it works](#how-it-works)
   - [Architecture](#architecture)
   - [Sign-in and sessions](#sign-in-and-sessions)
@@ -36,6 +40,7 @@ Guru was called "I Am Sober" until December 2026. It started on Supabase and now
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
   - [Frontend](#frontend)
+  - [Mobile](#mobile)
   - [Backend](#backend)
   - [Environment variables](#environment-variables)
   - [Tests](#tests)
@@ -53,22 +58,26 @@ Guru was called "I Am Sober" until December 2026. It started on Supabase and now
 | Area | What it does |
 | --- | --- |
 | **Sober-days counter** | The day count is the centre of the home page, with the next milestone, a share button and an "I relapsed" button that resets the count everywhere. |
+| **Help now** | A red Help button on the home page and in the coach opens the crisis lines (Befrienders KL, Talian HEAL, 999) with one tap, or a helpline in another country. |
 | **Daily check-in** | Mood, urge intensity and a note. The home page's week strip shows which days have one. |
 | **Journal** | Private entries with mood, plus AI sentiment and trigger analysis on request. |
 | **Goals** | Personal goals with progress, AI-suggested goals, and an opt-in post to the community when one is finished. |
-| **Coping tools** | Guided breathing, generated meditations and coping strategies; each finished exercise is logged. |
+| **Coping tools** | Guided breathing, guided meditations read aloud by the device, and coping strategies; each finished exercise is logged. |
 | **Progress** | Mood, urges, sleep, resting heart rate and steps over time. |
 | **Achievements** | XP, levels and badges awarded on the server, so the coach and the pages award them the same way. |
-| **Wearables** | Fitbit and other devices through the Google Health API, with separate consent before the coach may read the data. |
-| **AI coach** | A chat coach that reads and updates the member's own data with tools, replies in their language, accepts voice notes, and handles crisis messages without needing a model. Members can plug in their own model key. |
+| **Wearables** | Fitbit and other devices through the Google Health API, and on Android, Health Connect (steps, sleep, resting heart rate, HRV). A separate consent decides whether the coach may read the readings. |
+| **AI coach** | A chat coach that reads and updates the member's own data with tools, replies in their language, accepts voice notes, and handles crisis messages without needing a model. Buttons under a reply open what it saved or the page it suggests. Members can plug in their own model key. |
 | **Community** | Pseudonymous posts, milestone and goal shares, loves and comments, an online count, and AI moderation before anything is saved. |
-| **Notifications** | A bell in the top bar plus optional web push for the daily reminder, weekly report, milestone alerts and the coach's check-ins, with quiet hours and a discreet mode. |
+| **Notifications** | A bell in the top bar plus optional push, in the browser and on the phone, for the daily reminder, weekly report, milestone alerts and the coach's check-ins, with quiet hours and a discreet mode. |
 | **Languages** | English, Malay and Tamil across the app, the coach and push notifications. |
-| **Sign-in** | Email and password, or Google. |
+| **Sign-in** | Email and password with a confirmation email and "forgot password" link, or Google. On Android the email links open the app. |
+| **App lock** | On Android, an optional fingerprint, face or PIN lock that also hides Guru in the app switcher and blocks screenshots. Off by default. |
 | **Admin** | User and AI usage stats, AI analytics, error logs and intervention history under `/admin`. |
 | **Look** | Light, dark or the device setting, built-in backgrounds, and a phone layout with a floating bottom bar. |
 
 ## Using the app
+
+### On the web
 
 | Address | What you get |
 | --- | --- |
@@ -85,6 +94,12 @@ Guru was called "I Am Sober" until December 2026. It started on Supabase and now
 
 On a phone the five sections sit in a bottom bar, icons only unless the member turns names on in **Settings → Appearance**.
 
+### On Android
+
+The app has the same five sections as tabs: **Today**, **Recovery** (check-in, journal, goals, coping), **Progress** (progress, achievements, health), **Coach** and **Community**, plus Settings from the header. It signs in to the same account and shows the same data as the website. Today and the journal open from the phone's saved copy without signal; saving needs a connection. Links in Guru's emails, and taps on its notifications, open the matching screen.
+
+The app is installed from EAS test builds for now. What each screen does, and how to build it, is in [`mobile/README.md`](mobile/README.md).
+
 ## How it works
 
 ### Architecture
@@ -92,6 +107,7 @@ On a phone the five sections sit in a bottom bar, icons only unless the member t
 ```mermaid
 flowchart LR
   B["Member's browser<br/>React PWA"]
+  M["Android app<br/>Expo"]
 
   subgraph Vercel
     FE["guru-iam<br/>static build"]
@@ -103,16 +119,19 @@ flowchart LR
   GH["Google Health API"]
   GS["Google sign-in keys"]
   PS["Web push services"]
+  EX["Expo push service<br/>and Firebase"]
   CJ["cron-job.org"]
   OP["Opik<br/>optional traces"]
 
   B --> FE
   B -- "REST, JWT" --> BE
+  M -- "REST, JWT" --> BE
   BE --> DB
   BE --> LLM
   BE --> GH
   BE --> GS
   BE --> PS
+  BE --> EX
   CJ -- "CRON_SECRET" --> BE
   BE -.-> OP
 ```
@@ -121,7 +140,9 @@ flowchart LR
 | --- | --- | --- |
 | `src/` | Browser | The React app: pages, the coach chat, the bell and the service worker for push. |
 | `public/sw-push.js` | Service worker | Shows push notifications and opens the right page when one is tapped. |
-| `backend/main.py`, `backend/app/api/routers/` | Vercel Function | One router per area: `auth`, `profiles`, `recovery`, `goals`, `journal`, `wearables`, `chat`, `coach`, `ai`, `community`, `notifications`, `push`, `admin`, `cron`. All under `/api/v1`. |
+| `mobile/` | Android phone | The native app: the same screens built with React Native, push through Expo, Health Connect, the app lock. |
+| `packages/shared/` | Browser and phone | The API client, the words in three languages, pure logic and design tokens, so both apps behave the same. |
+| `backend/main.py`, `backend/app/api/routers/` | Vercel Function | One router per area: `auth`, `profiles`, `recovery`, `goals`, `journal`, `wearables`, `chat`, `coach`, `ai`, `ai_models`, `community`, `notifications`, `push`, `admin`, `cron`. All under `/api/v1`. |
 | `backend/app/services/` | Vercel Function | The work behind the routes: achievements, the coach, push encryption, scheduled notifications, moderation, Google Health. |
 | `backend/alembic/` | Run by hand | Schema migrations, starting from a baseline of the Supabase schema. |
 | cron-job.org | External | Calls the `/cron/*` routes on a schedule. Vercel Hobby crons run at most daily, and reminders need more often. |
@@ -132,7 +153,7 @@ Live updates (the community feed, comments, the admin panel) come from React Que
 
 ```mermaid
 sequenceDiagram
-  participant B as Browser
+  participant B as Browser or app
   participant G as Google
   participant A as API
   participant D as Postgres
@@ -152,6 +173,7 @@ sequenceDiagram
   A->>D: rotate the refresh token
 ```
 
+- New email accounts get a confirmation link, and "forgot password" sends a reset link, both through the SMTP server in the backend settings. Changing the password signs out every other session.
 - Passwords are hashed with argon2. Hashes copied from Supabase (bcrypt) still verify and are rehashed on the next login, so members kept their passwords.
 - Refresh tokens rotate on every use and only their SHA-256 hash is stored. A rotated-away token coming back is treated as stolen and ends every session of that user.
 - Login, sign-up and Google sign-in are rate-limited per email and per IP, in Postgres, because Vercel instances share no memory.
@@ -160,7 +182,7 @@ sequenceDiagram
 
 ### The AI coach
 
-The coach runs at `POST /api/v1/ai/chat` ([`backend/app/api/routers/coach.py`](backend/app/api/routers/coach.py)) The page sends only the new message. The server loads the conversation's last 10 messages itself, runs four layers, and saves both turns in one transaction.
+The coach runs at `POST /api/v1/ai/chat` ([`backend/app/api/routers/coach.py`](backend/app/api/routers/coach.py)). The page sends only the new message. The server loads the conversation's last 10 messages itself, runs four layers, and saves both turns in one transaction.
 
 ```mermaid
 flowchart TD
@@ -194,7 +216,7 @@ flowchart TD
 
 The free tiers are shared by everyone using the app, so a member can add their own model key in **Settings → AI model**; it's encrypted at rest. The smaller AI features (journal sentiment, meditations, moderation, voice transcription) have chains of their own, listed in [`AI_PLAN.md`](AI_PLAN.md) §7.
 
-**Tools (25).**
+**Tools (26).**
 
 | Kind | Tools | How they behave |
 | --- | --- | --- |
@@ -202,7 +224,12 @@ The free tiers are shared by everyone using the app, so a member can add their o
 | **Write (7)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry` | Use the same services as the pages. An edit runs straight away only when the member wrote the new text. |
 | **Delete (2)** | `delete_goal`, `delete_journal_entry` | Never run on the first turn. |
 | **Support (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `log_intervention`, `get_community_support_matches` | Peer matches only suggest people who already post under a pseudonym. |
+| **Navigation (1)** | `show_app_page` | Puts a button to one of eight pages under the reply. The app has no web addresses, so made-up links are stripped from replies. |
 | **Other (1)** | `schedule_reminder` | Says that reminders can't be set from chat yet. |
+
+**Buttons under a reply.** The reply's metadata lists the write tools that went through (`done_tools`) and the pages the coach chose to show (`pages`), and the web and the app turn them into buttons such as "Open journal" or "Open coping tools" (`packages/shared/src/logic/coachActions.ts`). A refused write, or one still waiting for a yes, gets no button, so a button never points at nothing.
+
+**Saving only what the member said.** The server, not the prompt, decides whether a write runs. A goal, entry or check-in in the member's own words is saved straight away; words close to theirs are held for a yes, showing what would be saved; words that are mostly the model's are refused, and the model is told to ask. When the member leaves the choice to the coach ("any", "you choose"), its suggestion is held for a yes instead. If a reply still claims something was saved when nothing was, the coach gets one chance to correct it, and otherwise the reply is built in code.
 
 **Safety.**
 
@@ -232,19 +259,24 @@ Every AI call writes a row to `ai_observability_logs`: the function, the `provid
 | UI | React 19, TypeScript, react-router 7 | Typed components and the current router. |
 | Styling | Tailwind 4, shadcn/ui on Radix | Accessible primitives with one set of design tokens for light and dark. |
 | Data | TanStack Query 5 | Caching, polling and invalidation replace Supabase Realtime. |
-| Build | Vite 7, Bun, `vite-plugin-pwa` | Fast builds and an installable app with a push service worker. |
+| Build | Vite 7, Bun workspaces, `vite-plugin-pwa` | Fast builds, an installable app with a push service worker, and one install for the web, the app and the shared package. |
+| Mobile | Expo SDK 58, React Native 0.88, Expo Router, React Compiler | One TypeScript codebase for Android now and iPhone later, with native screens rather than a wrapped website. |
+| Mobile builds | EAS Build, R8 and resource shrinking for release builds | Cloud builds without a local Android toolchain; the test release APK is 118 MB against 309 MB for the development build. |
+| Shared code | `@guru/shared` | The web and the app use the same API client, words and logic, so a fix lands in both. |
 | Charts | Recharts | The Progress page and admin charts. |
 | API | FastAPI, Pydantic 2 | Async handlers with typed request and response models. |
 | Database | Neon Postgres, SQLAlchemy 2 async, Alembic | Serverless Postgres in Singapore next to Vercel `sin1`, with versioned migrations. |
 | Auth | PyJWT, pwdlib (argon2 + bcrypt) | Own sessions; bcrypt hashes from Supabase still verify. |
 | AI | Groq, Google Gemini, SEA-LION | Free tiers with fallbacks, and SEA-LION for Malay and Tamil. |
-| Push | Web Push with VAPID, `http_ece` | Standard browser push without a third-party service. |
+| Push | Web Push with VAPID, `http_ece`; Expo push service with Firebase for phones | Standard browser push without a third-party service; Expo's service sends to Android without the server holding Firebase keys. |
+| Health on Android | Health Connect (`react-native-health-connect`) | Reads what the phone's apps and watch already record, with the member's permission. |
+| Email | Any SMTP server | Confirmation and password-reset emails without a paid email service. |
 | Hosting | Vercel (two projects), cron-job.org | Static frontend and Python functions; external cron for runs more often than daily. |
-| CI | GitHub Actions | Lint, type check, tests and build for both halves on every push. |
+| CI | GitHub Actions | Lint, type check and tests for the frontend, the backend and the app (`.github/workflows/`). |
 
 ## Getting started
 
-Requirements: [Bun](https://bun.sh), Python 3.12, and a Postgres for the backend tests (a local one is easiest).
+Requirements: [Bun](https://bun.sh), Python 3.12, and a Postgres for the backend tests (a local one is easiest). For the app: an Android phone or emulator and an [Expo](https://expo.dev) account for EAS builds.
 
 ### Frontend
 
@@ -255,6 +287,18 @@ bun run dev                  # http://localhost:8080
 ```
 
 Other scripts: `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`.
+
+### Mobile
+
+`mobile/` is a Bun workspace, so `bun install` at the root installs it too. The app uses native modules Expo Go doesn't have, so it runs in a development build:
+
+```bash
+bunx eas-cli build --profile development --platform android   # once: an installable development APK
+cd mobile
+bun run start                                                  # Metro; open it from the development build
+```
+
+Other scripts in `mobile/`: `bun run lint`, `bun run typecheck`, `bun run test`. Build profiles, Firebase set-up for push and the Maestro flow are in [`mobile/README.md`](mobile/README.md).
 
 ### Backend
 
@@ -279,6 +323,16 @@ Names only; real values live in `backend/.env` and `.env.local` (both gitignored
 | `VITE_API_BASE_URL` | In production | The API including `/api/v1`. Unset in development means `http://localhost:8000/api/v1`. |
 | `VITE_GOOGLE_CLIENT_ID` | No | Google sign-in client ID. The Google button hides itself while it's empty. |
 
+**Mobile** (set per build profile in `mobile/eas.json`; override in `mobile/.env.local`)
+
+| Name | Required | Purpose |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_BASE_URL` | No | The API including `/api/v1`. Defaults to production. |
+| `EXPO_PUBLIC_WEB_URL` | No | The website, opened for pages the app doesn't have. |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | For Google sign-in | The same client ID as `VITE_GOOGLE_CLIENT_ID`; the API checks the token's audience against it. |
+
+`EXPO_PUBLIC_*` values are built into the app, so they never hold secrets. The Firebase file for push comes from the EAS secret `GOOGLE_SERVICES_JSON` and isn't committed.
+
 **Backend** (`backend/.env.example`)
 
 | Name | Required | Purpose |
@@ -298,20 +352,24 @@ Names only; real values live in `backend/.env` and `.env.local` (both gitignored
 | `CRON_SECRET` | For cron | The bearer token cron-job.org sends. |
 | `GOOGLE_HEALTH_CLIENT_ID`, `GOOGLE_HEALTH_CLIENT_SECRET`, `GOOGLE_HEALTH_REDIRECT_URI`, `HEALTH_TOKEN_KEY` | For wearables | Google Health API connection and encryption of the stored tokens. |
 | `GOOGLE_SIGNIN_CLIENT_ID` | For Google sign-in | The same client ID as `VITE_GOOGLE_CLIENT_ID`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_SECURITY` | For email | The server for confirmation and password-reset emails. Without `SMTP_HOST` or `SMTP_FROM` no mail is sent. |
+| `APP_URL` | For email | The website address the emails link to. |
 
 Features whose settings are missing answer 503 instead of failing at startup.
 
 ### Tests
 
 ```bash
-bun run test                                        # Vitest, 279 tests
+bun run test                                        # Vitest (web and shared), 342 tests
+
+cd mobile && bun run test                           # Jest (the app), 275 tests
 
 cd backend
 export TEST_DATABASE_URL=postgresql://postgres@localhost:5432/guru_test
-pytest -q                                           # 895 tests
+pytest -q                                           # 1,057 tests
 ```
 
-The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_URL` must point at a disposable one; `tests/conftest.py` refuses a Neon address. Tests never call a live AI provider, Google or a push service: they use fakes in `tests/`. The counts above were measured in December 2026.
+The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_URL` must point at a disposable one; `tests/conftest.py` refuses a Neon address. Tests never call a live AI provider, Google or a push service: they use fakes in `tests/`. The app's tests mock the native modules in `mobile/jest.setup.ts`. The counts above were measured on 24 December 2026. Live checks of the coach against real models are separate, in [`backend/evals/`](backend/evals/README.md).
 
 ## Deployment
 
@@ -321,6 +379,7 @@ The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_
 | API | Vercel project `guru-iam-api`, root `backend/`, region `sin1`, 60 s limit | Builds from `main`. |
 | Database | Neon project `guru`, AWS ap-southeast-1 | Migrated by hand with Alembic. |
 | Scheduled jobs | cron-job.org | The three jobs in the table above, pointed at the production API. |
+| Android app | EAS project `@pravinraj_gg/guru` | `development` and `preview` profiles build APKs for testing; `production` builds an app bundle for Google Play. |
 
 Both `vercel.json` files turn off builds for every branch except `main`, so feature branches don't use the Hobby plan's daily deployment limit. A release goes in this order:
 
@@ -329,6 +388,8 @@ Both `vercel.json` files turn off builds for every branch except `main`, so feat
 3. Check `/health` on the API and sign in on the site.
 
 New environment variables only reach a deployment built after they're added, and `VITE_*` values are built into the page, so add them before the build.
+
+The app talks to the production API, so a backend change reaches it as soon as the API deploys. A change to the app itself needs a new EAS build.
 
 ## Project structure
 
@@ -341,6 +402,14 @@ New environment variables only reach a deployment built after they're added, and
 │   ├── hooks/              # data and device hooks (push, voice, level-up, ...)
 │   ├── services/           # apiClient.ts: the shared API client set up for the browser
 │   └── lib/                # web-only helpers: navigation, class names, tabs
+├── mobile/                 # the Android app (Expo)
+│   ├── src/app/            # Expo Router routes: tabs, settings, sign-in, crisis help
+│   ├── src/screens/        # the screens the routes render, with their tests
+│   ├── src/components/     # shared app components: dialogs and sheets, buttons, cards, charts
+│   ├── src/lib/            # API set-up, push, Health Connect, voice notes, app lock, Google sign-in
+│   ├── plugins/            # config plugins (Health Connect privacy link)
+│   ├── app.json, eas.json  # app config and build profiles
+│   └── README.md           # what each screen does and how to build it
 ├── packages/shared/        # @guru/shared: code the web and the phone app share
 │   ├── src/api/            # API client and one service per API area
 │   ├── src/i18n/           # en.ts, ms.ts, ta.ts
@@ -362,7 +431,8 @@ New environment variables only reach a deployment built after they're added, and
 ├── MIGRATION_LOG.md        # what moved and what changed for members
 ├── AI_PLAN.md              # the coach and AI features in detail
 ├── DESIGN_PLAN.md          # the redesign's layout and components
-└── MOBILE_PLAN.md          # the native app with Expo
+├── MOBILE_PLAN.md          # the native app with Expo
+└── MEDITATION_AUDIO_PLAN.md # recorded meditations to replace the device voice
 ```
 
 ## Security and privacy
@@ -372,18 +442,21 @@ New environment variables only reach a deployment built after they're added, and
 - **AI:** messages go to the model providers in the chains above, with emails and phone numbers removed first. Wearable data reaches the coach only after a separate consent. Opik never gets message text unless `OPIK_INCLUDE_TEXT` is set.
 - **Secrets at rest:** members' own model keys and Google Health tokens are encrypted; refresh tokens are stored as hashes.
 - **Notifications:** discreet mode is on by default and keeps recovery details off the lock screen.
+- **On the phone:** the session is kept in the phone's secure storage. The optional app lock asks for a fingerprint, face or PIN, hides Guru in the app switcher and blocks screenshots. Health Connect readings are read only with the member's permission, and reach the AI only if they agreed.
 - **Deleting:** Settings → Account can reset the recovery data or delete the account and everything it owns.
 - **Third-party scripts:** Google's sign-in script loads only on `/auth`, and only when Google sign-in is configured.
 - **Not loaded:** analytics or ad trackers.
 
 ## Limitations
 
-- Email addresses aren't confirmed yet and there's no "forgot password" email ([#145](https://github.com/PravinRaj01/guru-iam/issues/145)); this needs an email provider.
+- The Android app isn't on Google Play yet; testers install EAS builds. There's no iPhone app yet: iPhone members use the website, installed to the home screen.
+- Health Connect is Android only; on iPhone, wearables come through the website's Google Health connection.
+- Guided meditations are read by the device's own voice, which sounds robotic. Recorded audio is planned ([#278](https://github.com/PravinRaj01/guru-iam/issues/278), [`MEDITATION_AUDIO_PLAN.md`](MEDITATION_AUDIO_PLAN.md)).
+- The coach can't set reminders yet; it points to Settings.
 - The AI providers' free tiers are shared by every member, so on a busy day the coach falls back to slower models. A member's own key avoids that.
 - Google sign-in works only on the listed origins, so Vercel preview builds have email sign-in only. Google doesn't translate its button into Tamil.
 - Web push on iPhone needs the app installed to the home screen.
 - Live updates are polling, so another member's post can take a few seconds to show.
-- On phones, sheets open at one height; swipe-to-close and snap points are planned ([#198](https://github.com/PravinRaj01/guru-iam/issues/198)).
 
 ## Background and credits
 
