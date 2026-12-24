@@ -17,10 +17,10 @@ const sections: LegalSection[] = [
           <li><strong>Journal and coach chats:</strong> what you write in your journal and your conversations with the AI coach.</li>
           <li><strong>Community:</strong> posts, comments and reactions you share, and whether you're online right now.</li>
           <li><strong>Supporters:</strong> the name and email address of anyone you add as a supporter.</li>
-          <li><strong>Notifications:</strong> your browser's push address, if you turn notifications on.</li>
+          <li><strong>Notifications:</strong> your browser's push address or, in the Android app, your phone's push token, if you turn notifications on.</li>
           <li><strong>Health data:</strong> daily readings from Google Health or, in the Android app, Health Connect, only if you connect them (see section 4).</li>
         </ul>
-        <p>Voice notes are turned into text and the audio isn't kept. There are no ads and no advertising or tracking cookies; your sign-in is kept in your browser's local storage.</p>
+        <p>Voice notes are turned into text and the audio isn't kept. There are no ads and no advertising or tracking cookies. Your sign-in is kept in your browser's local storage or, in the app, in your phone's secure storage.</p>
       </>
     ),
   },
@@ -128,6 +128,8 @@ const sections: LegalSection[] = [
         <li>The database runs on Neon and the app on Vercel, both in Singapore.</li>
         <li>All traffic uses HTTPS. Passwords are hashed and Google tokens and AI keys are encrypted.</li>
         <li>Every request is checked so that one account can never read or change another's data.</li>
+        <li>Notifications to your browser are encrypted so only your browser can read them. Notifications to the app pass through Expo's push service and then Google's Firebase Cloud Messaging, which see their text. Discreet notifications, on unless you turn them off, replace that text with a neutral line.</li>
+        <li>The app lock uses your phone's own fingerprint, face or screen lock. Guru only learns whether it unlocked, never the fingerprint, face or code.</li>
       </ul>
     ),
   },
