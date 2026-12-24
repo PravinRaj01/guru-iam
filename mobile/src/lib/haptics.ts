@@ -19,6 +19,13 @@ export function tapSaved(): void {
   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 }
 
+/** A firm tap and then the success pattern, for a new level. */
+export function tapLevelUp(): void {
+  if (reduceMotion) return;
+  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+  setTimeout(() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 180);
+}
+
 /** The system's success pattern, for a goal reached. */
 export function tapSuccess(): void {
   if (reduceMotion) return;

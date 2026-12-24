@@ -22,11 +22,9 @@ describe("SectionPlaceholder", () => {
   });
 
   it("lists the section's pages", async () => {
-    await renderSection("progress");
-    expect(screen.getByRole("header", { name: "Progress" })).toBeTruthy();
-    for (const name of ["Progress", "Achievements", "Wearables"]) {
-      expect(screen.getByRole("link", { name })).toBeTruthy();
-    }
+    await renderSection("community");
+    expect(screen.getByRole("header", { name: "Community" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Community" })).toBeTruthy();
   });
 
   it("opens a page the app has in the app", async () => {
@@ -37,14 +35,14 @@ describe("SectionPlaceholder", () => {
   });
 
   it("opens a page at its own address on the website", async () => {
-    await renderSection("progress");
-    await fireEvent.press(screen.getByRole("link", { name: "Achievements" }));
-    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/achievements");
+    await renderSection("community");
+    await fireEvent.press(screen.getByRole("link", { name: "Community" }));
+    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/community");
   });
 
   it("opens the first page still on the website from the main button", async () => {
-    await renderSection("progress");
+    await renderSection("community");
     await fireEvent.press(screen.getByRole("link", { name: "Open the website" }));
-    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/progress");
+    expect(openBrowser).toHaveBeenCalledWith("https://guru-iam.vercel.app/community");
   });
 });

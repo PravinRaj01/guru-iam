@@ -523,6 +523,13 @@ export const ms: Record<TranslationKey, string> = {
   "achievements.locked": "Belum diperoleh",
   "achievements.xpReward": "+{xp} XP",
 
+  // Level up
+  "levelUp.title": "Tahniah!",
+  "levelUp.body": "Anda telah naik tahap!",
+  "levelUp.keepGoing": "Teruskan usaha hebat dalam perjalanan pemulihan anda!",
+  "levelUp.continue": "Teruskan",
+  "levelUp.announce": "Anda telah mencapai tahap {level}",
+
   // Community
   "community.title": "Komuniti",
   "community.shareCta": "Kongsi pencapaian",
@@ -1401,4 +1408,6 @@ export const ms: Record<TranslationKey, string> = {
   "mobile.coach.renameHint": "Taip nama baharu, kemudian simpan.",
   "mobile.coach.deleteFailed": "Tidak dapat memadam sembang",
   "mobile.coach.call": "Hubungi {name}, {number}",
+  "mobile.progress.tabs": "Halaman kemajuan",
+  "mobile.progress.chartHint": "Ketik carta untuk membaca nilai.",
 };

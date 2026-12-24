@@ -3,12 +3,14 @@
 import { NativeTabs } from "expo-router/native-tabs";
 
 import { SECTIONS } from "@/lib/sections";
+import { useLevelUp } from "@/lib/use-level-up";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 
 export default function TabsLayout() {
   const { t } = useLanguage();
   const { colors } = useTheme();
+  useLevelUp(); // a new level shows wherever its XP was earned
   return (
     <NativeTabs
       backgroundColor={colors.card}

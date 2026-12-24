@@ -3,15 +3,16 @@ import { appRoute } from "@/lib/notification-routes";
 describe("appRoute", () => {
   it.each([
     ["/check-in", "/check-in"], // the daily reminder: the app has it
-    ["/progress", "/progress"], // the weekly report
-    ["/achievements", "/progress"], // milestones: their section until the app has the page
+    ["/progress", { pathname: "/progress", params: { tab: "progress" } }], // the weekly report
+    ["/achievements", { pathname: "/progress", params: { tab: "achievements" } }], // milestones
+    ["/wearables", "/progress"], // its section until Health comes (M10)
     ["/ai-agent", "/coach"],
     ["/settings", "/settings"], // the test notification
     ["/settings#reminders", "/settings"],
     ["/community", "/community"],
     ["/", "/"],
   ])("opens %s at %s", (url, route) => {
-    expect(appRoute(url)).toBe(route);
+    expect(appRoute(url)).toEqual(route);
   });
 
   it("opens a coach check-in at its conversation", () => {
