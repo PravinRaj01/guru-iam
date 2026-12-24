@@ -91,18 +91,23 @@ export const transcribeAudio = (recording: Blob) => {
   return apiClient.post<{ text: string }>("/ai/transcribe", form);
 };
 
-/** A recording saved on a phone, as React Native's FormData uploads it. */
+/**
+ * A recording saved on a phone. The app's fetch (`expo/fetch`, the default
+ * since SDK 58) reads a form part through `bytes()` and refuses React Native's
+ * `{ uri }` parts, so the app hands over the file's bytes.
+ */
 export interface RecordedFile {
-  uri: string;
   name: string;
   /** One the server accepts: audio/mp4 for an .m4a recording. */
   type: string;
+  bytes: () => Promise<Uint8Array>;
 }
 
 /** Speech to text for the app: the same route and limits as `transcribeAudio`. */
 export const transcribeFile = (file: RecordedFile) => {
   const form = new FormData();
-  // React Native reads the file from `uri`; the DOM types only know Blob.
+  // `expo/fetch` takes the part's name and type from the object itself; the
+  // DOM types only know Blob.
   form.append("file", file as unknown as Blob, file.name);
   return apiClient.post<{ text: string }>("/ai/transcribe", form);
 };

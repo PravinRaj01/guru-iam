@@ -120,7 +120,13 @@ describe("Journal", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Stop and turn into text" }));
 
     expect(await screen.findByDisplayValue("Morning.\n\nI feel steady today.")).toBeTruthy();
+    // The part `expo/fetch` can send: the file's bytes with a name and type,
+    // never React Native's { uri } part, which it refuses.
     expect(upload).toBeInstanceOf(FormData);
+    const [part] = (upload as { getParts: () => Record<string, unknown>[] }).getParts();
+    expect(part).toMatchObject({ fieldName: "file", name: "voice.m4a", type: "audio/mp4" });
+    expect(part).not.toHaveProperty("uri");
+    expect(await (part.bytes as () => Promise<Uint8Array>)()).toEqual(new Uint8Array([1, 2, 3]));
   });
 
   it("says when the microphone isn't allowed", async () => {
