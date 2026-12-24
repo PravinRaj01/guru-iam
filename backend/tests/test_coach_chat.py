@@ -231,7 +231,7 @@ async def test_data_answers_come_from_a_tool(
     assert body["agent_metrics"]["read_tools"] == 1
     first, second = bodies(fake_ai, GROQ120)
     assert first["tool_choice"] == "required"
-    assert len(first["tools"]) == 9
+    assert len(first["tools"]) == 10
     tool_message = second["messages"][-1]
     assert tool_message["role"] == "tool"
     assert json.loads(tool_message["content"])["days_sober"] == 0
@@ -300,6 +300,27 @@ async def test_journal_text_stays_out_of_the_log(
     [row] = await log_rows(engine, me)
     assert row["tool_results"]["calls"][0]["args"] == {"title": "Today", "content": "17 chars"}
     assert "private" not in json.dumps(row["tool_results"])
+
+
+async def test_a_page_asked_for_gets_a_button(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120,
+        tools(
+            call("show_app_page", {"page": "coping"}), call("show_app_page", {"page": "x"}, "c2")
+        ),
+        chat("Here are your coping tools: [Coping](https://app.guru/recovery/coping-tools)."),
+    )
+    me, conversation = await start(client)
+
+    body = (await say(client, me, conversation, "No, the coping tools page")).json()
+
+    metadata = body["message"]["metadata"]
+    assert metadata["pages"] == ["coping"]  # the unknown page was refused
+    assert metadata["done_tools"] == []  # a button isn't something the coach made
+    assert body["message"]["content"] == "Here are your coping tools: Coping."
+    system = bodies(fake_ai, GROQ120)[0]["messages"][0]["content"]
+    assert "never write a link or URL to a page in the app" in system
 
 
 async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:

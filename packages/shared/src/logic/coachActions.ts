@@ -4,9 +4,24 @@
 // `done_tools` (backend/app/services/ai/agent.py); failed, refused or
 // still-waiting calls aren't there, so a button never points at nothing.
 // Deletes have nothing to open. Older replies, saved before done_tools, get none.
+//
+// The coach can also put a button to any page on purpose, with its
+// show_app_page tool (#280): those pages come in `pages`, after the ones above.
 import type { TranslationKey } from "../i18n";
 
-export type CoachDestination = "journal" | "goals" | "progress" | "coping";
+/** The pages a button can open; kept in step with PAGES in
+ * backend/app/services/ai/tools/navigation.py. */
+export const COACH_DESTINATIONS = [
+  "journal",
+  "goals",
+  "coping",
+  "check_in",
+  "progress",
+  "achievements",
+  "health",
+  "community",
+] as const;
+export type CoachDestination = (typeof COACH_DESTINATIONS)[number];
 
 const DESTINATIONS: Record<string, CoachDestination> = {
   create_journal_entry: "journal",
@@ -23,16 +38,27 @@ export const COACH_DESTINATION_LABELS: Record<CoachDestination, TranslationKey> 
   goals: "chatbot.open.goals",
   progress: "chatbot.open.progress",
   coping: "proactive.action.coping",
+  check_in: "chatbot.open.checkIn",
+  achievements: "chatbot.open.achievements",
+  health: "chatbot.open.health",
+  community: "chatbot.open.community",
 };
+
+function isDestination(value: unknown): value is CoachDestination {
+  return typeof value === "string" && (COACH_DESTINATIONS as readonly string[]).includes(value);
+}
 
 /** Where the reply's buttons go, once each, in the order the coach did things. */
 export function coachDestinations(metadata: Record<string, unknown> | null | undefined): CoachDestination[] {
-  const done = metadata?.done_tools;
-  if (!Array.isArray(done)) return [];
+  const done = Array.isArray(metadata?.done_tools) ? metadata.done_tools : [];
+  const pages = Array.isArray(metadata?.pages) ? metadata.pages : [];
   const out: CoachDestination[] = [];
   for (const tool of done) {
     const to = typeof tool === "string" ? DESTINATIONS[tool] : undefined;
     if (to && !out.includes(to)) out.push(to);
+  }
+  for (const page of pages) {
+    if (isDestination(page) && !out.includes(page)) out.push(page);
   }
   return out;
 }

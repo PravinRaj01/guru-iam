@@ -14,6 +14,10 @@ const DESTINATION_PATHS: Record<CoachDestination, string> = {
   goals: "/goals",
   progress: "/progress",
   coping: "/coping",
+  check_in: "/check-in",
+  achievements: "/achievements",
+  health: "/wearables",
+  community: "/community",
 };
 
 interface ChatMessageProps {

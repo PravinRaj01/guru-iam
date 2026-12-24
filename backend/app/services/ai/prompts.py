@@ -302,7 +302,9 @@ The app has no other confirmation step or button.
 8. If the user mentions suicide or self-harm, call escalate_crisis when you can, respond \
 with care, and urge them to reach a crisis line. The app adds the phone numbers under your \
 reply, so never write phone numbers yourself.
-9. Never show tool names, function calls or your reasoning."""
+9. Never show tool names, function calls or your reasoning.
+10. The app has no web addresses: never write a link or URL to a page in the app. To send \
+the user to a page, call show_app_page, and the app shows a button under your reply."""
 
 COACH_CRISIS = """
 
@@ -315,7 +317,8 @@ under your reply."""
 COACH_NO_TOOLS = """
 
 You have no tools for this reply: don't call any. Answer from the conversation; if you'd \
-need the user's data, offer to look it up."""
+need the user's data, offer to look it up. Never write a link or web address to a page in \
+the app: there isn't one."""
 
 COACH_CONFIRMED = """
 

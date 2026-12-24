@@ -14,12 +14,14 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.services import tracing
-from app.services.ai.tools import actions, data, support
+from app.services.ai.tools import actions, data, navigation, support
 from app.services.ai.tools.base import Tool, ToolContext, ToolError
 
 logger = logging.getLogger(__name__)
 
-TOOLS: dict[str, Tool] = {t.name: t for t in (*data.TOOLS, *actions.TOOLS, *support.TOOLS)}
+TOOLS: dict[str, Tool] = {
+    t.name: t for t in (*data.TOOLS, *actions.TOOLS, *support.TOOLS, *navigation.TOOLS)
+}
 
 MAX_RESULT_CHARS = 4000
 MAX_TOOL_ERRORS = 2

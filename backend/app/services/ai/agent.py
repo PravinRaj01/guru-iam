@@ -100,6 +100,17 @@ class ChatTurn:
         return done
 
     @property
+    def pages(self) -> list[str]:
+        """The pages the coach put a button to (show_app_page), once each and
+        in order (#280)."""
+        pages: list[str] = []
+        for use in self.uses:
+            page = use.result.get("page") if use.name == "show_app_page" and use.ok else None
+            if isinstance(page, str) and page not in pages:
+                pages.append(page)
+        return pages
+
+    @property
     def model_label(self) -> str:
         return self.completion.label if self.completion else "fallback-static"
 

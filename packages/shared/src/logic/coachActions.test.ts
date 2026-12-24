@@ -13,6 +13,15 @@ describe("coachDestinations", () => {
     expect(coachDestinations({ done_tools: ["delete_goal", "get_user_progress"] })).toEqual([]);
   });
 
+  it("adds the pages the coach chose to show, after what it made", () => {
+    expect(coachDestinations({ done_tools: ["create_goal"], pages: ["coping", "goals", "health"] })).toEqual([
+      "goals",
+      "coping",
+      "health",
+    ]);
+    expect(coachDestinations({ pages: ["check_in", "settings", 3] })).toEqual(["check_in"]);
+  });
+
   it("gives older replies, and odd metadata, no buttons", () => {
     expect(coachDestinations({ tools_used: ["create_goal"] })).toEqual([]);
     expect(coachDestinations(null)).toEqual([]);
