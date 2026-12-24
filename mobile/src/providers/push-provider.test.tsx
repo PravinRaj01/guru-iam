@@ -17,7 +17,10 @@ type State = {
 const notifications = () => (jest.requireMock("expo-notifications") as { __state: State }).__state;
 const GRANTED = { granted: true, status: "granted", canAskAgain: true };
 const TOKEN = "ExponentPushToken[test-phone-token]";
-const tap = (url: string) => ({ actionIdentifier: "default", notification: { request: { content: { data: { url } } } } });
+const tap = (url: string) => ({
+  actionIdentifier: "default",
+  notification: { request: { content: { data: { url } } } },
+});
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -62,7 +65,7 @@ describe("push on this phone", () => {
 
     await act(async () => notifications().tapped[0](tap("/ai-agent?conversation=c1")));
 
-    expect(router.push).toHaveBeenCalledWith("/coach");
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/coach", params: { conversation: "c1" } });
   });
 });
 
@@ -96,7 +99,9 @@ describe("the card on Today", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: "Turn on notifications" }));
 
-    expect(await screen.findByText("Couldn't turn on notifications. Check your connection and try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("Couldn't turn on notifications. Check your connection and try again."),
+    ).toBeTruthy();
   });
 });
 
