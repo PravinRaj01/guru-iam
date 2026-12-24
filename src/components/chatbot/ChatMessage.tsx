@@ -1,8 +1,20 @@
-import { Bot, User } from "lucide-react";
+import { ArrowRight, Bot, User } from "lucide-react";
+import { Link } from "react-router";
 import { cn } from "@/lib/utils";
 import ReactMarkdown from "react-markdown";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { COACH_DESTINATION_LABELS, coachDestinations, type CoachDestination } from "@guru/shared/logic/coachActions";
 import ChatToolIndicator from "./ChatToolIndicator";
+
+/** The pages a coach reply's buttons open (#270). */
+const DESTINATION_PATHS: Record<CoachDestination, string> = {
+  journal: "/journal",
+  goals: "/goals",
+  progress: "/progress",
+  coping: "/coping",
+};
 
 interface ChatMessageProps {
   role: string;
@@ -11,10 +23,14 @@ interface ChatMessageProps {
   compact?: boolean;
   toolsUsed?: string[];
   isThinking?: boolean;
+  /** The saved message's metadata: what the coach made, for the buttons under the reply. */
+  metadata?: Record<string, unknown> | null;
 }
 
-const ChatMessage = ({ role, content, isStreaming, compact = false, toolsUsed, isThinking }: ChatMessageProps) => {
+const ChatMessage = ({ role, content, isStreaming, compact = false, toolsUsed, isThinking, metadata }: ChatMessageProps) => {
+  const { t } = useLanguage();
   const isUser = role === "user";
+  const destinations = isUser ? [] : coachDestinations(metadata);
 
   return (
     <div className={cn("space-y-1.5 animate-fade-in", compact && "space-y-1")}>
@@ -87,6 +103,18 @@ const ChatMessage = ({ role, content, isStreaming, compact = false, toolsUsed, i
         )}
         </div>
       </div>
+      {destinations.length > 0 && (
+        <div className={cn("flex flex-wrap gap-2", compact ? "ml-8" : "ml-10")}>
+          {destinations.map((to) => (
+            <Button key={to} asChild variant="outline" size="sm" className={cn("rounded-full", compact && "h-7 px-2.5 text-xs")}>
+              <Link to={DESTINATION_PATHS[to]}>
+                {t(COACH_DESTINATION_LABELS[to])}
+                <ArrowRight className={compact ? "h-3 w-3" : "h-4 w-4"} aria-hidden />
+              </Link>
+            </Button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

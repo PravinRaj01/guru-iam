@@ -145,7 +145,7 @@ const ChatbotMiniView = ({
             ) : (
               <>
                 {displayMessages.map((msg) => (
-                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} compact />
+                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} metadata={msg.metadata} compact />
                 ))}
                 {streaming && streamingMessage && (
                   <ChatMessage

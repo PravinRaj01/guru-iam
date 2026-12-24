@@ -20,6 +20,8 @@ interface ChatMessage {
   id: string;
   role: string;
   content: string;
+  /** What the coach made, for the buttons under its reply (#270). */
+  metadata?: Record<string, unknown> | null;
 }
 
 interface Conversation {
@@ -185,7 +187,7 @@ const ChatView = memo(function ChatView({
             ) : (
               <>
                 {messages?.map((msg) => (
-                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
+                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} metadata={msg.metadata} />
                 ))}
                 {streaming && streamingMessage && <ChatMessage role="assistant" content={streamingMessage} isStreaming />}
                 <div ref={scrollRef} />
