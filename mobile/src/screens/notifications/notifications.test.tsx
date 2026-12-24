@@ -23,7 +23,13 @@ const item = (overrides: Partial<AppNotification> = {}): AppNotification => ({
 const LIST = [
   item(),
   item({ id: "n2", type: "milestone_alert", data: { days: 7 }, url: "/achievements" }),
-  item({ id: "n3", type: "weekly_report", data: { check_ins: 5, journal_entries: 2, streak: 4 }, url: "/progress", read_at: "2026-12-20T00:00:00Z" }),
+  item({
+    id: "n3",
+    type: "weekly_report",
+    data: { check_ins: 5, journal_entries: 2, streak: 4 },
+    url: "/progress",
+    read_at: "2026-12-20T00:00:00Z",
+  }),
 ];
 
 beforeEach(() => {
@@ -57,9 +63,12 @@ describe("Notifications", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: /^New, 7 days sober!/ }));
 
-    expect(router.push).toHaveBeenCalledWith("/progress"); // achievements live under Progress for now
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/progress", params: { tab: "achievements" } });
     await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(expect.stringContaining("/notifications/read"), expect.objectContaining({ body: JSON.stringify({ ids: ["n2"] }) })),
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining("/notifications/read"),
+        expect.objectContaining({ body: JSON.stringify({ ids: ["n2"] }) }),
+      ),
     );
   });
 
@@ -70,7 +79,10 @@ describe("Notifications", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Mark all read" }));
 
     await waitFor(() =>
-      expect(api).toHaveBeenCalledWith(expect.stringContaining("/notifications/read"), expect.objectContaining({ body: "{}" })),
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining("/notifications/read"),
+        expect.objectContaining({ body: "{}" }),
+      ),
     );
   });
 
@@ -84,7 +96,12 @@ describe("Notifications", () => {
 
     const confirm = alert.mock.calls[0][2]!.find((b) => b.style === "destructive")!;
     await act(async () => confirm.onPress!());
-    await waitFor(() => expect(api).toHaveBeenCalledWith(expect.stringContaining("/notifications"), expect.objectContaining({ method: "DELETE" })));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        expect.stringContaining("/notifications"),
+        expect.objectContaining({ method: "DELETE" }),
+      ),
+    );
     alert.mockRestore();
   });
 
@@ -103,7 +120,9 @@ describe("Notifications", () => {
       status: "granted",
       canAskAgain: true,
     };
-    fakeApi(routes({ "GET /notifications": { body: { items: [], unread: 0 } }, "POST /push/devices": { status: 204 } }));
+    fakeApi(
+      routes({ "GET /notifications": { body: { items: [], unread: 0 } }, "POST /push/devices": { status: 204 } }),
+    );
     await renderWithProviders(<Notifications />);
 
     await fireEvent.press(await screen.findByRole("button", { name: "Set up reminders" }));

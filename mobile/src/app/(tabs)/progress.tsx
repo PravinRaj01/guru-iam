@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { Progress } from "@/screens/progress";
 
 export default function ProgressTab() {
-  return <SectionPlaceholder id="progress" />;
+  return <Progress />;
 }
