@@ -479,15 +479,19 @@ async def block_member(payload: BlockCreate, current_user: CurrentUser, db: DbSe
             raise _POST_NOT_FOUND
         author, anonymous = row.user_id, bool(row.anonymous)
     else:
+        # Comments under an anonymous post show no names either, so a block
+        # made from one shows none.
         comment = CommunityComment
-        author = await db.scalar(
-            select(comment.user_id).where(
-                comment.id == payload.comment_id, _visible(comment, current_user.id)
+        row = (
+            await db.execute(
+                select(comment.user_id, CommunityInteraction.anonymous)
+                .join(CommunityInteraction, CommunityInteraction.id == comment.interaction_id)
+                .where(comment.id == payload.comment_id, _visible(comment, current_user.id))
             )
-        )
-        if author is None:
+        ).one_or_none()
+        if row is None:
             raise _COMMENT_NOT_FOUND
-        anonymous = False
+        author, anonymous = row.user_id, bool(row.anonymous)
     if author == current_user.id:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="You can't block yourself."
@@ -578,9 +582,17 @@ async def moderation_queue(moderator: Moderator, db: DbSession) -> list[Reported
             name = None if item.anonymous else pseudonym
             targets[("post", item.id)] = (item.message, name, bool(item.anonymous), item)
     if comment_ids:
-        rows = await db.execute(_comments_query().where(CommunityComment.id.in_(comment_ids)))
-        for item, pseudonym in rows.all():
-            targets[("comment", item.id)] = (item.content, pseudonym, False, item)
+        # Replies under an anonymous post show no names in the app; nor here.
+        rows = await db.execute(
+            _comments_query()
+            .add_columns(CommunityInteraction.anonymous)
+            .join(CommunityInteraction, CommunityInteraction.id == CommunityComment.interaction_id)
+            .where(CommunityComment.id.in_(comment_ids))
+        )
+        for item, pseudonym, under_anonymous in rows.all():
+            hidden_name = bool(under_anonymous)
+            name = None if hidden_name else pseudonym
+            targets[("comment", item.id)] = (item.content, name, hidden_name, item)
 
     queue = []
     for key, items in groups.items():

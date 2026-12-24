@@ -207,6 +207,16 @@ async def test_blocking_an_anonymous_writer_reveals_nobody(client: httpx.AsyncCl
     assert [b["pseudonym"] for b in blocks] == [None]
     assert named["id"] not in await _ids(client, me)
 
+    # A reply under an anonymous post shows no name, so neither does its block.
+    reader = await _member(client, "Uma")
+    reply = await _comment(client, them, hidden["id"], "Thanks, everyone")
+    response = await client.post(
+        f"{API}/blocks", headers=bearer(reader), json={"comment_id": reply["id"]}
+    )
+    assert response.status_code == 204
+    blocks_of_reader = (await client.get(f"{API}/blocks", headers=bearer(reader))).json()
+    assert [b["pseudonym"] for b in blocks_of_reader] == [None]
+
     # Blocked again from something signed, the list may show the name.
     await client.delete(f"{API}/blocks/{blocks[0]['id']}", headers=bearer(me))
     await client.post(f"{API}/blocks", headers=bearer(me), json={"post_id": hidden["id"]})
@@ -267,11 +277,13 @@ async def test_the_queue_groups_reports_and_moderators_act(
     post = await _post(client, author, "Say it under no name", anonymous=True)
     other = await _post(client, author, "Signed one")
     comment = await _comment(client, author, other["id"], "A comment")
+    reply = await _comment(client, author, post["id"], "My own reply")
 
     await _report(client, readers[0], f"posts/{post['id']}", "spam", details="ads")
     await _report(client, readers[1], f"posts/{post['id']}", "spam")
     await _report(client, readers[2], f"posts/{post['id']}", "unsafe")
     await _report(client, readers[0], f"comments/{comment['id']}", "other")
+    await _report(client, readers[1], f"comments/{reply['id']}", "other")
     ours = {post["id"], comment["id"]}
 
     async def queue_now() -> list[dict]:
@@ -290,6 +302,9 @@ async def test_the_queue_groups_reports_and_moderators_act(
     assert first["author"] is None and first["anonymous"] is True
     assert first["hidden_at"] is not None
     assert queue[1]["author"] == "Sam"
+    response = await client.get(f"{API}/moderation/reports", headers=bearer(moderator))
+    reply_entry = next(item for item in response.json() if item["id"] == reply["id"])
+    assert reply_entry["author"] is None and reply_entry["anonymous"] is True
 
     # Restore: visible again (except to those who reported it) and out of the queue.
     restore = await client.post(
