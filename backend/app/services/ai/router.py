@@ -86,11 +86,11 @@ _KEYWORDS: dict[Route, tuple[str, ...]] = {
         "rename", "complete", "completed", "finish", "finished", "mark", "set a goal",
         "new goal", "set up", "schedule", "remind", "reminder", "prevention plan",
         "write an entry", "journal entry",
-        # asking for a page in the app (#280)
-        "link", "button", "take me to", "go to", "open the", "page",
+        # asking for a page in the app (#280); "go to" or "page" alone is too common
+        "link", "button",
         # Malay
         "buat", "tambah", "padam", "buang", "ubah", "tukar", "kemas kini", "catat", "siap",
-        "selesai", "tetapkan", "pautan", "butang", "halaman",
+        "selesai", "tetapkan", "pautan", "butang",
     ),
     "data": (
         "progress", "streak", "how many", "days sober", "stats", "statistics", "my goals",

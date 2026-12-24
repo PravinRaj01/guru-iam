@@ -141,7 +141,7 @@ def test_language_kept_wants_the_users_language(
         ("I'm stressed, can you add a goal", "support"),
         ("hello there", None),
         ("I wrote in my blog", None),  # "log" only as a word
-        ("Take me to my journal page", "action"),  # a page in the app (#280)
+        ("Give me a link to my journal", "action"),  # a page in the app (#280)
         ("Can you give me a button for it", "action"),
     ],
 )
@@ -162,8 +162,9 @@ def test_heuristic(text: str, route: str | None) -> None:
         # Two routes match: the classifier decides
         ("Log my check-in: good mood, low urges", None, None),
         ("hello there", None, None),
-        # "coping" and "page": the classifier decides (#280)
-        ("No the coping tools page", None, None),
+        # Support also has show_app_page, so the coping page still gets a button (#280)
+        ("No the coping tools page", None, "support"),
+        ("My friends want to take me to a bar", None, None),  # not a page request
         # An answer to the coach's question needs the context
         ("Track my mood every day", "What goal would you like to set?", None),
         ("Track my mood every day", "What goal would you like to set? 🙂", None),
