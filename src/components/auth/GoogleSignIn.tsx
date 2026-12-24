@@ -5,11 +5,14 @@
 // entirely through Google. The script loads only on this page and only when
 // VITE_GOOGLE_CLIENT_ID is set; without it, or when the script is blocked,
 // neither the button nor the divider shows.
+//
+// mode "confirm" is the same button without the divider, for proving it's the
+// member before a password is added in Settings (#260).
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { GOOGLE_CLIENT_ID as CLIENT_ID } from "@/lib/googleClient";
 import { cn } from "@/lib/utils";
 
-const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
 const SCRIPT = "https://accounts.google.com/gsi/client";
 
 interface GoogleId {
@@ -63,8 +66,8 @@ export function GoogleSignIn({
   mode,
   onCredential,
 }: {
-  mode: "signin" | "signup";
-  /** Gets Google's ID token, to send to POST /auth/google. */
+  mode: "signin" | "signup" | "confirm";
+  /** Gets Google's ID token, to send to POST /auth/google (or /auth/password). */
   onCredential: (credential: string) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -86,7 +89,7 @@ export function GoogleSignIn({
           client_id: CLIENT_ID,
           callback: ({ credential }) => callback.current(credential),
           ux_mode: "popup",
-          context: mode,
+          context: mode === "signup" ? "signup" : "signin",
           itp_support: true,
         });
         el.replaceChildren();
@@ -111,9 +114,17 @@ export function GoogleSignIn({
     };
   }, [mode, language]);
 
+  if (mode === "confirm" && (!CLIENT_ID || failed)) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {t("auth.googleFailed")}
+      </p>
+    );
+  }
   if (!CLIENT_ID || failed) return null;
+  const label = mode === "signup" ? "auth.googleSignUp" : mode === "confirm" ? "settings.passwordConfirmGoogle" : "auth.googleContinue";
   return (
-    <div className="mt-6 space-y-5">
+    <div className={mode === "confirm" ? undefined : "mt-6 space-y-5"}>
       <div className="group relative">
         {/* The face: hovering or focusing Google's button, which lies on top, lights it up. */}
         <div
@@ -125,18 +136,20 @@ export function GoogleSignIn({
           )}
         >
           <GoogleMark />
-          {t(mode === "signup" ? "auth.googleSignUp" : "auth.googleContinue")}
+          {t(label)}
         </div>
         <div
           ref={box}
           className="absolute inset-0 flex items-center justify-center overflow-hidden opacity-0 [color-scheme:normal]"
         />
       </div>
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground" aria-hidden>
-        <span className="h-px flex-1 bg-border" />
-        {t("auth.or")}
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      {mode !== "confirm" && (
+        <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground" aria-hidden>
+          <span className="h-px flex-1 bg-border" />
+          {t("auth.or")}
+          <span className="h-px flex-1 bg-border" />
+        </div>
+      )}
     </div>
   );
 }

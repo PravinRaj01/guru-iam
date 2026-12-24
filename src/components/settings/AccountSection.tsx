@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { Section } from "@/components/blocks/Section";
+import { PasswordSection } from "@/components/settings/PasswordSection";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -110,6 +111,8 @@ export function AccountSection() {
           </Button>
         </div>
       </Section>
+
+      <PasswordSection />
 
       <Section
         title={t("settings.danger")}
