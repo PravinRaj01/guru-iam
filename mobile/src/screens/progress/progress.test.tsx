@@ -45,7 +45,7 @@ const relapse = (id: string, daysAgo: number, notes: string) => ({
 type Routes = Parameters<typeof fakeApi>[0];
 function routes(overrides: Routes = {}): Routes {
   return {
-    "GET /profiles/me": { body: profile({ xp: 250, level: 2 }) },
+    "GET /profiles/me": { body: profile({ xp: 250, level: 2, level_celebrated: 2 }) },
     "GET /notifications": { body: [] },
     "GET /check-ins": { body: [checkIn("c1", 0, "Great", 2, "Walked it off"), checkIn("c2", 1, "Okay", 6)] },
     "GET /biometric-logs": { body: [] },
@@ -234,12 +234,15 @@ describe("awards on opening Achievements", () => {
 });
 
 describe("level up", () => {
-  it("saves the new level once and opens the moment", async () => {
-    const saved: unknown[] = [];
-    fakeApi(
+  const claims = (api: ReturnType<typeof fakeApi>) =>
+    api.mock.calls.filter(([u]) => String(u).endsWith("/profiles/me/level-up")).length;
+
+  it("claims a new level once and opens the moment", async () => {
+    let level = 3;
+    const api = fakeApi(
       routes({
-        "GET /profiles/me": { body: profile({ xp: 520, level: 2 }) },
-        "PATCH /profiles/me": (body) => (saved.push(body), { body: profile({ xp: 520, level: 3 }) }),
+        "GET /profiles/me": () => ({ body: profile({ xp: 520, level: 3, level_celebrated: level === 3 ? 2 : 3 }) }),
+        "POST /profiles/me/level-up": () => ((level = 4), { body: { celebrate: true, from_level: 2, to_level: 3 } }),
       }),
     );
     await act(async () => {
@@ -249,17 +252,33 @@ describe("level up", () => {
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith({ pathname: "/level-up", params: { from: "2", to: "3" } }),
     );
-    expect(saved).toEqual([{ level: 3 }]);
+    expect(claims(api)).toBe(1);
+    expect(api.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
   });
 
-  it("does nothing while the XP is within the level", async () => {
+  it("stays quiet when another device already showed the moment", async () => {
+    const api = fakeApi(
+      routes({
+        "GET /profiles/me": { body: profile({ xp: 520, level: 3, level_celebrated: 2 }) },
+        "POST /profiles/me/level-up": { body: { celebrate: false, from_level: 3, to_level: 3 } },
+      }),
+    );
+    await act(async () => {
+      renderHook(() => useLevelUp(), { wrapper: ({ children }) => <Providers>{children}</Providers> });
+    });
+
+    await waitFor(() => expect(claims(api)).toBe(1));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("does nothing while the level is already celebrated", async () => {
     const api = fakeApi(routes());
     await act(async () => {
       renderHook(() => useLevelUp(), { wrapper: ({ children }) => <Providers>{children}</Providers> });
     });
     await waitFor(() => expect(api.mock.calls.some(([u]) => String(u).endsWith("/profiles/me"))).toBe(true));
 
-    expect(api.mock.calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+    expect(claims(api)).toBe(0);
     expect(router.push).not.toHaveBeenCalled();
   });
 

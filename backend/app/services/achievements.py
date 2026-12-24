@@ -26,6 +26,7 @@ from app.models.goals import Achievement, Goal, UserAchievement
 from app.models.journal import JournalEntry
 from app.models.profile import Profile
 from app.models.recovery import CheckIn
+from app.services.levels import add_xp
 
 
 async def stats_for(db: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
@@ -90,5 +91,5 @@ async def award_earned(db: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
     if reward:
         profile = await db.get(Profile, user_id, with_for_update=True)
         if profile is not None:
-            profile.xp = (profile.xp or 0) + reward
+            add_xp(profile, reward)
     return inserted

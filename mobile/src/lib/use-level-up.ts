@@ -1,40 +1,39 @@
-// The level-up moment (MOBILE_PLAN.md §7), the web's useLevelUp: when the
-// member's XP has passed their level, save the new level and open the
-// full-screen moment once. Levels follow the XP (shared levelForXp), so it
-// fires wherever XP was earned: a check-in, a goal, a journal entry.
+// The level-up moment (MOBILE_PLAN.md §7). The server raises the level with
+// the XP (#244), wherever it was earned: a check-in, a goal, a journal entry,
+// the coach. This hook claims the moment for a level not yet celebrated and
+// opens the full-screen moment when the server says this client is the one
+// to show it, so the web and the app never both do.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 
-import { getMyProfile, updateMyProfile } from "@guru/shared/api/profileService";
-import { levelForXp } from "@guru/shared/logic/achievements";
+import { claimLevelUp, getMyProfile } from "@guru/shared/api/profileService";
 
 import { PROFILE_KEY } from "@/providers/auth-provider";
 
 export function useLevelUp() {
   const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: PROFILE_KEY, queryFn: getMyProfile });
-  // The XP last looked at, so one level is celebrated once.
-  const checked = useRef<number | null>(null);
-  // Only a profile read in this session: one saved on the phone may be from
-  // before a level the website already celebrated.
-  const fresh = profile.isFetchedAfterMount;
-  const xp = profile.data?.xp;
-  const level = profile.data?.level;
+  // The level last asked about, so one level is claimed once.
+  const claimed = useRef<number | null>(null);
+  const level = profile.data?.level ?? 1;
+  const celebrated = profile.data?.level_celebrated;
 
   useEffect(() => {
-    if (!fresh || xp == null || level == null || checked.current === xp) return;
-    checked.current = xp;
-    const reached = levelForXp(xp);
-    if (reached <= level) return;
-    updateMyProfile({ level: reached }).then(
-      (saved) => {
-        queryClient.setQueryData(PROFILE_KEY, saved);
-        router.push({ pathname: "/level-up", params: { from: String(level), to: String(reached) } });
+    if (celebrated == null || level <= celebrated || claimed.current === level) return;
+    claimed.current = level;
+    claimLevelUp().then(
+      (answer) => {
+        if (!answer.celebrate) return;
+        void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
+        router.push({
+          pathname: "/level-up",
+          params: { from: String(answer.from_level), to: String(answer.to_level) },
+        });
       },
       () => {
-        checked.current = null; // try again with the next look at the profile
+        claimed.current = null; // try again with the next look at the profile
       },
     );
-  }, [fresh, xp, level, queryClient]);
+  }, [level, celebrated, queryClient]);
 }

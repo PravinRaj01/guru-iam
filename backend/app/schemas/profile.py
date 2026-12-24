@@ -30,6 +30,7 @@ class ProfileRead(BaseModel):
     onboarding_completed: bool | None
     xp: int | None
     level: int | None
+    level_celebrated: int
     points: int | None
     current_streak: int | None
     longest_streak: int | None
@@ -54,11 +55,21 @@ class ProfileUpdate(BaseModel):
         default=None, max_length=64, pattern=BACKGROUND_PATTERN
     )
 
-    # XP, streaks and last_check_in are set only by POST /check-ins (#35), so
-    # they aren't accepted here. The browser still raises the level from XP
-    # (useLevelUp) and nothing writes points yet.
+    # XP, streaks and last_check_in are set only by POST /check-ins (#35), and
+    # the level follows the XP on the server (#244), so they aren't changed
+    # here. `level` is still accepted and then ignored, because web tabs and
+    # app builds from before #244 send it. Nothing writes points yet.
     level: int | None = Field(default=None, ge=1)
     points: int | None = Field(default=None, ge=0)
+
+
+class LevelUp(BaseModel):
+    """The answer to claiming the level-up moment: `celebrate` is true for
+    the first client to ask after a new level, and false for every other."""
+
+    celebrate: bool
+    from_level: int
+    to_level: int
 
 
 # Columns that may be set to null; the rest refuse an explicit null.
