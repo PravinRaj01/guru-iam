@@ -67,7 +67,7 @@ export function AppHeader() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("nav.settings")}
-            hitSlop={spacing.sm}
+            hitSlop={spacing.xs}
             style={({ pressed }) => [styles.button, { backgroundColor: pressed ? colors.accent : "transparent" }]}
           >
             <SymbolView
@@ -92,7 +92,8 @@ const styles = StyleSheet.create({
   },
   brand: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   logo: { width: 32, height: 32 },
-  actions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+  // Far enough apart to read as two buttons; the hit slops (xs each) don't meet.
+  actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   badge: {
     position: "absolute",
     top: 4,
