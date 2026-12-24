@@ -7,12 +7,13 @@ and comments are moderated on the server before they're saved. Anonymous
 posts never carry their author.
 """
 
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
-from sqlalchemy import Select, and_, delete, exists, func, select
+from sqlalchemy import Select, and_, delete, exists, func, or_, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import CurrentUser, DbSession
@@ -25,6 +26,7 @@ from app.schemas.community import (
     CommentCreate,
     CommentRead,
     CommunityStats,
+    NewPostCount,
     PostCreate,
     PostRead,
     PostType,
@@ -63,35 +65,20 @@ async def _moderate(db: DbSession, user: CurrentUser, text: str) -> None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problem)
 
 
-def _feed_query(user_id: uuid.UUID) -> tuple[Select, object, object]:
-    """Posts with their author and counts, plus the two count columns so
-    callers can sort by them."""
+def _feed_query(user_id: uuid.UUID) -> Select:
+    """Posts with their author, counts and whether the reader loved each. The
+    counts are stored on the post (#291), kept in step by triggers."""
     post = CommunityInteraction
-    love_count = (
-        select(func.count())
-        .where(CommunityReaction.interaction_id == post.id)
-        .scalar_subquery()
-        .label("love_count")
-    )
-    comment_count = (
-        select(func.count())
-        .where(CommunityComment.interaction_id == post.id)
-        .scalar_subquery()
-        .label("comment_count")
-    )
     loved_by_me = exists().where(
         CommunityReaction.interaction_id == post.id, CommunityReaction.user_id == user_id
     )
-    query = select(
+    return select(
         post,
         Profile.pseudonym,
         Profile.level,
         Profile.xp,
-        love_count,
-        comment_count,
         loved_by_me.label("loved_by_me"),
     ).outerjoin(Profile, Profile.id == post.user_id)
-    return query, love_count, comment_count
 
 
 def _to_post(row, user_id: uuid.UUID) -> PostRead:
@@ -106,16 +93,16 @@ def _to_post(row, user_id: uuid.UUID) -> PostRead:
         anonymous=post.anonymous,
         created_at=post.created_at,
         public_profiles=author,
-        love_count=row.love_count,
-        comment_count=row.comment_count,
+        love_count=post.love_count,
+        comment_count=post.comment_count,
         loved_by_me=row.loved_by_me,
         is_mine=post.user_id == user_id,
     )
 
 
 async def _read_post(db: DbSession, user_id: uuid.UUID, post_id: uuid.UUID) -> PostRead:
-    query, _, _ = _feed_query(user_id)
-    row = (await db.execute(query.where(CommunityInteraction.id == post_id))).one_or_none()
+    query = _feed_query(user_id).where(CommunityInteraction.id == post_id)
+    row = (await db.execute(query)).one_or_none()
     if row is None:
         raise _POST_NOT_FOUND
     return _to_post(row, user_id)
@@ -147,27 +134,59 @@ async def list_posts(
     since: datetime | None = None,
     sort: Literal["recent", "loves", "comments"] = "recent",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    after: uuid.UUID | None = None,
 ) -> list[PostRead]:
     """Newest first, or most loved / most commented first (newest breaks
     ties). `type` may repeat (?type=milestone&type=goal_completed); `mine`
-    keeps only the reader's own posts; `since` is inclusive."""
+    keeps only the reader's own posts; `since` is inclusive.
+
+    `after` is the last post of the page before (#290): the next page starts
+    after it in the same order, read off the indexes (keyset, not offset, so
+    posts added meanwhile don't repeat a page). A post that has gone since
+    answers 404, and the client stops there."""
     post = CommunityInteraction
-    query, love_count, comment_count = _feed_query(current_user.id)
+    query = _feed_query(current_user.id)
     if type:
         query = query.where(post.type.in_(type))
     if mine:
         query = query.where(post.user_id == current_user.id)
     if since is not None:
         query = query.where(post.created_at >= since)
-    newest = (post.created_at.desc().nulls_last(), post.id)
-    if sort == "loves":
-        query = query.order_by(love_count.desc(), *newest)
-    elif sort == "comments":
-        query = query.order_by(comment_count.desc(), *newest)
-    else:
-        query = query.order_by(*newest)
+    count = {"loves": post.love_count, "comments": post.comment_count}.get(sort)
+    if after is not None:
+        last = await db.get(post, after)
+        if last is None:
+            raise _POST_NOT_FOUND
+        # created_at is never null in practice (the column default); the
+        # epoch stands in so an old null row can't break the comparison.
+        at = func.coalesce(post.created_at, datetime(1970, 1, 1, tzinfo=UTC))
+        last_at = last.created_at or datetime(1970, 1, 1, tzinfo=UTC)
+        older = tuple_(at, post.id) < tuple_(last_at, last.id)
+        if count is None:
+            query = query.where(older)
+        else:
+            mark = getattr(last, f"{sort[:-1]}_count")
+            query = query.where(or_(count < mark, and_(count == mark, older)))
+    newest = (post.created_at.desc().nulls_last(), post.id.desc())
+    query = query.order_by(*newest) if count is None else query.order_by(count.desc(), *newest)
     rows = (await db.execute(query.limit(limit))).all()
     return [_to_post(row, current_user.id) for row in rows]
+
+
+@router.get("/posts/new", response_model=NewPostCount)
+async def count_new_posts(
+    current_user: CurrentUser,
+    db: DbSession,
+    since: datetime,
+    type: Annotated[list[PostType] | None, Query()] = None,
+) -> NewPostCount:
+    """How many posts arrived after `since` (exclusive), for the "N new posts"
+    button (#291): the open feed polls this instead of reloading every post."""
+    post = CommunityInteraction
+    query = select(func.count()).select_from(post).where(post.created_at > since)
+    if type:
+        query = query.where(post.type.in_(type))
+    return NewPostCount(count=await db.scalar(query) or 0)
 
 
 @router.post("/posts", response_model=PostRead, status_code=status.HTTP_201_CREATED)
@@ -309,8 +328,27 @@ async def heartbeat(current_user: CurrentUser, db: DbSession) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+# Stats count five tables; every open Community screen asks for them, so one
+# answer serves everyone on this instance for a minute (#291).
+STATS_TTL_SECONDS = 60
+_stats_cache: dict[str, tuple[float, CommunityStats]] = {}
+
+
+def clear_stats_cache() -> None:
+    _stats_cache.clear()
+
+
 @router.get("/stats", response_model=CommunityStats)
 async def community_stats(current_user: CurrentUser, db: DbSession) -> CommunityStats:
+    cached = _stats_cache.get("stats")
+    if cached and time.monotonic() - cached[0] < STATS_TTL_SECONDS:
+        return cached[1]
+    stats = await _count_stats(db)
+    _stats_cache["stats"] = (time.monotonic(), stats)
+    return stats
+
+
+async def _count_stats(db: DbSession) -> CommunityStats:
     now = datetime.now(UTC)
     week_ago = now - timedelta(days=7)
 

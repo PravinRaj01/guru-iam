@@ -76,6 +76,10 @@ class CommentCreate(BaseModel):
     content: str = Field(min_length=1, max_length=COMMENT_MAX_LENGTH)
 
 
+class NewPostCount(BaseModel):
+    count: int
+
+
 class CommunityStats(BaseModel):
     total_members: int
     online_members: int

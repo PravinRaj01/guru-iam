@@ -116,6 +116,14 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
 
 
 @pytest.fixture(autouse=True)
+def clear_community_stats() -> None:
+    """The stats are cached for a minute; each test counts afresh."""
+    from app.api.routers.community import clear_stats_cache
+
+    clear_stats_cache()
+
+
+@pytest.fixture(autouse=True)
 async def clear_login_attempts(engine: AsyncEngine) -> None:
     """Every request in the suite comes from the same client IP, so leftover
     attempts from earlier tests would trip the per-IP login limit."""

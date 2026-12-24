@@ -7,7 +7,16 @@ Foreign keys are as in the live schema: posts point at both `users` and
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Text, UniqueConstraint, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import ForeignKeyConstraint
@@ -28,6 +37,21 @@ class CommunityInteraction(UUIDPk, Base):
             name=conv("fk_community_interactions_profiles"),
             ondelete="CASCADE",
         ),
+        # The feed's orders (#290): newest, a member's own, and the popular sorts.
+        Index("idx_community_interactions_feed", text("created_at DESC"), text("id DESC")),
+        Index("idx_community_interactions_user", "user_id", text("created_at DESC")),
+        Index(
+            "idx_community_interactions_loves",
+            text("love_count DESC"),
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "idx_community_interactions_comments",
+            text("comment_count DESC"),
+            text("created_at DESC"),
+            text("id DESC"),
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -37,6 +61,10 @@ class CommunityInteraction(UUIDPk, Base):
     message: Mapped[str | None] = mapped_column(Text)
     anonymous: Mapped[bool | None] = mapped_column(Boolean, server_default=text("false"))
     created_at: Mapped[datetime | None] = created_at_optional()
+    # Kept in step by triggers on community_reactions and community_comments
+    # (migration 0016, #291), cascades included; the app never writes them.
+    love_count: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
+    comment_count: Mapped[int] = mapped_column(Integer, server_default=text("0"), nullable=False)
 
 
 class CommunityComment(UUIDPk, Base):
