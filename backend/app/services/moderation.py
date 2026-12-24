@@ -24,20 +24,44 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services import llm_gateway
 from app.services.ai import observability
 
+# #288: members share how they feel about themselves ("I feel hopeless", "I
+# was such a failure", "I wanted to die"), and that has to get through: it's
+# what the community is for, and a refusal tells someone who is struggling off.
+# The rules refuse only words aimed at someone else, and swearing; the model
+# layer reads the rest against the policy.
+_INSULTS = (
+    r"(?:stupid|idiot|loser|failure|worthless|pathetic|useless|hopeless|a waste|"
+    r"moron|dumb|trash|disgusting)"
+)
+# "you are worthless", "you're such a loser", "u r pathetic", but not "you are
+# not a failure" or "don't think you are worthless".
+_AT_YOU = (
+    r"(?<!think )(?<!believe )(?<!feel )(?<!feel like )(?<!say )(?<!if )(?<!that )"
+    r"\b(?:you(?:'re|\u2019re|re)?|u)\s+"
+    r"(?:(?:are|r|such|so|an?|just|really|total|totally|the|biggest)\s+)*" + _INSULTS + r"\b"
+)
 _NEGATIVE = [
     re.compile(p, re.IGNORECASE)
     for p in (
-        r"\b(stupid|idiot|loser|failure|worthless|pathetic)\b",
-        r"\b(kill yourself|kys|die|hate you)\b",
-        r"\b(f[u*]ck|sh[i*]t|damn|hell)\b",
-        r"\b(useless|hopeless|waste)\b",
+        _AT_YOU,
+        r"\b(?:kill|hurt) (?:yourself|urself|yourselves)\b",
+        r"\bkys\b",
+        r"\b(?:go|just|should|better) die\b",
+        r"\bhope (?:you|u) die\b",
+        r"\bhate (?:you|u)\b",
+        r"\b(?:kau|awak|engkau|hang|ko)\s+(?:(?:ni|memang|sangat|la|lah)\s+)*"
+        r"(?:bodoh|bangang|sial|tak guna|bodo)\b",
+        r"\bpergi mati\b",
+        r"\b(f[u*]ck|sh[i*]t)",
     )
 ]
 
 _SPAM = [
-    re.compile(r"(.)\1{5,}"),  # the same character six times or more
+    re.compile(r"(.)\1{7,}"),  # the same character eight times or more
     re.compile(r"https?://", re.IGNORECASE),
-    re.compile(r"\b(buy|sell|click|subscribe|follow me)\b", re.IGNORECASE),
+    # Not "buy" or "sell": recovery stories are full of both. The model reads
+    # selling against the policy.
+    re.compile(r"\b(click here|subscribe|follow me|promo code)\b", re.IGNORECASE),
 ]
 
 _UPPER = re.compile(r"[A-Z]")
