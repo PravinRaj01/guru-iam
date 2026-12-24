@@ -61,6 +61,9 @@ function RootStack() {
           <Stack.Screen name="notifications" options={{ ...pageHeader, title: t("notifications.title") }} />
           <Stack.Screen name="chats" options={sheet([0.6, 1])} />
           <Stack.Screen name="crisis-help" options={sheet([0.7, 1])} />
+          <Stack.Screen name="post/[id]" options={sheet([0.75, 1])} />
+          <Stack.Screen name="share-milestone" options={sheet([1])} />
+          <Stack.Screen name="edit-post" options={sheet([0.6, 1])} />
           <Stack.Screen
             name="level-up"
             options={{

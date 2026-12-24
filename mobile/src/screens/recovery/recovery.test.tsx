@@ -176,6 +176,15 @@ describe("Goals", () => {
     expect(ticked[0]).toEqual({ completion_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
+  it("shares a finished goal to the community", async () => {
+    fakeApi(routes({ "GET /goals": { body: [goal({ completed: true })] } }));
+    await renderWithProviders(<Recovery />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Show completed (1)" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Share to community" }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/share-milestone", params: { goal: "Walk 20 minutes" } });
+  });
+
   it("adds a goal that runs for 30 days from today", async () => {
     const created: Record<string, unknown>[] = [];
     fakeApi(

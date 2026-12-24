@@ -1352,9 +1352,6 @@ export const ta: Record<TranslationKey, string> = {
   "communityCard.anonymous": "அநாமதேயம்",
   "communityCard.member": "சமூக உறுப்பினர்",
   // The phone app (MOBILE_PLAN.md)
-  "mobile.placeholder.title": "விரைவில் பயன்பாட்டில்",
-  "mobile.placeholder.hint": "இந்தப் பக்கங்கள் பயன்பாட்டுக்காக உருவாக்கப்படுகின்றன. அதுவரை, அதே கணக்குடன் இணையதளத்தில் இவற்றைப் பயன்படுத்தலாம்.",
-  "mobile.placeholder.openWeb": "இணையதளத்தைத் திற",
   "mobile.offlineData": "நீங்கள் இணைப்பில் இல்லை. இந்தத் தொலைபேசியில் சேமிக்கப்பட்டவை இவை.",
   "mobile.needsConnection": "சேமிக்க இணைப்பு தேவை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",
   "mobile.opensWebsite": "இணையதளத்தைத் திறக்கும்",
@@ -1410,4 +1407,9 @@ export const ta: Record<TranslationKey, string> = {
   "mobile.coach.call": "{name} அழை, {number}",
   "mobile.progress.tabs": "முன்னேற்றப் பக்கங்கள்",
   "mobile.progress.chartHint": "ஒரு மதிப்பைப் படிக்க வரைபடத்தைத் தட்டவும்.",
+  "mobile.community.feeds": "சமூக ஊட்டங்கள்",
+  "mobile.community.pictureTitle": "உங்கள் சாதனைப் படம்",
+  "mobile.community.pictureHint": "உங்கள் தொலைபேசி மூலம் Guru-க்கு வெளியே பகிரவும். இந்தப் படம் உங்கள் பெயரை ஒருபோதும் காட்டாது.",
+  "mobile.community.shareOutside": "Guru-க்கு வெளியே பகிர்",
+  "mobile.community.shareOutsideFailed": "இந்தத் தொலைபேசியில் பகிர்வு மெனுவைத் திறக்க முடியவில்லை.",
 };

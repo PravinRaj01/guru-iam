@@ -1350,9 +1350,6 @@ export const en = {
   "communityCard.anonymous": "Anonymous",
   "communityCard.member": "Community Member",
   // The phone app (MOBILE_PLAN.md)
-  "mobile.placeholder.title": "On its way to the app",
-  "mobile.placeholder.hint": "These pages are being built for the app. Until then, you can use them on the website with the same account.",
-  "mobile.placeholder.openWeb": "Open the website",
   "mobile.offlineData": "You're offline. This is what was saved on this phone.",
   "mobile.needsConnection": "Saving needs a connection. Check it and try again.",
   "mobile.opensWebsite": "Opens the website",
@@ -1408,6 +1405,11 @@ export const en = {
   "mobile.coach.call": "Call {name}, {number}",
   "mobile.progress.tabs": "Progress pages",
   "mobile.progress.chartHint": "Tap the chart to read a value.",
+  "mobile.community.feeds": "Community feeds",
+  "mobile.community.pictureTitle": "Your milestone picture",
+  "mobile.community.pictureHint": "Share it outside Guru through your phone. It never shows your name.",
+  "mobile.community.shareOutside": "Share outside Guru",
+  "mobile.community.shareOutsideFailed": "This phone couldn't open its share menu.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

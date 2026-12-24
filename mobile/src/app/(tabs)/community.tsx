@@ -1,5 +1,5 @@
-import { SectionPlaceholder } from "@/screens/section-placeholder";
+import { Community } from "@/screens/community";
 
 export default function CommunityTab() {
-  return <SectionPlaceholder id="community" />;
+  return <Community />;
 }

@@ -1352,9 +1352,6 @@ export const ms: Record<TranslationKey, string> = {
   "communityCard.anonymous": "Tanpa Nama",
   "communityCard.member": "Ahli Komuniti",
   // The phone app (MOBILE_PLAN.md)
-  "mobile.placeholder.title": "Akan tiba dalam aplikasi",
-  "mobile.placeholder.hint": "Halaman ini sedang dibina untuk aplikasi. Buat masa ini, anda boleh menggunakannya di laman web dengan akaun yang sama.",
-  "mobile.placeholder.openWeb": "Buka laman web",
   "mobile.offlineData": "Anda di luar talian. Ini yang disimpan pada telefon ini.",
   "mobile.needsConnection": "Menyimpan memerlukan sambungan. Semak sambungan anda dan cuba lagi.",
   "mobile.opensWebsite": "Membuka laman web",
@@ -1410,4 +1407,9 @@ export const ms: Record<TranslationKey, string> = {
   "mobile.coach.call": "Hubungi {name}, {number}",
   "mobile.progress.tabs": "Halaman kemajuan",
   "mobile.progress.chartHint": "Ketik carta untuk membaca nilai.",
+  "mobile.community.feeds": "Suapan komuniti",
+  "mobile.community.pictureTitle": "Gambar pencapaian anda",
+  "mobile.community.pictureHint": "Kongsi di luar Guru melalui telefon anda. Gambar ini tidak pernah menunjukkan nama anda.",
+  "mobile.community.shareOutside": "Kongsi di luar Guru",
+  "mobile.community.shareOutsideFailed": "Menu kongsi tidak dapat dibuka pada telefon ini.",
 };
