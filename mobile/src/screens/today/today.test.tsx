@@ -50,6 +50,14 @@ describe("Today", () => {
     expect(screen.getByText("Next: 1 Month")).toBeTruthy();
   });
 
+  it("opens the crisis lines from beside the greeting", async () => {
+    fakeApi(routes());
+    await renderWithProviders(<Today />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Get help now" }));
+    expect(router.push).toHaveBeenCalledWith("/crisis-help");
+  });
+
   it("greets without a name when there isn't one", async () => {
     fakeApi(
       routes({ "GET /profiles/me": { body: profile({ pseudonym: null, sobriety_start_date: now.toISOString() }) } }),
@@ -136,6 +144,8 @@ describe("Today", () => {
     await renderWithProviders(<Today />);
 
     expect(await screen.findByText("Couldn't load this")).toBeTruthy();
+    // Help stays there even without the profile.
+    expect(screen.getByRole("button", { name: "Get help now" })).toBeTruthy();
     const calls = api.mock.calls.length;
     await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
     expect(api.mock.calls.length).toBeGreaterThan(calls);
