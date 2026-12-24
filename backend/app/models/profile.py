@@ -38,8 +38,9 @@ def _in_list(column: str, values: tuple[str, ...]) -> str:
 
 
 class Profile(Base):
-    """One per user; `id` is the user's id. XP, level and streaks are
-    computed in the browser today (inventory §3), not by triggers."""
+    """One per user; `id` is the user's id. The server sets XP, streaks and
+    the level (#35, #244); `level_celebrated` is the last level a client
+    showed the level-up moment for."""
 
     __tablename__ = "profiles"
     __table_args__ = (
@@ -67,6 +68,7 @@ class Profile(Base):
     onboarding_completed: Mapped[bool | None] = mapped_column(Boolean, server_default=text("false"))
     xp: Mapped[int | None] = mapped_column(Integer, server_default=text("0"))
     level: Mapped[int | None] = mapped_column(Integer, server_default=text("1"))
+    level_celebrated: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     points: Mapped[int | None] = mapped_column(Integer, server_default=text("0"))
     current_streak: Mapped[int | None] = mapped_column(Integer, server_default=text("0"))
     longest_streak: Mapped[int | None] = mapped_column(Integer, server_default=text("0"))

@@ -18,6 +18,7 @@ from app.models.profile import Profile
 from app.models.recovery import CheckIn, CopingActivity
 from app.schemas.recovery import CheckInCreate
 from app.services.achievements import award_earned
+from app.services.levels import add_xp
 
 # XP for a check-in: a base amount plus 10 per streak day, the bonus capped
 # at 100. The same numbers the check-in page used before #35.
@@ -89,7 +90,7 @@ async def create_check_in(
     )
     profile.current_streak = reward.current_streak
     profile.longest_streak = reward.longest_streak
-    profile.xp = (profile.xp or 0) + reward.xp_awarded
+    add_xp(profile, reward.xp_awarded)
     profile.last_check_in = now
     await award_earned(db, user_id)  # after the streak, so streak achievements count it
     return CheckInResult(check_in=check_in, reward=reward)

@@ -29,7 +29,7 @@ from app.models.recovery import (
     Trigger,
 )
 from app.models.wearables import BiometricLog, PhoneHealthLink
-from app.schemas.profile import NULLABLE_UPDATE_FIELDS, ProfileRead, ProfileUpdate
+from app.schemas.profile import NULLABLE_UPDATE_FIELDS, LevelUp, ProfileRead, ProfileUpdate
 from app.services.achievements import award_earned
 
 router = APIRouter(prefix="/profiles", tags=["profiles"])
@@ -93,6 +93,7 @@ async def update_my_profile(
             detail=f"These fields can't be empty: {', '.join(sorted(refused))}",
         )
 
+    changes.pop("level", None)  # follows the XP now (#244); old clients still send it
     profile = await _own_profile(db, current_user)
     for field, value in changes.items():
         setattr(profile, field, value)
@@ -101,6 +102,25 @@ async def update_my_profile(
     await db.commit()
     await db.refresh(profile)
     return profile
+
+
+@router.post("/me/level-up", response_model=LevelUp)
+async def claim_level_up(current_user: CurrentUser, db: DbSession) -> LevelUp:
+    """Claims the level-up moment for the member's newest level (#244). The
+    row is locked, so when the web and the app ask at once only the first
+    gets `celebrate: true` and the moment shows once."""
+    profile = await db.scalar(
+        select(Profile).where(Profile.id == current_user.id).with_for_update()
+    )
+    if profile is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profile not found")
+    level = profile.level or 1
+    seen = profile.level_celebrated
+    if seen >= level:
+        return LevelUp(celebrate=False, from_level=level, to_level=level)
+    profile.level_celebrated = level
+    await db.commit()
+    return LevelUp(celebrate=True, from_level=seen, to_level=level)
 
 
 @router.post("/me/reset", response_model=ProfileRead)
@@ -115,6 +135,7 @@ async def reset_my_data(current_user: CurrentUser, db: DbSession) -> Profile:
     profile.longest_streak = 0
     profile.xp = 0
     profile.level = 1
+    profile.level_celebrated = 1
     profile.points = 0
     profile.sobriety_start_date = datetime.now(UTC)
     profile.last_check_in = None

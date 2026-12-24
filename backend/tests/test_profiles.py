@@ -133,10 +133,12 @@ async def test_update_leaves_unsent_fields_alone(client: httpx.AsyncClient) -> N
     session = await signup(client)
     await client.patch(PROFILE, headers=bearer(session), json={"pseudonym": "First"})
 
-    response = await client.patch(PROFILE, headers=bearer(session), json={"level": 3})
+    response = await client.patch(
+        PROFILE, headers=bearer(session), json={"preferred_language": "ta"}
+    )
 
     assert response.json()["pseudonym"] == "First"
-    assert response.json()["level"] == 3
+    assert response.json()["preferred_language"] == "ta"
 
 
 async def test_update_can_clear_nullable_fields(client: httpx.AsyncClient) -> None:
@@ -195,12 +197,10 @@ async def test_update_rejects_bad_input(client: httpx.AsyncClient, body: dict) -
 async def test_reset_clears_own_data_only(client: httpx.AsyncClient, engine: AsyncEngine) -> None:
     alice, bob = await signup(client), await signup(client)
     alice_id, bob_id = _user_id(alice), _user_id(bob)
-    await client.patch(
-        PROFILE, headers=bearer(alice), json={"level": 4, "onboarding_completed": True}
-    )
-    async with engine.begin() as conn:  # XP and streaks are only earned by checking in (#35)
+    await client.patch(PROFILE, headers=bearer(alice), json={"onboarding_completed": True})
+    async with engine.begin() as conn:  # XP, level and streaks are earned (#35, #244)
         await conn.execute(
-            text("UPDATE profiles SET xp = 500, current_streak = 9 WHERE id = :id"),
+            text("UPDATE profiles SET xp = 500, level = 3, current_streak = 9 WHERE id = :id"),
             {"id": alice_id},
         )
     await _seed_rows(engine, alice_id)
