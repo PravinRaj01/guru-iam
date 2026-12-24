@@ -43,8 +43,31 @@ export interface CommunityStats {
   comments_this_week: number;
 }
 
-/** How often the community views poll while the tab is visible. */
+/** How often the community views poll while the tab is visible. The feed
+ * itself asks only how many posts are new (`countNewPosts`, #291). */
 export const COMMUNITY_POLL_MS = 15_000;
+
+/** How often an open Community screen says the member is online (the server
+ * counts anyone seen in the last five minutes). */
+export const HEARTBEAT_MS = 120_000;
+
+/** Posts per page of the feed (#290). */
+export const FEED_PAGE_SIZE = 20;
+
+/** The page after `page`, or undefined at the end: `after` the last post. */
+export const nextFeedPage = (page: readonly CommunityPost[]): string | undefined =>
+  page.length < FEED_PAGE_SIZE ? undefined : page[page.length - 1]?.id;
+
+/** The pages as one list, each post once: a post that moved up between two
+ * pages (it got loves meanwhile) isn't shown twice. */
+export const feedPosts = (pages: readonly (readonly CommunityPost[])[] | undefined): CommunityPost[] => {
+  const seen = new Set<string>();
+  return (pages ?? []).flat().filter((post) => !seen.has(post.id) && (seen.add(post.id), true));
+};
+
+/** The newest post time in the list, for asking how many are newer. */
+export const newestPostTime = (posts: readonly CommunityPost[]): string | undefined =>
+  posts.reduce<string | undefined>((max, p) => (p.created_at && (!max || p.created_at > max) ? p.created_at : max), undefined);
 
 /** Newest first unless `sort` says otherwise. `since` is an inclusive ISO time. */
 export const listPosts = (
@@ -54,8 +77,14 @@ export const listPosts = (
     since?: string;
     sort?: "recent" | "loves" | "comments";
     limit?: number;
+    /** The last post of the page before: the next page follows it (#290). */
+    after?: string;
   } = {},
 ): Promise<CommunityPost[]> => apiClient.get<CommunityPost[]>("/community/posts", { params: options });
+
+/** How many posts arrived after `since` (exclusive), for the "new posts" button (#291). */
+export const countNewPosts = (options: { since: string; type?: PostType | readonly PostType[] }): Promise<number> =>
+  apiClient.get<{ count: number }>("/community/posts/new", { params: options }).then((r) => r.count);
 
 /** Moderated on the server: refused content rejects with a 422 and the reason. */
 export const createPost = (post: {

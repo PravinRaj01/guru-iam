@@ -2,9 +2,22 @@
 // a slim row, then the feed in four tabs, each with an empty state that says
 // what fills it.
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { differenceInDays } from "date-fns";
-import { Award, Clock, Heart, MessageCircle, Plus, RefreshCw, TrendingUp, User, Users, type LucideIcon } from "lucide-react";
+import {
+  ArrowUp,
+  Award,
+  Clock,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  TrendingUp,
+  User,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { EmptyState, type BlockAction } from "@/components/blocks/EmptyState";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { CardSkeleton } from "@/components/blocks/PageLoading";
@@ -19,7 +32,19 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { dateLocales, fill, type TranslationKey } from "@guru/shared/i18n";
 import { segmentedItem, segmentedList } from "@/lib/segmented";
 import { cn } from "@/lib/utils";
-import { CELEBRATIONS, COMMUNITY_POLL_MS, getCommunityStats, listPosts, sendHeartbeat } from "@guru/shared/api/communityService";
+import {
+  CELEBRATIONS,
+  COMMUNITY_POLL_MS,
+  countNewPosts,
+  FEED_PAGE_SIZE,
+  feedPosts,
+  getCommunityStats,
+  HEARTBEAT_MS,
+  listPosts,
+  newestPostTime,
+  nextFeedPage,
+  sendHeartbeat,
+} from "@guru/shared/api/communityService";
 import { getMyProfile } from "@guru/shared/api/profileService";
 
 type Tab = "latest" | "most-supported" | "week" | "my-posts";
@@ -52,20 +77,38 @@ const Community = () => {
   const { data: profile } = useQuery({ queryKey: ["profile", user?.id], queryFn: getMyProfile, enabled: !!user?.id });
   const daysSober = profile?.sobriety_start_date ? differenceInDays(new Date(), new Date(profile.sobriety_start_date)) : 0;
 
-  const feed = useQuery({
+  // Pages of 20, "Show older posts" for the next (#290). The feed isn't polled
+  // any more (#291): it reloads when the tab regains focus, after the
+  // member's own changes, and from the "new posts" button below.
+  const feed = useInfiniteQuery({
     queryKey: ["community-interactions", activeTab, popularBy],
-    queryFn: () => {
-      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: 20 };
+    queryFn: ({ pageParam }) => {
+      const options: Parameters<typeof listPosts>[0] = { type: CELEBRATIONS, limit: FEED_PAGE_SIZE, after: pageParam };
       if (activeTab === "my-posts") options.mine = true;
       if (activeTab === "week") options.since = new Date(Date.now() - WEEK_MS).toISOString();
       if (activeTab === "most-supported") options.sort = popularBy === "likes" ? "loves" : "comments";
       return listPosts(options);
     },
-    // Replaces the old realtime feed: new posts, loves and comments from others
-    // show up within one interval. React Query pauses it in background tabs
-    // and refetches when the tab regains focus.
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextFeedPage,
+  });
+  const posts = feedPosts(feed.data?.pages);
+
+  // The newest-first tabs ask every interval how many posts are newer than the
+  // top one: one cheap count instead of reloading the feed. Paused in
+  // background tabs.
+  const newest = newestPostTime(posts);
+  const watchesNew = activeTab === "latest" || activeTab === "week";
+  const { data: newCount = 0 } = useQuery({
+    queryKey: ["community-new", newest],
+    queryFn: () => countNewPosts({ since: newest!, type: CELEBRATIONS }),
+    enabled: watchesNew && !!newest,
     refetchInterval: COMMUNITY_POLL_MS,
   });
+  const showNew = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    void feed.refetch();
+  };
 
   const { data: stats } = useQuery({
     queryKey: ["community-stats"],
@@ -79,7 +122,7 @@ const Community = () => {
       if (document.visibilityState === "visible") sendHeartbeat().catch(() => undefined);
     };
     beat();
-    const timer = setInterval(beat, 60_000);
+    const timer = setInterval(beat, HEARTBEAT_MS);
     document.addEventListener("visibilitychange", beat);
     return () => {
       clearInterval(timer);
@@ -102,7 +145,6 @@ const Community = () => {
     { icon: MessageCircle, ink: "text-chart-3", value: stats?.comments_this_week, label: "community.stat.comments" },
   ];
 
-  const posts = feed.data ?? [];
   const empty = EMPTY[activeTab];
 
   return (
@@ -175,12 +217,23 @@ const Community = () => {
               </div>
             )}
 
+            {watchesNew && newCount > 0 && !feed.isFetching && (
+              <div className="sticky top-2 z-10 flex justify-center">
+                <Button size="sm" onClick={showNew} className="rounded-full shadow-soft" aria-live="polite">
+                  <ArrowUp className="h-4 w-4" aria-hidden />
+                  {newCount === 1
+                    ? t("community.newPost")
+                    : fill(t("community.newPosts"), { count: numberFormat.format(newCount) })}
+                </Button>
+              </div>
+            )}
+
             {feed.isLoading ? (
               <>
                 <CardSkeleton lines={3} />
                 <CardSkeleton lines={3} />
               </>
-            ) : feed.isError ? (
+            ) : feed.isError && posts.length === 0 ? (
               <ErrorState onRetry={() => feed.refetch()} retrying={feed.isFetching} />
             ) : posts.length === 0 ? (
               <div className="rounded-lg border bg-card shadow-soft">
@@ -193,23 +246,37 @@ const Community = () => {
                 />
               </div>
             ) : (
-              posts.map((post) => (
-                <MilestoneCard
-                  key={post.id}
-                  interactionId={post.id}
-                  pseudonym={post.public_profiles?.pseudonym}
-                  milestone={post.message}
-                  kind={post.type === "goal_completed" ? "goal" : "milestone"}
-                  createdAt={post.created_at}
-                  isAnonymous={post.anonymous}
-                  userLevel={post.public_profiles?.level}
-                  userXp={post.public_profiles?.xp}
-                  loveCount={post.love_count}
-                  commentCount={post.comment_count}
-                  lovedByMe={post.loved_by_me}
-                  isMine={post.is_mine}
-                />
-              ))
+              <>
+                {posts.map((post) => (
+                  <MilestoneCard
+                    key={post.id}
+                    interactionId={post.id}
+                    pseudonym={post.public_profiles?.pseudonym}
+                    milestone={post.message}
+                    kind={post.type === "goal_completed" ? "goal" : "milestone"}
+                    createdAt={post.created_at}
+                    isAnonymous={post.anonymous}
+                    userLevel={post.public_profiles?.level}
+                    userXp={post.public_profiles?.xp}
+                    loveCount={post.love_count}
+                    commentCount={post.comment_count}
+                    lovedByMe={post.loved_by_me}
+                    isMine={post.is_mine}
+                  />
+                ))}
+                {feed.hasNextPage ? (
+                  <div className="flex justify-center">
+                    <Button variant="outline" onClick={() => void feed.fetchNextPage()} disabled={feed.isFetchingNextPage}>
+                      {feed.isFetchingNextPage && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+                      {t("community.loadMore")}
+                    </Button>
+                  </div>
+                ) : (
+                  posts.length > FEED_PAGE_SIZE && (
+                    <p className="text-center text-sm text-muted-foreground">{t("community.endOfFeed")}</p>
+                  )
+                )}
+              </>
             )}
           </TabsContent>
         </Tabs>
