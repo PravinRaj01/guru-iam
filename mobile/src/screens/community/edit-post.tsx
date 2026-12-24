@@ -14,7 +14,7 @@ import { dialog } from "@/components/dialog";
 import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
 
-import { FEED_KEY, refusal } from "./use-community";
+import { crisisPause, FEED_KEY, refusal } from "./use-community";
 
 const MAX = 280;
 
@@ -25,15 +25,16 @@ export function EditPost() {
   const [message, setMessage] = useState(current);
   const [saving, setSaving] = useState(false);
 
-  const save = async () => {
+  const save = async (crisisOk = false) => {
     const text = message.trim();
     if (!text || saving) return;
     setSaving(true);
     try {
-      await editPost(id, text);
+      await editPost(id, text, crisisOk);
       void queryClient.invalidateQueries({ queryKey: FEED_KEY });
       router.back();
     } catch (error) {
+      if (crisisPause(error, t, () => save(true))) return;
       const { title, body } = refusal(error, t);
       dialog.alert(title, body, undefined, { tone: "error" });
     } finally {
