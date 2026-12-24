@@ -1,16 +1,18 @@
-"""Google Health readings reach an AI prompt only with the user's consent or
-their own model (#106). Readings the user typed in always count."""
+"""Device readings (Google Health, and Health Connect or HealthKit from #249)
+reach an AI prompt only with the user's consent on that connection or their
+own model (#106). Readings the user typed in always count."""
 
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.api.routers.ai import READINGS_NOT_SHARED
 from app.models.profile import Profile
+from app.models.wearables import BiometricLog
 from app.services import health_sharing
 from app.services.ai import proactive
 from app.services.ai.tools.base import ToolContext
@@ -184,3 +186,65 @@ async def test_check_in_signals_ignore_google_readings_without_consent(
 
     assert "high_stress" not in signals[refused]
     assert "high_stress" in signals[agreed]
+
+
+async def _phone_link(engine: AsyncEngine, user_id: str, platform: str, *, consent: bool) -> None:
+    await _sql(
+        engine,
+        "INSERT INTO phone_health_links (user_id, platform, ai_consent_at) "
+        "VALUES (:user, :platform, :consent)",
+        user=user_id,
+        platform=platform,
+        consent=datetime.now(UTC) if consent else None,
+    )
+
+
+async def _shared_sources(engine: AsyncEngine, user_id: str) -> set[str | None]:
+    async with AsyncSession(engine) as db:
+        uid = uuid.UUID(user_id)
+        shared = await health_sharing.readings_for_ai(db, uid)
+        rows = await db.scalars(
+            select(BiometricLog.source).where(BiometricLog.user_id == uid, shared)
+        )
+        return set(rows)
+
+
+async def test_phone_readings_need_their_own_consent(
+    client: httpx.AsyncClient, engine: AsyncEngine
+) -> None:
+    """Health Connect and HealthKit readings (#249) follow the same rule as
+    Google's, each on its own link: agreeing for Google doesn't share them."""
+    google_only, phone, own = [(await signup(client))["user"]["id"] for _ in range(3)]
+    for uid in (google_only, phone, own):
+        for source in ("manual", "google_health", "health_connect", "healthkit"):
+            await _reading(engine, uid, source, heart_rate=70)
+    await _connection(engine, google_only, consent=True)
+    await _phone_link(engine, google_only, "health_connect", consent=False)
+    await _phone_link(engine, phone, "health_connect", consent=True)
+    await _phone_link(engine, own, "health_connect", consent=False)
+    await _own_model(engine, own)
+
+    assert await _shared_sources(engine, google_only) == {"manual", "google_health"}
+    assert await _shared_sources(engine, phone) == {"manual", "health_connect"}
+    assert await _shared_sources(engine, own) == {
+        "manual",
+        "google_health",
+        "health_connect",
+        "healthkit",
+    }
+
+
+async def test_analysis_leaves_out_phone_readings_without_consent(
+    client: httpx.AsyncClient, engine: AsyncEngine, fake_ai: FakeAI
+) -> None:
+    me = await signup(client)
+    uid = me["user"]["id"]
+    await _phone_link(engine, uid, "health_connect", consent=False)
+    phone = await _reading(engine, uid, "health_connect", heart_rate=99, minutes_ago=5)
+
+    picked = await client.post(
+        f"{API}/ai/biometrics-analysis", headers=bearer(me), json={"log_id": phone}
+    )
+
+    assert (picked.status_code, picked.json()["detail"]) == (403, READINGS_NOT_SHARED)
+    assert fake_ai.calls == []

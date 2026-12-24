@@ -32,7 +32,7 @@ from app.models.users import (
     User,
     UserRole,
 )
-from app.models.wearables import BiometricLog, HealthConnection
+from app.models.wearables import BiometricLog, HealthConnection, PhoneHealthLink
 
 __all__ = [
     "Base",
@@ -42,6 +42,7 @@ __all__ = [
     "AppRole",
     "BiometricLog",
     "HealthConnection",
+    "PhoneHealthLink",
     "ChatMessage",
     "CheckIn",
     "CommunityComment",

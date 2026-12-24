@@ -1,12 +1,13 @@
-"""Biometric readings (Part 3, #5) and the Google Health connection (Part 8, #10).
+"""Biometric readings (Part 3, #5), the Google Health connection (Part 8, #10)
+and the phone health links (#249).
 
 Users list and add only their own readings. Readings from a device are
-written by the sync below, not through /biometric-logs. MIGRATION_PLAN.md §8a
-has the design.
+written by the Google sync or the phone routes below, not through
+/biometric-logs. MIGRATION_PLAN.md §8a has the design.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
@@ -16,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession
 from app.models.profile import Profile
-from app.models.wearables import BiometricLog, HealthConnection
+from app.models.wearables import BiometricLog, HealthConnection, PhoneHealthLink
 from app.schemas.wearables import (
     AiConsentUpdate,
     BiometricLogCreate,
@@ -25,6 +26,11 @@ from app.schemas.wearables import (
     GoogleAuthorizeRead,
     GoogleCallback,
     HealthConnectionRead,
+    PhoneConnect,
+    PhoneDays,
+    PhoneHealthRead,
+    PhonePlatform,
+    PhoneSyncRead,
     SyncRead,
 )
 from app.services import google_health as gh
@@ -302,4 +308,144 @@ async def delete_connection(current_user: CurrentUser, db: DbSession) -> Respons
         await db.commit()
         if token and gh.configured():
             await gh.revoke(token)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- Health Connect and HealthKit (#249) -------------------------------------
+# The phone reads the day summaries and posts them here; there's no token to
+# keep. Each platform is its own link and its own `source`.
+
+PHONE_NOT_CONNECTED = "Connect this phone's health app first."
+PHONE_DAYS_BACK = 30  # how old a day the phone may still send
+
+
+async def _phone_link(
+    db: AsyncSession, user_id: uuid.UUID, platform: str, *, lock: bool = False
+) -> PhoneHealthLink | None:
+    query = select(PhoneHealthLink).where(
+        PhoneHealthLink.user_id == user_id, PhoneHealthLink.platform == platform
+    )
+    return await db.scalar(query.with_for_update() if lock else query)
+
+
+async def _phone_read(
+    db: AsyncSession, user_id: uuid.UUID, link: PhoneHealthLink | None
+) -> PhoneHealthRead:
+    if link is None:
+        return PhoneHealthRead(connected=False)
+    consent = link.ai_consent_at
+    return PhoneHealthRead(
+        connected=True,
+        connected_at=link.connected_at,
+        last_synced_at=link.last_synced_at,
+        ai_consent_at=consent,
+        ai_uses_readings=consent is not None or await has_own_model(db, user_id),
+    )
+
+
+@router.get("/wearables/phone/{platform}", response_model=PhoneHealthRead)
+async def get_phone_link(
+    platform: PhonePlatform, current_user: CurrentUser, db: DbSession
+) -> PhoneHealthRead:
+    return await _phone_read(db, current_user.id, await _phone_link(db, current_user.id, platform))
+
+
+@router.put("/wearables/phone/{platform}", response_model=PhoneHealthRead)
+async def connect_phone(
+    platform: PhonePlatform, payload: PhoneConnect, current_user: CurrentUser, db: DbSession
+) -> PhoneHealthRead:
+    """Connects the phone's health app, or changes the AI choice of a link
+    that exists. As with Google Health, a new link needs the member to agree
+    that the shared AI models may receive the readings, or their own model."""
+    now = datetime.now(UTC)
+    link = await _phone_link(db, current_user.id, platform, lock=True)
+    if link is None:
+        if not payload.ai_consent and not await has_own_model(db, current_user.id):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, NEEDS_AI_CHOICE)
+        link = PhoneHealthLink(user_id=current_user.id, platform=platform, connected_at=now)
+        db.add(link)
+    if payload.ai_consent:
+        link.ai_consent_at = link.ai_consent_at or now
+    else:
+        link.ai_consent_at = None
+    try:
+        await db.commit()
+    except IntegrityError as exc:  # the same member connecting twice at once
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Already connecting. Try again.") from exc
+    return await _phone_read(db, current_user.id, link)
+
+
+@router.post("/wearables/phone/{platform}/days", response_model=PhoneSyncRead)
+async def save_phone_days(
+    platform: PhonePlatform, payload: PhoneDays, current_user: CurrentUser, db: DbSession
+) -> PhoneSyncRead:
+    """Up to 14 day summaries into one row per local day for this platform: a
+    second sync of the same day updates that row instead of adding one."""
+    now = datetime.now(UTC)
+    days = [entry.day for entry in payload.days]
+    if len(set(days)) != len(days):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Each day can be sent once.")
+    preferences = await db.scalar(
+        select(Profile.notification_preferences).where(Profile.id == current_user.id)
+    )
+    zone = user_zone(preferences)
+    today = gh.local_day(zone, now)
+    # A day ahead is allowed: the phone's zone may be ahead of the profile's.
+    if any((day - today).days > 1 or (today - day).days > PHONE_DAYS_BACK for day in days):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"Days must be within the last {PHONE_DAYS_BACK} days.",
+        )
+
+    # Lock the link while writing, so two syncs at once can't both add a row.
+    link = await _phone_link(db, current_user.id, platform, lock=True)
+    if link is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, PHONE_NOT_CONNECTED)
+    saved: list[BiometricLog] = []
+    for entry in payload.days:
+        values = entry.model_dump(exclude={"day"}, exclude_none=True)
+        if not values:
+            continue
+        start, end = gh.day_bounds(entry.day, zone)
+        row = await db.scalar(
+            select(BiometricLog)
+            .where(
+                BiometricLog.user_id == current_user.id,
+                BiometricLog.source == platform,
+                BiometricLog.logged_at >= start,
+                BiometricLog.logged_at < end,
+            )
+            .order_by(BiometricLog.logged_at.desc())
+            .limit(1)
+        )
+        if row is None:
+            row = BiometricLog(user_id=current_user.id, source=platform)
+            db.add(row)
+        for name, value in values.items():
+            setattr(row, name, value)
+        # Midday of that day, or now while today is younger than that.
+        row.logged_at = min(now, start + timedelta(hours=12))
+        saved.append(row)
+    link.last_synced_at = now
+    await db.commit()
+    for row in saved:
+        await db.refresh(row)
+    saved.sort(key=lambda row: row.logged_at or now)
+    return PhoneSyncRead(
+        saved=[BiometricLogRead.model_validate(row) for row in saved], last_synced_at=now
+    )
+
+
+@router.delete("/wearables/phone/{platform}", status_code=status.HTTP_204_NO_CONTENT)
+async def disconnect_phone(
+    platform: PhonePlatform, current_user: CurrentUser, db: DbSession
+) -> Response:
+    """Stops the sync on the server side. Readings already saved stay; the
+    member deletes those with their data. The phone's own permission is
+    changed in Health Connect or the Health app."""
+    link = await _phone_link(db, current_user.id, platform, lock=True)
+    if link is not None:
+        await db.delete(link)
+        await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

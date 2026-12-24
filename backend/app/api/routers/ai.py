@@ -54,8 +54,8 @@ router = APIRouter(prefix="/ai", tags=["ai"], dependencies=[Depends(use_own_mode
 
 NOT_CONFIGURED = "AI isn't set up on this server."
 READINGS_NOT_SHARED = (
-    "Your Google Health readings aren't shared with the AI. Allow it on the Wearables page, "
-    "or use your own AI model in Settings."
+    "Your device health readings aren't shared with the AI. Allow it on the Wearables page "
+    "or the app's Health screen, or use your own AI model in Settings."
 )
 MAX_AUDIO_BYTES = 4 * 1024 * 1024  # Vercel's request body limit is 4.5 MB
 AUDIO_TYPES = {
