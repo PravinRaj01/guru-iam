@@ -140,3 +140,80 @@ export const sendHeartbeat = (): Promise<void> => apiClient.post<void>("/communi
 
 export const getCommunityStats = (): Promise<CommunityStats> =>
   apiClient.get<CommunityStats>("/community/stats");
+
+// --- reports, blocks and moderation (#289) ---
+
+export type ReportReason = "harassment" | "unsafe" | "spam" | "other";
+
+/** In the order the report form lists them. */
+export const REPORT_REASONS: readonly ReportReason[] = ["harassment", "unsafe", "spam", "other"];
+
+/** Longest optional note on a report. */
+export const REPORT_DETAILS_MAX = 300;
+
+export interface ReportInput {
+  reason: ReportReason;
+  details?: string;
+}
+
+const reportBody = ({ reason, details }: ReportInput) =>
+  details?.trim() ? { reason, details: details.trim() } : { reason };
+
+/** The reader stops seeing the post at once; three members' reports hide it
+ * for everyone until a moderator looks. */
+export const reportPost = (postId: string, report: ReportInput): Promise<void> =>
+  apiClient.post<void>(`/community/posts/${postId}/report`, reportBody(report));
+
+export const reportComment = (commentId: string, report: ReportInput): Promise<void> =>
+  apiClient.post<void>(`/community/comments/${commentId}/report`, reportBody(report));
+
+/** Blocks whoever wrote the post or comment. Neither member then sees the
+ * other's posts or comments. Anonymous writers stay anonymous. */
+export const blockAuthor = (target: { postId: string } | { commentId: string }): Promise<void> =>
+  apiClient.post<void>(
+    "/community/blocks",
+    "postId" in target ? { post_id: target.postId } : { comment_id: target.commentId },
+  );
+
+export interface CommunityBlock {
+  id: string;
+  /** null when the block came from an anonymous post */
+  pseudonym: string | null;
+  created_at: string;
+}
+
+/** Newest first. */
+export const listBlocks = (): Promise<CommunityBlock[]> => apiClient.get<CommunityBlock[]>("/community/blocks");
+
+export const unblock = (blockId: string): Promise<void> => apiClient.delete<void>(`/community/blocks/${blockId}`);
+
+export interface ReportedItem {
+  kind: "post" | "comment";
+  id: string;
+  text: string | null;
+  /** null for an anonymous post */
+  author: string | null;
+  anonymous: boolean;
+  created_at: string | null;
+  /** set once three members reported it, or a moderator hid it */
+  hidden_at: string | null;
+  report_count: number;
+  reasons: Partial<Record<ReportReason, number>>;
+  details: string[];
+  first_reported_at: string;
+}
+
+/** Moderators and admins: posts and comments with open reports, most reported first. */
+export const listReported = (): Promise<ReportedItem[]> =>
+  apiClient.get<ReportedItem[]>("/community/moderation/reports");
+
+const moderatedPath = (item: Pick<ReportedItem, "kind" | "id">) =>
+  `/community/moderation/${item.kind === "post" ? "posts" : "comments"}/${item.id}`;
+
+/** Hide keeps it from everyone but its author; restore shows it again. Both close its reports. */
+export const moderateItem = (item: Pick<ReportedItem, "kind" | "id">, action: "hide" | "restore"): Promise<void> =>
+  apiClient.post<void>(`${moderatedPath(item)}/${action}`);
+
+/** Removes it for good. */
+export const removeReported = (item: Pick<ReportedItem, "kind" | "id">): Promise<void> =>
+  apiClient.delete<void>(moderatedPath(item));
