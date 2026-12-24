@@ -256,6 +256,7 @@ async def test_completing_a_goal_from_chat_awards_achievements(
     body = (await say(client, me, conversation, "I finished my 5k goal!")).json()
 
     assert body["tools_used"] == ["complete_goal"]
+    assert body["message"]["metadata"]["done_tools"] == ["complete_goal"]
     assert body["agent_metrics"]["write_tools"] == 1
     assert (await goals(client, me))["Run 5k"]["completed"] is True
     earned = [
@@ -264,6 +265,20 @@ async def test_completing_a_goal_from_chat_awards_achievements(
         if a["earned_at"]
     ]
     assert earned == ["Goal Getter"]
+
+
+async def test_a_refused_write_gets_no_button(client: httpx.AsyncClient, fake_ai: FakeAI) -> None:
+    fake_ai.reply(GROQ20, route("action"))
+    fake_ai.reply(
+        GROQ120, tools(call("create_goal", {"title": "Run 5k"})), chat("You already have that one.")
+    )
+    me, conversation = await start(client)
+    await goal(client, me, "Run 5k")
+
+    body = (await say(client, me, conversation, "Set a goal to run 5k")).json()
+
+    assert body["tools_used"] == ["create_goal"]
+    assert body["message"]["metadata"]["done_tools"] == []
 
 
 async def test_journal_text_stays_out_of_the_log(
@@ -277,8 +292,9 @@ async def test_journal_text_stays_out_of_the_log(
     )
     me, conversation = await start(client)
 
-    await say(client, me, conversation, "Write this down: a private thought")
+    body = (await say(client, me, conversation, "Write this down: a private thought")).json()
 
+    assert body["message"]["metadata"]["done_tools"] == ["create_journal_entry"]
     entries = (await client.get(f"{API}/journal-entries", headers=bearer(me))).json()
     assert [(e["title"], e["content"]) for e in entries] == [("Today", "a private thought")]
     [row] = await log_rows(engine, me)
@@ -299,6 +315,7 @@ async def test_delete_waits_for_a_yes(client: httpx.AsyncClient, fake_ai: FakeAI
     first = (await say(client, me, conversation, "Delete my Run 5k goal")).json()
 
     assert "Run 5k" in await goals(client, me)  # not deleted yet
+    assert first["message"]["metadata"]["done_tools"] == []  # waiting for a yes
     pending = first["message"]["metadata"]["pending_action"]
     assert (pending["tool"], pending["target_id"]) == ("delete_goal", target["id"])
     assert "Nothing has been changed yet" in bodies(fake_ai, GROQ120)[1]["messages"][-1]["content"]

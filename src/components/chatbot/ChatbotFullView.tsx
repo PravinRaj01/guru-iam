@@ -350,7 +350,7 @@ const ChatbotFullView = ({
             ) : (
               <>
                 {messages?.map((msg) => (
-                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
+                  <ChatMessage key={msg.id} role={msg.role} content={msg.content} metadata={msg.metadata} />
                 ))}
                 {streaming && (
                   <ChatMessage

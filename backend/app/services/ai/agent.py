@@ -61,6 +61,8 @@ HOLD_NOTE = (
     "yes. If you don't know which item, ask which one, without asking them to reply yes."
 )
 CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
+# What a write tool's result says when it went through (tools/actions.py).
+DONE_KEYS = ("created", "saved", "completed", "updated", "logged", "done")
 
 
 @dataclass
@@ -84,6 +86,18 @@ class ChatTurn:
     @property
     def tools_used(self) -> list[str]:
         return [u.name for u in self.uses]
+
+    @property
+    def done_tools(self) -> list[str]:
+        """The write tools that changed something, once each and in order: the
+        app shows a button under the reply for what they made (#270). A call
+        that failed, was refused, or is waiting for a yes isn't one."""
+        done: list[str] = []
+        for use in self.uses:
+            if use.ok and any(use.result.get(key) is True for key in DONE_KEYS):
+                if use.name not in done:
+                    done.append(use.name)
+        return done
 
     @property
     def model_label(self) -> str:
