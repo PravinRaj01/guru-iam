@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Award, User, Heart, MessageCircle, MoreVertical, Edit2, Target, Trash2 } from "lucide-react";
+import { Award, Ban, Edit2, Flag, Heart, MessageCircle, MoreVertical, Target, Trash2, User } from "lucide-react";
 import { deletePost, lovePost, unlovePost } from "@guru/shared/api/communityService";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import CommentsDialog from "./CommentsDialog";
 import EditMilestoneDialog from "./EditMilestoneDialog";
+import { useSafetyDialogs } from "./useSafetyDialogs";
 import { errorMessage } from "@guru/shared/logic/errors";
 import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -73,6 +74,8 @@ const MilestoneCard = ({
   // Counts, loves and ownership come with the feed, which polls; after the
   // user's own change, refresh it now instead of waiting for the next poll.
   const refreshFeed = () => queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
+  // #289: a reported post or a blocked writer leaves this member's feed.
+  const safety = useSafetyDialogs(refreshFeed);
 
   const days = daysInPost(milestone);
   
@@ -183,28 +186,41 @@ const MilestoneCard = ({
               </div>
             </div>
             
-            {isMine && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("community.card.options")}>
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setShowEdit(true)}>
-                    <Edit2 className="h-4 w-4 mr-2" />
-                    {t("common.edit")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem 
-                    onClick={() => setShowDeleteAlert(true)}
-                    className="text-destructive"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    {t("common.delete")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0" aria-label={t("community.card.options")}>
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {isMine ? (
+                  <>
+                    <DropdownMenuItem onClick={() => setShowEdit(true)}>
+                      <Edit2 className="h-4 w-4 mr-2" />
+                      {t("common.edit")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setShowDeleteAlert(true)} className="text-destructive">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      {t("common.delete")}
+                    </DropdownMenuItem>
+                  </>
+                ) : (
+                  <>
+                    <DropdownMenuItem onClick={() => safety.report({ postId: interactionId })}>
+                      <Flag className="h-4 w-4 mr-2" />
+                      {t("community.report.action")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => safety.block({ postId: interactionId })}
+                      className="text-destructive"
+                    >
+                      <Ban className="h-4 w-4 mr-2" />
+                      {t("community.block.action")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </CardHeader>
       <CardContent className="space-y-4">
@@ -263,6 +279,8 @@ const MilestoneCard = ({
       currentMessage={milestone}
       onUpdated={refreshFeed}
     />
+
+    {safety.dialogs}
 
     <AlertDialog open={showDeleteAlert} onOpenChange={setShowDeleteAlert}>
       <AlertDialogContent>

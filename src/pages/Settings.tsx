@@ -22,6 +22,7 @@ import { CoachSection } from "@/components/settings/CoachSection";
 import { ProfileSection } from "@/components/settings/ProfileSection";
 import { RemindersSection } from "@/components/settings/RemindersSection";
 import { SharingSection } from "@/components/settings/SharingSection";
+import { BlockedMembers } from "@/components/settings/BlockedMembers";
 import { profileKey } from "@/components/settings/useSaveProfile";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -45,6 +46,7 @@ const SECTIONS: { id: SectionId; icon: LucideIcon; label: TranslationKey; hint: 
 const ANCHORS: Record<string, SectionId> = {
   "ai-model": "ai",
   "ai-privacy": "ai",
+  blocked: "sharing",
   language: "appearance",
   notifications: "reminders",
   privacy: "sharing",
@@ -118,7 +120,12 @@ const Settings = () => {
         <CoachAbout />
       </div>
     ),
-    sharing: <WithProfile query={profile}>{(p) => <SharingSection profile={p} />}</WithProfile>,
+    sharing: (
+      <div className="space-y-6">
+        <WithProfile query={profile}>{(p) => <SharingSection profile={p} />}</WithProfile>
+        <BlockedMembers />
+      </div>
+    ),
     ai: (
       <div className="space-y-6">
         <AiPrivacyCard />

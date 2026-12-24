@@ -10,7 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { User, Send, Trash2 } from "lucide-react";
+import { Ban, Flag, MoreVertical, Send, Trash2, User } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ApiError } from "@/services/apiClient";
 import {
   addComment,
@@ -25,6 +31,7 @@ import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { dateLocales, fill } from "@guru/shared/i18n";
 import { useCrisisPause } from "./CrisisPause";
+import { useSafetyDialogs } from "./useSafetyDialogs";
 
 interface CommentsDialogProps {
   open: boolean;
@@ -54,6 +61,9 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
     refetch();
     queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
   };
+  // #289: a reported comment or a blocked writer leaves this list (and a
+  // blocked writer's posts leave the feed).
+  const safety = useSafetyDialogs(refresh);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,7 +148,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                         <span className="text-xs text-muted-foreground">
                           {relativeTime(comment.created_at, dateLocales[language])}
                         </span>
-                        {comment.is_mine && (
+                        {comment.is_mine ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -148,6 +158,32 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>
+                        ) : (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 w-6 p-0"
+                                aria-label={t("community.card.commentOptions")}
+                              >
+                                <MoreVertical className="h-3 w-3" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => safety.report({ commentId: comment.id })}>
+                                <Flag className="h-4 w-4 mr-2" />
+                                {t("community.report.action")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => safety.block({ commentId: comment.id })}
+                                className="text-destructive"
+                              >
+                                <Ban className="h-4 w-4 mr-2" />
+                                {t("community.block.action")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         )}
                       </div>
                     </div>
@@ -180,6 +216,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
           {newComment.length}/500
         </p>
         {crisis.dialog}
+        {safety.dialogs}
       </DialogContent>
     </Dialog>
   );
