@@ -1,6 +1,7 @@
-// The community's data, as the web's Community page reads it: the feed (polled
-// every 15 s while the tab is open, as the web replaced realtime), the week's
-// stats, the online heartbeat, loves, and the words for a refused post.
+// The community's data, as the web's Community page reads it: the feed in pages
+// of 20 (#290), the count of newer posts asked every 15 s while the tab is open
+// (#291), the week's stats, the online heartbeat, loves, and the words for a
+// refused post.
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
