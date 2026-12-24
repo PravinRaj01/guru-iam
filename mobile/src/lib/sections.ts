@@ -82,7 +82,7 @@ export const SECTIONS: Section[] = [
     route: "community",
     labelKey: "nav.community",
     icon: { sf: "person.3.fill", md: "group" },
-    pages: [{ labelKey: "nav.community", webPath: "/community" }],
+    pages: [{ labelKey: "nav.community", webPath: "/community", route: "/community" }],
   },
 ];
 

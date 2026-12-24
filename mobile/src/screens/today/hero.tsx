@@ -1,7 +1,8 @@
 // The big days-sober counter, as on the web (#151): the count, since when, a
 // live clock, the climb to the next milestone, and recording a relapse.
-// Sharing a milestone comes with Community (M7).
+// Share Milestone opens the share sheet (M7).
 import { useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { differenceInDays, differenceInSeconds } from "date-fns";
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
@@ -48,9 +49,11 @@ export function Hero({ startDate }: { startDate: string }) {
   const next = nextMilestone(days);
   const left = next ? next.days - days : 0;
   const toGo = left === 1 ? t("dashboard.hero.toGoOne") : fill(t("dashboard.hero.toGo"), { days: left });
-  const since = new Intl.DateTimeFormat(dateLocales[language], { day: "numeric", month: "long", year: "numeric" }).format(
-    new Date(startDate),
-  );
+  const since = new Intl.DateTimeFormat(dateLocales[language], {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(startDate));
 
   const record = async () => {
     setRecording(true);
@@ -137,6 +140,7 @@ export function Hero({ startDate }: { startDate: string }) {
         <AppText weight="600">{t("dashboard.hero.allMilestones")}</AppText>
       )}
 
+      <Button label={t("sobriety.shareMilestone")} onPress={() => router.push("/share-milestone")} />
       <Button
         variant="outline"
         label={t("sobriety.iRelapsed")}

@@ -3,6 +3,7 @@
 // asked). A goal is changed in place, where it sits in the list. Reaching a
 // goal gives the system's success tap.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 
@@ -211,21 +212,30 @@ export function Goals() {
           {showCompleted
             ? completed.map((goal) => (
                 <View key={goal.id} style={[styles.done, { borderColor: colors.border }]}>
-                  <AppText weight="600" style={styles.doneTitle}>
-                    {goal.title}
-                  </AppText>
-                  <Button
-                    variant="ghost"
-                    label={t("goals.reopen")}
-                    disabled={busy === goal.id}
-                    onPress={() => void reopen(goal)}
-                  />
-                  <IconButton
-                    icon={{ ios: "trash", android: "delete", web: "delete" }}
-                    label={fill(t("goals.deleteAria"), { title: goal.title })}
-                    color={colors.destructive}
-                    onPress={() => remove(goal)}
-                  />
+                  <View style={styles.doneHead}>
+                    <AppText weight="600" style={styles.doneTitle}>
+                      {goal.title}
+                    </AppText>
+                    <IconButton
+                      icon={{ ios: "trash", android: "delete", web: "delete" }}
+                      label={fill(t("goals.deleteAria"), { title: goal.title })}
+                      color={colors.destructive}
+                      onPress={() => remove(goal)}
+                    />
+                  </View>
+                  <View style={styles.doneActions}>
+                    <Button
+                      variant="ghost"
+                      label={t("goals.reopen")}
+                      disabled={busy === goal.id}
+                      onPress={() => void reopen(goal)}
+                    />
+                    <Button
+                      variant="ghost"
+                      label={t("goals.shareToCommunity")}
+                      onPress={() => router.push({ pathname: "/share-milestone", params: { goal: goal.title } })}
+                    />
+                  </View>
                 </View>
               ))
             : null}
@@ -245,12 +255,8 @@ export function Goals() {
 const styles = StyleSheet.create({
   empty: { gap: spacing.xs },
   editing: { gap: spacing.sm, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  done: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: spacing.xs,
-  },
+  done: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: spacing.xs },
+  doneHead: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   doneTitle: { flex: 1 },
+  doneActions: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
 });
