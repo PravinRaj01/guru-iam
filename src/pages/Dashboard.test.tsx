@@ -67,6 +67,14 @@ describe("Dashboard", () => {
     api.copingUses = [];
   });
 
+  it("opens the crisis lines from the page header", async () => {
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Get help now" }));
+    const lines = await screen.findByRole("dialog", { name: "Talk to someone now" });
+    expect(within(lines).getByRole("link", { name: /Befrienders KL/ })).toHaveAttribute("href", "tel:+60376272929");
+  });
+
   it("ticks the coping step once an exercise is done today", async () => {
     api.copingUses = [{ id: "u1", tool: "breathing", name: null, created_at: new Date().toISOString() }];
     show();

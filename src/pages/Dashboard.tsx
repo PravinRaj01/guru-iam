@@ -6,6 +6,7 @@ import { BarChart2, Flame, HeartPulse, Moon, Smile, Target } from "lucide-react"
 import ActivityFeed from "@/components/ActivityFeed";
 import LevelUpDialog from "@/components/LevelUpDialog";
 import ProactiveIntervention from "@/components/ProactiveIntervention";
+import { CrisisHelp } from "@/components/chatbot/CrisisHelp";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { MetricCard } from "@/components/blocks/MetricCard";
 import { CardSkeleton, PageLoading } from "@/components/blocks/PageLoading";
@@ -106,7 +107,13 @@ const Dashboard = () => {
 
   return (
     <div className="relative flex min-h-full flex-1 flex-col">
-      <PageHeader title={`${greeting}, ${profile.pseudonym}`} subtitle={status || t("hint.dashboard")} className="max-w-7xl" />
+      {/* The crisis lines, one tap from the home page as well as the coach (#269). */}
+      <PageHeader
+        title={`${greeting}, ${profile.pseudonym}`}
+        subtitle={status || t("hint.dashboard")}
+        actions={<CrisisHelp />}
+        className="max-w-7xl"
+      />
 
       <div className="mx-auto w-full max-w-7xl space-y-4 px-4 pb-6 pt-4 sm:space-y-6">
         {/* The days count leads, as on the old Dashboard (#151). */}

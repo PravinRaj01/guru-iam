@@ -1,6 +1,6 @@
-// Today (MOBILE_PLAN.md §7, the web's Dashboard): a greeting, the days-sober
-// hero, today's plan, a one-time offer to turn on notifications, and the
-// streak and last mood. Pull down to refresh.
+// Today (MOBILE_PLAN.md §7, the web's Dashboard): a greeting with "Get help
+// now" beside it (#269), the days-sober hero, today's plan, a one-time offer
+// to turn on notifications, and the streak and last mood. Pull down to refresh.
 // Without signal it shows what was saved on the phone and says so.
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -9,6 +9,7 @@ import { fill } from "@guru/shared/i18n";
 
 import { AppHeader } from "@/components/app-header";
 import { AppText } from "@/components/app-text";
+import { HelpButton } from "@/components/help-button";
 import { ErrorState, LoadingState, OfflineNote } from "@/components/states";
 import { recoveryTab } from "@/lib/sections";
 import { useLanguage } from "@/providers/language-provider";
@@ -36,10 +37,18 @@ export function Today() {
 
   let body;
   if (!profile) {
-    body = data.profile.isError ? (
-      <ErrorState onRetry={() => void data.profile.refetch()} retrying={data.profile.isFetching} />
-    ) : (
-      <LoadingState />
+    // The crisis lines stay one tap away even when the profile can't load.
+    body = (
+      <>
+        <View style={[styles.top, styles.helpOnly]}>
+          <HelpButton />
+        </View>
+        {data.profile.isError ? (
+          <ErrorState onRetry={() => void data.profile.refetch()} retrying={data.profile.isFetching} />
+        ) : (
+          <LoadingState />
+        )}
+      </>
     );
   } else {
     const hour = new Date().getHours();
@@ -62,11 +71,14 @@ export function Today() {
 
     body = (
       <>
-        <View style={styles.greeting}>
-          <AppText variant="title" weight="700" accessibilityRole="header">
-            {profile.pseudonym ? `${greeting}, ${profile.pseudonym}` : greeting}
-          </AppText>
-          <AppText tone="muted">{status ?? t("hint.dashboard")}</AppText>
+        <View style={styles.top}>
+          <View style={styles.greeting}>
+            <AppText variant="title" weight="700" accessibilityRole="header">
+              {profile.pseudonym ? `${greeting}, ${profile.pseudonym}` : greeting}
+            </AppText>
+            <AppText tone="muted">{status ?? t("hint.dashboard")}</AppText>
+          </View>
+          <HelpButton />
         </View>
         {data.offline ? <OfflineNote /> : null}
         {profile.sobriety_start_date ? <Hero startDate={profile.sobriety_start_date} /> : null}
@@ -105,5 +117,8 @@ export function Today() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  greeting: { gap: spacing.xs },
+  // The greeting, with "Get help now" on its right.
+  top: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  helpOnly: { justifyContent: "flex-end" },
+  greeting: { flex: 1, gap: spacing.xs },
 });

@@ -18,10 +18,11 @@ import { AppText } from "@/components/app-text";
 import { IconButton } from "@/components/icon-button";
 import { ErrorState, LoadingState } from "@/components/states";
 import { dialog } from "@/components/dialog";
+import { HelpButton } from "@/components/help-button";
 import { problemText } from "@/lib/problem";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
-import { MIN_TOUCH, radius, spacing } from "@/theme";
+import { MIN_TOUCH, spacing } from "@/theme";
 
 import { Composer } from "./composer";
 import { Message, Thinking } from "./message";
@@ -146,27 +147,7 @@ export function Coach() {
           disabled={sending || !current}
           onPress={() => setChoice({ key: askedKey, id: null })}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t("crisis.open")}
-          onPress={() => router.push("/crisis-help")}
-          style={({ pressed }) => [
-            styles.help,
-            {
-              borderColor: colors.destructive,
-              backgroundColor: pressed ? `${colors.destructive}26` : `${colors.destructive}14`,
-            },
-          ]}
-        >
-          <SymbolView
-            name={{ ios: "lifepreserver", android: "support", web: "support" }}
-            size={18}
-            tintColor={colors.destructive}
-          />
-          <AppText weight="600" style={{ color: colors.destructive }}>
-            {t("crisis.short")}
-          </AppText>
-        </Pressable>
+        <HelpButton />
       </View>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <View style={styles.flex}>{body}</View>
@@ -193,15 +174,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   title: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: MIN_TOUCH },
-  help: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    minHeight: MIN_TOUCH - 4,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-  },
   content: { padding: spacing.lg },
   messages: { padding: spacing.lg, gap: spacing.sm },
   note: { textAlign: "center", paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
