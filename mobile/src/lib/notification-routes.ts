@@ -5,6 +5,7 @@
 import type { Href } from "expo-router";
 
 import { SECTIONS } from "@/lib/sections";
+import { sectionForHash } from "@/screens/settings/sections";
 
 const OWN: Record<string, Href> = {
   "/settings": "/settings",
@@ -23,6 +24,11 @@ const TAB: Record<(typeof SECTIONS)[number]["route"], Href> = {
 export function appRoute(url: unknown): Href {
   if (typeof url !== "string" || !url.startsWith("/")) return "/";
   const path = url.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  // A settings link names its section in the hash ("/settings#reminders").
+  if (path === "/settings") {
+    const section = sectionForHash(url.split("#")[1] ?? "");
+    if (section) return { pathname: "/settings/[section]", params: { section } };
+  }
   if (OWN[path]) return OWN[path];
   // A coach check-in opens its own conversation.
   if (path === "/ai-agent") {

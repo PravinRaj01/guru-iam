@@ -14,7 +14,8 @@ import { useLanguage } from "@/providers/language-provider";
 
 export const CONVERSATIONS_KEY = ["conversations"] as const;
 export const messagesKey = (id: string | null) => ["chat-messages", id] as const;
-const AI_MODEL_KEY = ["ai-model"] as const;
+/** Which models answer: read here and in Settings → AI. */
+export const AI_MODEL_KEY = ["ai-model"] as const;
 
 // Not refetched after a tool runs: the chat updates itself, and these would
 // each spend another model call.

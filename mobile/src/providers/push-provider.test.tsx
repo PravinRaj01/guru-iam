@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Linking } from "react-native";
 
 import { useAuth } from "@/providers/auth-provider";
-import { PushSettings } from "@/screens/settings-push";
+import { PushSettings } from "@/screens/settings/push";
 import { PushCard } from "@/screens/today/push-card";
 import { fakeApi, profile, Providers, renderWithProviders, saveSession } from "@/test-utils";
 

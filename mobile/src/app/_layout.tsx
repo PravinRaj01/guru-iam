@@ -1,8 +1,9 @@
 // The app's root: the API client set up first, then fonts, then the providers
 // and a stack whose screens depend on who is signed in (MOBILE_PLAN.md §7):
 // the welcome screens when signed out, onboarding for a new account, and the
-// tabs for everyone else. Push (reminders on this phone) sits inside auth. The splash stays up until fonts are loaded and a
-// saved session has been checked.
+// tabs for everyone else. Push (reminders on this phone) and the app lock sit
+// inside auth. The splash stays up until fonts are loaded and a saved session
+// has been checked.
 import "@/lib/api";
 
 import { AlfaSlabOne_400Regular, useFonts } from "@expo-google-fonts/alfa-slab-one";
@@ -13,9 +14,11 @@ import { useEffect } from "react";
 
 import { AuthProvider, useAuth } from "@/providers/auth-provider";
 import { LanguageProvider, useLanguage } from "@/providers/language-provider";
+import { LockProvider } from "@/providers/lock-provider";
 import { PushProvider } from "@/providers/push-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider, useTheme } from "@/providers/theme-provider";
+import { SETTINGS_SECTIONS } from "@/screens/settings/sections";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -55,7 +58,15 @@ function RootStack() {
         </Stack.Protected>
         <Stack.Protected guard={status === "signedIn"}>
           <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="settings" options={{ ...pageHeader, title: t("settings.title") }} />
+          <Stack.Screen name="settings/index" options={{ ...pageHeader, title: t("settings.title") }} />
+          <Stack.Screen
+            name="settings/[section]"
+            options={({ route }) => {
+              const id = (route.params as { section?: string } | undefined)?.section;
+              const section = SETTINGS_SECTIONS.find((s) => s.id === id);
+              return { ...pageHeader, title: t(section ? section.label : "settings.title") };
+            }}
+          />
           {/* Outside the tabs, so Today, Recovery and a reminder can all open it, and Back returns there. */}
           <Stack.Screen name="check-in" options={{ ...pageHeader, title: t("checkIn.title") }} />
           <Stack.Screen name="notifications" options={{ ...pageHeader, title: t("notifications.title") }} />
@@ -88,7 +99,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <PushProvider>
-              <RootStack />
+              <LockProvider>
+                <RootStack />
+              </LockProvider>
             </PushProvider>
           </AuthProvider>
         </ThemeProvider>

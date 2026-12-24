@@ -7,8 +7,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import * as authService from "@guru/shared/api/authService";
-import { getStoredSession, getValidSession, onSessionChange, type AuthUser, type Session } from "@guru/shared/api/client";
-import { getMyProfile, type Profile } from "@guru/shared/api/profileService";
+import {
+  getStoredSession,
+  getValidSession,
+  onSessionChange,
+  type AuthUser,
+  type Session,
+} from "@guru/shared/api/client";
+import { deleteMyAccount, getMyProfile, resetMyData, type Profile } from "@guru/shared/api/profileService";
 
 import { forgetGoogleAccount, getGoogleIdToken } from "@/lib/google-sign-in";
 import { forgetThisPhone } from "@/lib/push";
@@ -35,6 +41,10 @@ interface AuthValue {
   signOut: () => Promise<void>;
   /** Onboarding saved: into the app. */
   finishOnboarding: (profile: Profile) => void;
+  /** Deletes everything recorded and goes back to onboarding; the account stays. */
+  startOver: () => Promise<void>;
+  /** Deletes the account and all its data, then signs out. */
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -92,11 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await pending.current;
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, pseudonym: string | undefined, language: string) => {
-    const created = await authService.signUp(email, password, pseudonym, language);
-    await pending.current;
-    return created.user;
-  }, []);
+  const signUp = useCallback(
+    async (email: string, password: string, pseudonym: string | undefined, language: string) => {
+      const created = await authService.signUp(email, password, pseudonym, language);
+      await pending.current;
+      return created.user;
+    },
+    [],
+  );
 
   const signInWithGoogle = useCallback(async () => {
     const idToken = await getGoogleIdToken();
@@ -121,9 +134,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const startOver = useCallback(async () => {
+    const profile = await resetMyData();
+    // What was cached belongs to the old start: only the fresh profile stays.
+    queryClient.clear();
+    await clearSavedData();
+    queryClient.setQueryData(PROFILE_KEY, profile);
+    setStatus("onboarding");
+  }, [queryClient]);
+
+  const deleteAccount = useCallback(async () => {
+    // The server removes the account with its phones; the session is then
+    // cleared, and the listener signs out as for a sign-out.
+    await deleteMyAccount();
+    await forgetGoogleAccount();
+    await pending.current;
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user: session?.user ?? null, signIn, signUp, signInWithGoogle, signOut, finishOnboarding }),
-    [status, session, signIn, signUp, signInWithGoogle, signOut, finishOnboarding],
+    () => ({
+      status,
+      user: session?.user ?? null,
+      signIn,
+      signUp,
+      signInWithGoogle,
+      signOut,
+      finishOnboarding,
+      startOver,
+      deleteAccount,
+    }),
+    [status, session, signIn, signUp, signInWithGoogle, signOut, finishOnboarding, startOver, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
