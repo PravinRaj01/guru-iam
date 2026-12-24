@@ -141,6 +141,8 @@ def test_language_kept_wants_the_users_language(
         ("I'm stressed, can you add a goal", "support"),
         ("hello there", None),
         ("I wrote in my blog", None),  # "log" only as a word
+        ("Take me to my journal page", "action"),  # a page in the app (#280)
+        ("Can you give me a button for it", "action"),
     ],
 )
 def test_heuristic(text: str, route: str | None) -> None:
@@ -160,6 +162,8 @@ def test_heuristic(text: str, route: str | None) -> None:
         # Two routes match: the classifier decides
         ("Log my check-in: good mood, low urges", None, None),
         ("hello there", None, None),
+        # "coping" and "page": the classifier decides (#280)
+        ("No the coping tools page", None, None),
         # An answer to the coach's question needs the context
         ("Track my mood every day", "What goal would you like to set?", None),
         ("Track my mood every day", "What goal would you like to set? 🙂", None),
@@ -364,6 +368,24 @@ def test_said_by_user() -> None:
 def test_sanitize_output_strips_tool_leaks() -> None:
     text = 'get_user_progress\n<function=get_active_goals>{"a":1}</function>\nYou are doing well.'
     assert output.sanitize_output(text) == "You are doing well."
+
+
+@pytest.mark.parametrize(
+    ("text", "clean"),
+    [
+        (
+            "Track it here: **[Your Goals](https://app.guru/recovery/goals)**.",
+            "Track it here: **Your Goals**.",
+        ),
+        ("Open https://guru-iam.vercel.app/journal.", "Open."),
+        ("Try (http://localhost:8080/coping) now", "Try now"),
+        # Real sites outside the app stay
+        ("See [Befrienders](https://www.befrienders.org.my).", None),
+    ],
+)
+def test_sanitize_output_drops_made_up_app_links(text: str, clean: str | None) -> None:
+    # There are no web addresses for the app's pages; buttons replace them (#280).
+    assert output.sanitize_output(text) == (clean or text)
 
 
 GREETING = "How can I help you today?"  # the old fallback, which hid every failure

@@ -36,7 +36,8 @@ CLASSIFIER = """Classify the user's latest message to a recovery coach into exac
   existing entries
 - action: they want to create, add, update, edit, rename, delete, complete or log something
   (goals, check-ins, journal entries, coping activities), set a reminder, or get a relapse
-  prevention plan; or they are answering the coach's question about such a change
+  prevention plan; or they are answering the coach's question about such a change; or they
+  ask to open or go to a page in the app, or for a link or button to one
 - support: they are struggling, craving, stressed, anxious, lonely or in crisis, need coping
   strategies or an action plan, or want peer support; they ask whether they could use, even
   once or in moderation; or they say they have or got hold of what they're recovering from
@@ -85,9 +86,11 @@ _KEYWORDS: dict[Route, tuple[str, ...]] = {
         "rename", "complete", "completed", "finish", "finished", "mark", "set a goal",
         "new goal", "set up", "schedule", "remind", "reminder", "prevention plan",
         "write an entry", "journal entry",
+        # asking for a page in the app (#280)
+        "link", "button", "take me to", "go to", "open the", "page",
         # Malay
         "buat", "tambah", "padam", "buang", "ubah", "tukar", "kemas kini", "catat", "siap",
-        "selesai", "tetapkan",
+        "selesai", "tetapkan", "pautan", "butang", "halaman",
     ),
     "data": (
         "progress", "streak", "how many", "days sober", "stats", "statistics", "my goals",

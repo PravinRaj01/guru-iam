@@ -19,6 +19,12 @@ _TOOL_NAME_LINES = re.compile(
     r"^\s*(" + "|".join(re.escape(name) for name in TOOLS) + r")(\(.*\))?\s*$", re.M
 )
 _BLANK_RUNS = re.compile(r"\n{3,}")
+# Made-up addresses for pages in the app ("https://app.guru/recovery/goals"):
+# there are none, so a markdown link keeps its words and a bare one goes. The
+# coach gives buttons with show_app_page instead (#280).
+_APP_HOST = r"https?://[^\s/)]*(?:guru|sober|localhost)(?:[^\s)]*[^\s).,!?:;])?"
+_APP_MARKDOWN_LINKS = re.compile(rf"\[([^\]\n]+)\]\({_APP_HOST}\)", re.I)
+_APP_BARE_LINKS = re.compile(rf"\s*\(?<?{_APP_HOST}>?\)?", re.I)
 
 SUPPORT_OPENING: dict[Language, str] = {
     "en": "That sounds really hard, and I'm glad you reached out. These can help right now:",
@@ -145,6 +151,8 @@ def sanitize_output(text: str) -> str:
     text = _FUNCTION_TAGS.sub("", text)
     text = _TRACE_LINES.sub("", text)
     text = _TOOL_NAME_LINES.sub("", text)
+    text = _APP_MARKDOWN_LINKS.sub(r"\1", text)
+    text = _APP_BARE_LINKS.sub("", text)
     return _BLANK_RUNS.sub("\n\n", text).strip()
 
 
