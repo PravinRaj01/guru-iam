@@ -46,6 +46,7 @@ export const profile = (overrides: Partial<Profile> = {}): Profile => ({
   onboarding_completed: true,
   xp: 0,
   level: 1,
+  level_celebrated: 1,
   points: 0,
   current_streak: 0,
   longest_streak: 0,
