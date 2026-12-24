@@ -2,7 +2,15 @@
 // stores the type and its numbers; notificationText words them.
 import { apiClient } from "./client";
 
-export type NotificationType = "daily_reminder" | "weekly_report" | "milestone_alert" | "coach_check_in";
+export type NotificationType =
+  | "daily_reminder"
+  | "weekly_report"
+  | "milestone_alert"
+  | "coach_check_in"
+  /** Someone commented on your post (#292). */
+  | "community_comment"
+  /** Loves on your post, one row a day counting up (#292). */
+  | "community_love";
 
 export interface AppNotification {
   id: string;

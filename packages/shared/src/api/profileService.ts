@@ -40,6 +40,8 @@ export interface NotificationPreferences {
   weekly_report_day?: string;
   weekly_report_time?: string;
   milestone_alerts?: boolean;
+  /** Comments and loves on your posts (#292); on unless turned off. */
+  community_updates?: boolean;
   supporter_updates?: boolean;
   proactive_enabled?: boolean;
   proactive_frequency?: string;
