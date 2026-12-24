@@ -70,7 +70,7 @@ export function EditPost() {
           <Button
             label={t("community.edit.update")}
             loading={saving}
-            disabled={!message.trim()}
+            disabled={!message.trim() || message.trim() === current.trim()}
             onPress={() => void save()}
             style={styles.flex}
           />

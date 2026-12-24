@@ -3,7 +3,7 @@
 // sheet first, so what goes out is what the member saw.
 import { Image } from "expo-image";
 import type { ComponentRef, Ref } from "react";
-import { PixelRatio, StyleSheet, View } from "react-native";
+import { PixelRatio, Platform, StyleSheet, View } from "react-native";
 import { captureRef } from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 
@@ -42,11 +42,21 @@ export function MilestonePicture({ ref, line, big }: { ref?: Ref<PictureHandle>;
   );
 }
 
+/** The shared picture's side, in pixels. */
+export const PICTURE_PX = 1080;
+
+/**
+ * The size to ask view-shot for, so the file is PICTURE_PX square: Android
+ * reads it as pixels, iOS as points and renders at the screen's scale.
+ */
+export const captureSize = (os: string = Platform.OS, ratio: number = PixelRatio.get()) =>
+  os === "ios" ? PICTURE_PX / ratio : PICTURE_PX;
+
 /** Captures the picture at 1080 px and opens the phone's share sheet. False if the phone can't share. */
 export async function sharePicture(view: PictureHandle, dialogTitle: string): Promise<boolean> {
   if (!(await Sharing.isAvailableAsync())) return false;
-  const pixels = 1080 / PixelRatio.get();
-  const uri = await captureRef(view, { result: "tmpfile", format: "png", quality: 1, width: pixels, height: pixels });
+  const side = captureSize();
+  const uri = await captureRef(view, { result: "tmpfile", format: "png", quality: 1, width: side, height: side });
   await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle, UTI: "public.png" });
   return true;
 }

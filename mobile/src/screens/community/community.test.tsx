@@ -8,6 +8,7 @@ import { captureRef } from "react-native-view-shot";
 import { Community } from "@/screens/community";
 import { Comments } from "@/screens/community/comments";
 import { EditPost } from "@/screens/community/edit-post";
+import { captureSize } from "@/screens/community/milestone-picture";
 import { ShareMilestone } from "@/screens/community/share";
 import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
 
@@ -383,6 +384,11 @@ describe("Share a milestone", () => {
     ]);
   });
 
+  it("asks for a 1080 px picture on each platform", () => {
+    expect(captureSize("android", 2.625)).toBe(1080);
+    expect(captureSize("ios", 3)).toBe(360);
+  });
+
   it("says so when the phone can't open its share menu", async () => {
     jest.mocked(Sharing.isAvailableAsync).mockResolvedValueOnce(false);
     fakeApi(routes());
@@ -407,6 +413,7 @@ describe("Edit a post", () => {
 
     const box = screen.getByLabelText("Update your milestone…");
     expect(box.props.value).toBe("30 days sober!");
+    expect(screen.getByRole("button", { name: "Update" })).toBeDisabled();
     await fireEvent.changeText(box, "30 days sober, and calmer");
     expect(screen.getByText("25/280")).toBeTruthy();
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
@@ -419,6 +426,7 @@ describe("Edit a post", () => {
     fakeApi(routes({ "PATCH /community/posts/p1": refused(422, "Please keep posts supportive.") }));
     await renderWithProviders(<EditPost />);
 
+    await fireEvent.changeText(screen.getByLabelText("Update your milestone…"), "30 days, no regrets");
     await fireEvent.press(screen.getByRole("button", { name: "Update" }));
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith("Content not allowed", "Please keep posts supportive."));
