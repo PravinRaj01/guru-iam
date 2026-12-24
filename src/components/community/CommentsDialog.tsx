@@ -24,6 +24,7 @@ import { errorMessage } from "@guru/shared/logic/errors";
 import { relativeTime } from "@guru/shared/logic/relativeTime";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { dateLocales, fill } from "@guru/shared/i18n";
+import { useCrisisPause } from "./CrisisPause";
 
 interface CommentsDialogProps {
   open: boolean;
@@ -38,6 +39,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
   const { toast } = useToast();
   const { t, language } = useLanguage();
   const queryClient = useQueryClient();
+  const crisis = useCrisisPause();
 
   // Polled while the dialog is open (replaces the realtime channel).
   const { data: comments = [], refetch } = useQuery({
@@ -53,14 +55,18 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
     queryClient.invalidateQueries({ queryKey: ["community-interactions"] });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim() || loading) return;
+    void send();
+  };
 
+  const send = async (crisisOk = false) => {
     setLoading(true);
     try {
-      // The server moderates the comment and refuses it with a 422.
-      await addComment(interactionId, newComment.trim());
+      // The server moderates the comment and refuses it with a 422, or holds
+      // it for the helplines with a 409 (#288).
+      await addComment(interactionId, newComment.trim(), crisisOk);
 
       setNewComment("");
       refresh();
@@ -69,6 +75,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
         description: t("community.comments.addedDesc"),
       });
     } catch (error) {
+      if (crisis.pause(error, () => void send(true))) return;
       const refused = error instanceof ApiError && error.status === 422;
       const unconfirmed = needsConfirmedEmail(error);
       toast({
@@ -172,6 +179,7 @@ const CommentsDialog = ({ open, onClose, interactionId, isAnonymous }: CommentsD
         <p className="text-xs text-muted-foreground text-right">
           {newComment.length}/500
         </p>
+        {crisis.dialog}
       </DialogContent>
     </Dialog>
   );
