@@ -10,7 +10,7 @@
 // spy on it the same way. One <DialogHost /> near the root shows them.
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useEffect, useState } from "react";
-import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, SlideInDown, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -134,6 +134,7 @@ function DialogCard({
 }) {
   const { colors } = useTheme();
   const { t } = useLanguage();
+  const { height } = useWindowDimensions();
   const deletes = shown.buttons.some((b) => b.style === "destructive");
   const toneName = shown.options.tone ?? (deletes ? "danger" : undefined);
   const tone = toneName ? TONES[toneName] : undefined;
@@ -159,9 +160,12 @@ function DialogCard({
           {shown.title}
         </AppText>
         {shown.message ? (
-          <AppText tone="muted" style={styles.centered}>
-            {shown.message}
-          </AppText>
+          // A long one (what Start over removes) scrolls, so the buttons stay on screen at any font size.
+          <ScrollView style={{ maxHeight: height * 0.4 }} contentContainerStyle={styles.message}>
+            <AppText tone="muted" style={styles.centered}>
+              {shown.message}
+            </AppText>
+          </ScrollView>
         ) : null}
         <View style={styles.buttons}>
           {list.map((button, i) => (
@@ -264,6 +268,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   centered: { textAlign: "center" },
+  message: { flexGrow: 0 },
   buttons: { gap: spacing.sm, marginTop: spacing.sm },
   bottom: { flex: 1, justifyContent: "flex-end" },
   sheet: {
