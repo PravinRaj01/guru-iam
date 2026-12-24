@@ -21,6 +21,7 @@ EXPECTED_TABLES = {
     "users", "refresh_tokens", "login_attempts", "user_ai_models",
     "health_connections", "coping_uses", "notifications", "google_accounts",
     "email_tokens", "push_devices", "push_tickets", "phone_health_links",
+    "community_reports", "community_blocks",
 }  # fmt: skip
 
 
