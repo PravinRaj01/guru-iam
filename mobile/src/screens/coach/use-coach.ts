@@ -9,6 +9,7 @@ import { listConversations, listMessages, type ChatMessage } from "@guru/shared/
 import { ApiError } from "@guru/shared/api/client";
 import type { TranslationKey } from "@guru/shared/i18n";
 
+import { isNetworkError } from "@/lib/problem";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
@@ -34,7 +35,8 @@ export function useSendToCoach() {
   const { t } = useLanguage();
 
   const friendly = (error: unknown): string => {
-    if (!(error instanceof ApiError)) return t("mobile.needsConnection");
+    if (!(error instanceof ApiError))
+      return t(isNetworkError(error) ? "mobile.needsConnection" : "auth.somethingWrong");
     if (error.status === 404) return t("mobile.coach.gone");
     if (error.status === 503) return t("mobile.coach.unavailable");
     return error.message || t("mobile.coach.unavailable"); // 429 carries the server's own words

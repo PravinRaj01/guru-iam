@@ -6,7 +6,6 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { ApiError } from "@guru/shared/api/client";
 import { createCheckIn } from "@guru/shared/api/recoveryService";
 import { fill, type TranslationKey } from "@guru/shared/i18n";
 import { moodFor } from "@guru/shared/logic/mood";
@@ -19,6 +18,7 @@ import { FormFrame } from "@/components/form-frame";
 import { Stepper } from "@/components/stepper";
 import { TextField } from "@/components/text-field";
 import { tapSaved } from "@/lib/haptics";
+import { isNetworkError } from "@/lib/problem";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -58,7 +58,7 @@ export function CheckIn() {
       if (router.canGoBack()) router.back();
       else router.replace("/");
     } catch (error) {
-      setProblem(error instanceof ApiError ? "auth.somethingWrong" : "mobile.needsConnection");
+      setProblem(isNetworkError(error) ? "mobile.needsConnection" : "auth.somethingWrong");
       setSaving(false);
     }
   };

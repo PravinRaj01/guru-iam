@@ -7,7 +7,6 @@ import { differenceInDays, differenceInSeconds } from "date-fns";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { ApiError } from "@guru/shared/api/client";
 import { createRelapse } from "@guru/shared/api/recoveryService";
 import { dateLocales, fill } from "@guru/shared/i18n";
 import { nextMilestone } from "@guru/shared/logic/milestones";
@@ -16,6 +15,7 @@ import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { ProgressBar } from "@/components/progress-bar";
 import { dialog } from "@/components/dialog";
+import { isNetworkError } from "@/lib/problem";
 import { PROFILE_KEY } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -69,7 +69,7 @@ export function Hero({ startDate }: { startDate: string }) {
     } catch (error) {
       dialog.alert(
         t("common.error"),
-        t(error instanceof ApiError ? "auth.somethingWrong" : "mobile.needsConnection"),
+        t(isNetworkError(error) ? "mobile.needsConnection" : "auth.somethingWrong"),
         undefined,
         { tone: "error" },
       );

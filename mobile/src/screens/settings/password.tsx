@@ -21,6 +21,7 @@ import { Stepper } from "@/components/stepper";
 import { TextField, type TextInputHandle } from "@/components/text-field";
 import { dialog } from "@/components/dialog";
 import { getGoogleIdToken, googleSignInAvailable } from "@/lib/google-sign-in";
+import { isNetworkError } from "@/lib/problem";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { spacing } from "@/theme";
@@ -28,7 +29,7 @@ import { spacing } from "@/theme";
 /** What went wrong, in the form's own words. */
 function problem(error: unknown, adding: boolean): TranslationKey {
   if (!(error instanceof ApiError)) {
-    if (error instanceof TypeError) return "auth.offline";
+    if (isNetworkError(error)) return "auth.offline";
     // Google itself refused on the phone (no Play Services, for example).
     return adding ? "auth.googleFailed" : "auth.somethingWrong";
   }
