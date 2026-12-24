@@ -16,11 +16,14 @@ export function useLevelUp() {
   const profile = useQuery({ queryKey: PROFILE_KEY, queryFn: getMyProfile });
   // The XP last looked at, so one level is celebrated once.
   const checked = useRef<number | null>(null);
+  // Only a profile read in this session: one saved on the phone may be from
+  // before a level the website already celebrated.
+  const fresh = profile.isFetchedAfterMount;
   const xp = profile.data?.xp;
   const level = profile.data?.level;
 
   useEffect(() => {
-    if (xp == null || level == null || checked.current === xp) return;
+    if (!fresh || xp == null || level == null || checked.current === xp) return;
     checked.current = xp;
     const reached = levelForXp(xp);
     if (reached <= level) return;
@@ -33,5 +36,5 @@ export function useLevelUp() {
         checked.current = null; // try again with the next look at the profile
       },
     );
-  }, [xp, level, queryClient]);
+  }, [fresh, xp, level, queryClient]);
 }

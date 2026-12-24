@@ -1,7 +1,7 @@
 // The Achievements page (the web's Achievements, #128): your level and XP with
 // the next achievement to aim for, then the catalogue grouped by what earns it.
 // Locked ones say what earns them and how close you are.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
@@ -63,12 +63,15 @@ export function Achievements() {
     year: "numeric",
   });
 
+  const queryClient = useQueryClient();
   const profile = useQuery({ queryKey: PROFILE_KEY, queryFn: getMyProfile });
   const achievementsQuery = useQuery({
     queryKey: ACHIEVEMENTS_KEY,
     queryFn: async () => {
-      // Days sober grows without any write, so award what's due first.
-      await evaluateAchievements().catch(() => undefined);
+      // Days sober grows without any write, so award what's due first. New
+      // awards add XP, which may be a new level.
+      const awarded = await evaluateAchievements().catch(() => []);
+      if (awarded.length > 0) void queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
       return listAchievements();
     },
   });

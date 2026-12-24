@@ -221,6 +221,19 @@ describe("Achievements page", () => {
   });
 });
 
+describe("awards on opening Achievements", () => {
+  it("refreshes the profile when something new was earned", async () => {
+    ask({ tab: "achievements" });
+    const api = fakeApi(routes({ "POST /achievements/evaluate": { body: ["a2"] } }));
+    await renderWithProviders(<Progress />);
+    await screen.findByText("1 of 3 earned");
+
+    const profileReads = () =>
+      api.mock.calls.filter(([u, init]) => String(u).endsWith("/profiles/me") && (init?.method ?? "GET") === "GET");
+    await waitFor(() => expect(profileReads().length).toBeGreaterThanOrEqual(2));
+  });
+});
+
 describe("level up", () => {
   it("saves the new level once and opens the moment", async () => {
     const saved: unknown[] = [];
