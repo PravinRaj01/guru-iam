@@ -1173,6 +1173,10 @@ export const en = {
   "chatbot.qa.journalInsightsMsg": "What patterns do you see in my recent journal entries?",
   "chatbot.qa.setGoalMsg": "Help me create a meaningful recovery goal based on my progress",
   "chatbot.qa.strugglingMsg": "I'm having a difficult moment right now. Can you suggest some coping strategies?",
+  // Buttons under a coach reply, opening what it made (#270)
+  "chatbot.open.journal": "Open journal",
+  "chatbot.open.goals": "Open goals",
+  "chatbot.open.progress": "See your progress",
 
   // Sobriety Counter
   "sobriety.title": "Days Sober",

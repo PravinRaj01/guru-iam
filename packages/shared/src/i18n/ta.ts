@@ -1175,6 +1175,9 @@ export const ta: Record<TranslationKey, string> = {
   "chatbot.qa.journalInsightsMsg": "என் சமீபத்திய டைரி பதிவுகளில் என்ன வடிவங்கள் தெரிகின்றன?",
   "chatbot.qa.setGoalMsg": "என் முன்னேற்றத்தின் அடிப்படையில் அர்த்தமுள்ள மீட்பு இலக்கை உருவாக்க உதவுங்கள்",
   "chatbot.qa.strugglingMsg": "நான் இப்போது கடினமான தருணத்தில் இருக்கிறேன். சமாளிப்பு உத்திகள் பரிந்துரைக்க முடியுமா?",
+  "chatbot.open.journal": "டைரியைத் திற",
+  "chatbot.open.goals": "இலக்குகளைத் திற",
+  "chatbot.open.progress": "உங்கள் முன்னேற்றத்தைப் பாருங்கள்",
 
   // Sobriety Counter
   "sobriety.title": "சுத்தமான நாட்கள்",

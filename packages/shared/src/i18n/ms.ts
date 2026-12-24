@@ -1175,6 +1175,9 @@ export const ms: Record<TranslationKey, string> = {
   "chatbot.qa.journalInsightsMsg": "Apa corak yang anda nampak dalam entri jurnal saya?",
   "chatbot.qa.setGoalMsg": "Bantu saya cipta matlamat pemulihan bermakna berdasarkan kemajuan saya",
   "chatbot.qa.strugglingMsg": "Saya menghadapi saat sukar sekarang. Boleh cadangkan strategi daya tindak?",
+  "chatbot.open.journal": "Buka jurnal",
+  "chatbot.open.goals": "Buka matlamat",
+  "chatbot.open.progress": "Lihat kemajuan anda",
 
   // Sobriety Counter
   "sobriety.title": "Hari Bersih",
