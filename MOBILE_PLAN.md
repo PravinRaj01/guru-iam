@@ -250,6 +250,7 @@ Confirm-email and reset-password emails link to `APP_URL/confirm-email?token=…
 - iOS Universal Links (Part M13): `public/.well-known/apple-app-site-association`.
 - Both served from `guru-iam.vercel.app` by the web project. No API change.
 - Without the app, the same links keep opening the web pages.
+- **Built (#252, App Links):** `confirm-email` and `reset-password` routes sit outside the signed-in and signed-out guards, read `?token=` and call the same endpoints as the web pages. `app.json` has one `autoVerify` intent filter for both paths. `assetlinks.json` lists the EAS signing key's SHA-256; the Play app-signing key's fingerprint is added in M12, once Play holds that key. Android verifies the links only on a build that includes the intent filter, so the next development build is the first to open them.
 
 ### B4. Health data from the phone (Part M10)
 

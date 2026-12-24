@@ -1,6 +1,6 @@
 // Ask for a reset link. The answer is the same whether or not the address has
-// an account. The link opens the website for now; opening it in the app is
-// Part M11.
+// an account. On a phone with Guru, the link opens the app's reset-password
+// screen (App Links, #252); otherwise the website.
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -48,12 +48,15 @@ export function ForgotPassword() {
     }
   };
 
+  // Opened from an emailed link there may be nothing to go back to.
+  const backToSignIn = () => (router.canGoBack() ? router.back() : router.replace("/sign-in"));
+
   if (sentTo) {
     return (
       <FormFrame>
         <Card title={t("reset.sentTitle")} hint={fill(t("reset.sentHint"), { email: sentTo })}>
           <View style={styles.fields}>
-            <Button label={t("reset.backToSignIn")} onPress={() => router.back()} />
+            <Button label={t("reset.backToSignIn")} onPress={backToSignIn} />
             <Button label={t("reset.tryAgain")} variant="outline" onPress={() => setSentTo(null)} />
           </View>
         </Card>

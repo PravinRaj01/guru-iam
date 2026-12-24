@@ -6,34 +6,27 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { PASSWORD_MIN, STRENGTH, passwordStrength } from "@guru/shared/logic/passwordStrength";
+import { PASSWORD_MIN } from "@guru/shared/logic/passwordStrength";
 
 import { AppText } from "@/components/app-text";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { FormAlert } from "@/components/form-alert";
+import { PasswordStrength } from "@/components/password-strength";
 import { TextField, type TextInputHandle } from "@/components/text-field";
 import { authProblem, emailError, type AuthProblem } from "@/lib/auth-errors";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
-import { useTheme } from "@/providers/theme-provider";
-import { spacing, type Palette } from "@/theme";
+import { spacing } from "@/theme";
 
 import { FormFrame } from "@/components/form-frame";
 import { GoogleSignIn } from "./google-sign-in";
 import { LegalNote } from "./legal-note";
 
-const STRENGTH_TONE: Record<keyof typeof STRENGTH, keyof Palette> = {
-  weak: "destructive",
-  medium: "warning-strong",
-  strong: "success",
-};
-
 type Errors = { email?: string; password?: string; confirm?: string };
 
 export function SignUp() {
   const { t, language } = useLanguage();
-  const { colors } = useTheme();
   const { signUp } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,8 +39,6 @@ export function SignUp() {
   const passwordRef = useRef<TextInputHandle>(null);
   const confirmRef = useRef<TextInputHandle>(null);
 
-  const strength = password ? passwordStrength(password) : null;
-
   const submit = async () => {
     const clean = email.trim();
     setEmail(clean);
@@ -55,7 +46,11 @@ export function SignUp() {
     const emailKey = emailError(clean);
     const next: Errors = {
       email: emailKey ? t(emailKey) : undefined,
-      password: !password ? t("auth.passwordRequired") : password.length < PASSWORD_MIN ? t("auth.passwordShort") : undefined,
+      password: !password
+        ? t("auth.passwordRequired")
+        : password.length < PASSWORD_MIN
+          ? t("auth.passwordShort")
+          : undefined,
       confirm: password && confirm !== password ? t("auth.passwordMismatch") : undefined,
     };
     setErrors(next);
@@ -118,14 +113,7 @@ export function SignUp() {
               onSubmitEditing={() => confirmRef.current?.focus()}
               submitBehavior="submit"
             />
-            {strength ? (
-              <AppText variant="caption" tone="muted" accessibilityLiveRegion="polite">
-                {`${t("auth.passwordStrengthLabel")} `}
-                <AppText variant="caption" weight="600" style={{ color: colors[STRENGTH_TONE[strength]] }}>
-                  {t(STRENGTH[strength].label)}
-                </AppText>
-              </AppText>
-            ) : null}
+            <PasswordStrength password={password} />
           </View>
           <TextField
             ref={confirmRef}
@@ -142,7 +130,12 @@ export function SignUp() {
           {problem && "form" in problem ? (
             <FormAlert text={t(problem.form)}>
               {problem.offerSignIn ? (
-                <AppText tone="primary" weight="600" accessibilityRole="link" onPress={() => router.replace("/sign-in")}>
+                <AppText
+                  tone="primary"
+                  weight="600"
+                  accessibilityRole="link"
+                  onPress={() => router.replace("/sign-in")}
+                >
                   {t("auth.signInInstead")}
                 </AppText>
               ) : null}

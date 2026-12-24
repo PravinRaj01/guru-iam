@@ -1466,4 +1466,5 @@ export const ta: Record<TranslationKey, string> = {
   "mobile.health.manageOnWeb": "இணையதளத்தில் நிர்வகி",
   "mobile.health.emptyHint": "தூக்கம், இதயத் துடிப்பு, அடிகளை இங்கே பார்க்க Health Connect-ஐ இணையுங்கள்.",
   "mobile.health.openHealth": "உங்கள் ஆரோக்கியத் தரவை இணை",
+  "mobile.link.toSetup": "அமைப்பைத் தொடருங்கள்",
 };
