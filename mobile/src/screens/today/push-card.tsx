@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { FormAlert } from "@/components/form-alert";
+import { turnOnProblem } from "@/lib/push";
 import { useLanguage } from "@/providers/language-provider";
 import { usePush } from "@/providers/push-provider";
 import { spacing } from "@/theme";
@@ -16,7 +17,7 @@ export function PushCard() {
   const { t } = useLanguage();
   const push = usePush();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ReturnType<typeof turnOnProblem> | null>(null);
 
   const askable = push.permission === "undetermined" || push.permission === "denied";
   // Stays while busy or after a failure: allowed by the phone, but not saved yet.
@@ -24,11 +25,11 @@ export function PushCard() {
 
   const turnOn = async () => {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await push.turnOn();
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(turnOnProblem(error));
     } finally {
       setBusy(false);
     }
@@ -36,7 +37,7 @@ export function PushCard() {
 
   return (
     <Card title={t("mobile.push.title")} hint={t("mobile.push.reason")}>
-      {failed ? <FormAlert text={t("mobile.push.failed")} /> : null}
+      {failed ? <FormAlert text={t(failed)} /> : null}
       <View style={styles.actions}>
         <Button label={t("mobile.push.turnOn")} loading={busy} onPress={() => void turnOn()} style={styles.grow} />
         <Button label={t("mobile.push.notNow")} variant="ghost" disabled={busy} onPress={() => void push.notNow()} />

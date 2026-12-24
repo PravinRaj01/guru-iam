@@ -10,6 +10,7 @@ import { fakeApi, profile, Providers, renderWithProviders, saveSession } from "@
 
 type State = {
   permission: object;
+  token: string | null;
   answer: object;
   lastResponse: unknown;
   tapped: ((response: unknown) => void)[];
@@ -103,6 +104,19 @@ describe("the card on Today", () => {
       await screen.findByText("Couldn't turn on notifications. Check your connection and try again."),
     ).toBeTruthy();
   });
+
+  it("blames the phone, not the connection, when the phone gets no push token", async () => {
+    notifications().token = null;
+    const api = signedIn();
+    await renderWithProviders(<PushCard />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Turn on notifications" }));
+
+    expect(
+      await screen.findByText("This phone couldn't get a notification address from Google. Try again later."),
+    ).toBeTruthy();
+    expect(registered(api)).toBe(false);
+  });
 });
 
 describe("Settings → Push notifications", () => {
@@ -114,6 +128,35 @@ describe("Settings → Push notifications", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "Send a test notification" }));
 
     expect(await screen.findByText("Sent. It should arrive in a few seconds.")).toBeTruthy();
+  });
+
+  it("isn't on while the phone allows them but isn't connected, and connects on request", async () => {
+    notifications().permission = GRANTED;
+    notifications().token = null;
+    const api = signedIn();
+    await renderWithProviders(<PushSettings />);
+
+    expect(await screen.findByText("Allowed on this phone, but not connected to Guru yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send a test notification" })).toBeNull();
+
+    notifications().token = TOKEN;
+    await fireEvent.press(screen.getByRole("button", { name: "Connect this phone" }));
+
+    expect(await screen.findByText(/On for this phone/)).toBeTruthy();
+    expect(registered(api)).toBe(true);
+    expect(screen.getByRole("button", { name: "Send a test notification" })).toBeTruthy();
+  });
+
+  it("says to connect the phone when the API has no phone to test", async () => {
+    notifications().permission = GRANTED;
+    signedIn({ "POST /push/test": { status: 404, body: { detail: "Turn on notifications first." } } });
+    await renderWithProviders(<PushSettings />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Send a test notification" }));
+
+    expect(
+      await screen.findByText("This phone isn't connected to Guru. Connect it, then send the test again."),
+    ).toBeTruthy();
   });
 
   it("points to the phone's settings when the phone blocks them", async () => {

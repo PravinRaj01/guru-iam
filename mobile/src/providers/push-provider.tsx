@@ -27,6 +27,8 @@ interface PushValue {
   permission: PushPermission | null;
   /** Whether Today's card was answered, on this phone. */
   asked: boolean | null;
+  /** Whether this phone's token is saved with the API, so pushes can reach it. null while checking. */
+  connected: boolean | null;
   /** Asks (when the phone still can), then saves this phone's token. Throws if saving fails. */
   turnOn: () => Promise<PushPermission>;
   notNow: () => Promise<void>;
@@ -41,6 +43,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
   const signedIn = status === "signedIn";
   const [permission, setPermission] = useState<PushPermission | null>(null);
   const [asked, setAsked] = useState<boolean | null>(null);
+  const [connected, setConnected] = useState<boolean | null>(null);
 
   // Channels first: Android drops a push for a channel the phone doesn't have.
   useEffect(() => {
@@ -57,7 +60,15 @@ export function PushProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       setPermission(now);
       setAsked(answered);
-      if (now === "granted") await registerThisPhone().catch(() => undefined);
+      if (now !== "granted") {
+        setConnected(false);
+        return;
+      }
+      const saved = await registerThisPhone().then(
+        () => true,
+        () => false,
+      );
+      if (active) setConnected(saved);
     };
     void check().catch(() => undefined);
     const listener = AppState.addEventListener("change", (state) => {
@@ -96,7 +107,17 @@ export function PushProvider({ children }: { children: ReactNode }) {
     const next = current === "granted" || current === "blocked" ? current : await askPermission();
     setPermission(next);
     setAsked(true);
-    if (next === "granted") await registerThisPhone();
+    if (next !== "granted") {
+      setConnected(false);
+      return next;
+    }
+    try {
+      await registerThisPhone();
+    } catch (error) {
+      setConnected(false);
+      throw error;
+    }
+    setConnected(true);
     return next;
   }, []);
 
@@ -105,7 +126,10 @@ export function PushProvider({ children }: { children: ReactNode }) {
     setAsked(true);
   }, []);
 
-  const value = useMemo(() => ({ permission, asked, turnOn, notNow }), [permission, asked, turnOn, notNow]);
+  const value = useMemo(
+    () => ({ permission, asked, connected, turnOn, notNow }),
+    [permission, asked, connected, turnOn, notNow],
+  );
   return <PushContext.Provider value={value}>{children}</PushContext.Provider>;
 }
 

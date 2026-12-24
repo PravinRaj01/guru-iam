@@ -82,14 +82,35 @@ export async function markAsked(): Promise<void> {
 }
 
 /**
+ * The phone got no push token: on Android, a build without its Firebase file,
+ * or Google's service not answering. Not the member's connection to Guru.
+ */
+export class PushTokenError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : "No push token");
+    this.name = "PushTokenError";
+  }
+}
+
+/** What to tell the member when turning on failed: the phone, or the connection to Guru. */
+export function turnOnProblem(error: unknown): "mobile.push.tokenFailed" | "mobile.push.failed" {
+  return error instanceof PushTokenError ? "mobile.push.tokenFailed" : "mobile.push.failed";
+}
+
+/**
  * Gets this phone's token and saves it with the API (again on every start, so
- * it stays fresh). Only once permission is granted; throws if the token or
- * the API can't be reached.
+ * it stays fresh). Only once permission is granted. Throws PushTokenError when
+ * the phone gets no token, or the API's error when saving fails.
  */
 export async function registerThisPhone(): Promise<string | null> {
   if ((await getPermission()) !== "granted") return null;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
+  let token: string;
+  try {
+    ({ data: token } = await Notifications.getExpoPushTokenAsync({ projectId }));
+  } catch (error) {
+    throw new PushTokenError(error);
+  }
   await registerPushDevice(token, Platform.OS === "ios" ? "ios" : "android");
   await AsyncStorage.setItem(TOKEN_KEY, token);
   return token;

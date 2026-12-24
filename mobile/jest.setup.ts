@@ -188,7 +188,8 @@ jest.mock("expo-notifications", () => {
   const fresh = () => ({
     permission: { granted: false, status: "undetermined", canAskAgain: true },
     answer: { granted: true, status: "granted", canAskAgain: true },
-    token: "ExponentPushToken[test-phone-token]",
+    // null: the phone gets no token (an Android build without its Firebase file).
+    token: "ExponentPushToken[test-phone-token]" as string | null,
     lastResponse: null as unknown,
     tapped: [] as unknown[],
     arrived: [] as unknown[],
@@ -209,7 +210,10 @@ jest.mock("expo-notifications", () => {
       state.permission = state.answer;
       return state.answer;
     }),
-    getExpoPushTokenAsync: jest.fn(async () => ({ type: "expo", data: state.token })),
+    getExpoPushTokenAsync: jest.fn(async () => {
+      if (state.token === null) throw new Error("Default FirebaseApp is not initialized in this process");
+      return { type: "expo", data: state.token };
+    }),
     getLastNotificationResponse: jest.fn(() => state.lastResponse),
     clearLastNotificationResponse: jest.fn(() => {
       state.lastResponse = null;
