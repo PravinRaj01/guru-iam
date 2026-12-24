@@ -323,6 +323,7 @@ app/
 - **Sections with several pages** show them as top tabs under the header.
 - **Built (#238, Recovery):** one screen, `(tabs)/recovery`, with a check-in card and a segmented bar for Journal, Goals and Coping, picked by `?tab=`. `appRoute` sends `/journal`, `/goals` and `/coping` there, and Today's plan opens Goals and Coping in the app. Left on the website for now: the journal's trigger check and tone insights, AI goal suggestions, sharing a finished goal (M7) and AI coping strategies. Meditations are read by the phone's text-to-speech and can't pause on Android, so they play or stop.
 - **Built (#240, Coach):** `(tabs)/coach` with two sheets: `chats` (the conversations) and `crisis-help`, both form sheets so the chat stays behind them. `appRoute` sends `/ai-agent?conversation=X` to that chat. The first message makes the conversation, as on the web. Voice input follows the AI model setting: shared AI sends audio to Groq, an own model uses its transcription model, and the microphone is off when it has none. Left on the website for now: the tool chips under a reply, the floating chat head, and choosing or setting up an AI model.
+- **Built (#242, Progress):** `(tabs)/progress` with a segmented bar for Progress and Achievements, picked by `?tab=`; `appRoute` sends `/progress` and `/achievements` there, and `/wearables` to the section until M10. The month calendar shows a tapped day under the grid instead of a dialog. The level-up moment is a full-screen route (`level-up`) opened from the tabs layout, so it shows wherever XP is earned; the web's dialog now uses the same shared words and level maths. Left on the website for now: Health (M10).
 - **Coach:** one tab, not a floating chat head. A floating head fights native gestures, and the coach is one of the 5 sections already.
 - **Sheets:** `@gorhom/bottom-sheet` for comments, conversations, the share-milestone composer and confirmations, with swipe to close.
 - **Android back button:** closes a sheet first, then goes back a screen, then leaves the app from a tab root.
@@ -390,7 +391,7 @@ The app follows `DESIGN_PLAN.md` (sections, tokens, the big sober-days hero, mix
 | Styling | a token `StyleSheet` theme (`mobile/src/theme.ts`; §2) | the same tokens as the web without a second Tailwind version |
 | Animation | `react-native-reanimated`, `react-native-gesture-handler` | breathing, sheets, level-up |
 | Sheets | `@gorhom/bottom-sheet` | swipe to close, snap points, keyboard handling |
-| Charts | `victory-native` (Skia) or `react-native-gifted-charts`, picked in M6 | the web's mood/urge/sleep/HR/steps small multiples, following the dataviz rules |
+| Charts | `react-native-svg` with a small chart component of our own (picked in M6, #242) | the web's mood/urge/sleep/HR/steps small multiples, following the dataviz rules; Skia added several MB and both kits fought one-series-one-axis-with-gaps |
 | Icons | `expo-symbols` | the names the native tab bar takes, used everywhere for one look (§2) |
 | Session | `expo-secure-store` | the Keystore or Keychain, not plain storage |
 | Google sign-in | `react-native-nitro-google-signin` (picked in #226) | Android Credential Manager, which Google now recommends, without a paid tier. Expo's guide also lists `@react-native-google-signin/google-signin`. |
