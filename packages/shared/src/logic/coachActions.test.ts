@@ -22,6 +22,11 @@ describe("coachDestinations", () => {
     expect(coachDestinations({ pages: ["check_in", "settings", 3] })).toEqual(["check_in"]);
   });
 
+  it("opens the reminder settings after the coach set the reminder, or couldn't (#286)", () => {
+    expect(coachDestinations({ done_tools: ["schedule_reminder"] })).toEqual(["reminders"]);
+    expect(coachDestinations({ pages: ["reminders"] })).toEqual(["reminders"]);
+  });
+
   it("gives older replies, and odd metadata, no buttons", () => {
     expect(coachDestinations({ tools_used: ["create_goal"] })).toEqual([]);
     expect(coachDestinations(null)).toEqual([]);

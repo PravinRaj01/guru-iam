@@ -1182,6 +1182,7 @@ export const ms: Record<TranslationKey, string> = {
   "chatbot.open.achievements": "Lihat pencapaian",
   "chatbot.open.health": "Lihat data kesihatan anda",
   "chatbot.open.community": "Buka komuniti",
+  "chatbot.open.reminders": "Tetapan peringatan",
 
   // Sobriety Counter
   "sobriety.title": "Hari Bersih",
