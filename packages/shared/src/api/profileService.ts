@@ -14,6 +14,8 @@ export interface Profile {
   onboarding_completed: boolean | null;
   xp: number | null;
   level: number | null;
+  /** The last level a client showed the level-up moment for (#244). */
+  level_celebrated: number;
   points: number | null;
   current_streak: number | null;
   longest_streak: number | null;
@@ -48,7 +50,8 @@ export interface NotificationPreferences {
   discreet_notifications?: boolean;
 }
 
-// XP, streaks and last_check_in are earned through POST /check-ins only (#35).
+// XP, streaks and last_check_in are earned through POST /check-ins only (#35),
+// and the server raises the level with the XP (#244).
 export type ProfileUpdate = Partial<
   Omit<
     Profile,
@@ -56,6 +59,8 @@ export type ProfileUpdate = Partial<
     | "created_at"
     | "updated_at"
     | "xp"
+    | "level"
+    | "level_celebrated"
     | "current_streak"
     | "longest_streak"
     | "last_check_in"
@@ -67,6 +72,20 @@ export const getMyProfile = (): Promise<Profile> => apiClient.get<Profile>("/pro
 /** Changes only the fields given; returns the updated profile. */
 export const updateMyProfile = (changes: ProfileUpdate): Promise<Profile> =>
   apiClient.patch<Profile>("/profiles/me", changes);
+
+/** The answer to claiming the level-up moment. */
+export interface LevelUp {
+  /** True only for the first client to ask after a new level. */
+  celebrate: boolean;
+  from_level: number;
+  to_level: number;
+}
+
+/**
+ * Claims the level-up moment for the newest level (#244). When the web and
+ * the app ask at once, only one gets `celebrate: true`, so it shows once.
+ */
+export const claimLevelUp = (): Promise<LevelUp> => apiClient.post<LevelUp>("/profiles/me/level-up");
 
 /** Deletes everything the user recorded and sends them back to onboarding. */
 export const resetMyData = (): Promise<Profile> => apiClient.post<Profile>("/profiles/me/reset");

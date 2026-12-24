@@ -14,8 +14,7 @@ const catalogue = [
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "user-a" } }) }));
 vi.mock("@guru/shared/api/profileService", () => ({
   // Level 2 starts at 200 XP and the step to level 3 is 300.
-  getMyProfile: async () => ({ id: "user-a", xp: 260, level: 2 }),
-  updateMyProfile: async () => ({}),
+  getMyProfile: async () => ({ id: "user-a", xp: 260, level: 2, level_celebrated: 2 }),
 }));
 vi.mock("@guru/shared/api/goalsService", () => ({
   evaluateAchievements: async () => [],
