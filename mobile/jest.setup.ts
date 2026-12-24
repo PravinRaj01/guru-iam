@@ -35,6 +35,7 @@ jest.mock("expo-router", () => ({
     dismissTo: jest.fn(),
   },
   useLocalSearchParams: jest.fn(() => ({})),
+  useIsFocused: jest.fn(() => true),
 }));
 jest.mock("expo-router/react-navigation", () => ({
   ...jest.requireActual("expo-router/react-navigation"),
@@ -57,6 +58,13 @@ jest.mock("expo-haptics", () => ({
 
 // Keeping the screen on: tests check it was asked for while a guide runs.
 jest.mock("expo-keep-awake", () => ({ useKeepAwake: jest.fn() }));
+
+// The milestone picture: capturing gives a file, and the share sheet opens.
+jest.mock("react-native-view-shot", () => ({ captureRef: jest.fn(async () => "file:///tmp/milestone.png") }));
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => {}),
+}));
 
 // Speech: spoken text is kept on __spoken; a test ends it with __finish().
 jest.mock("expo-speech", () => {
