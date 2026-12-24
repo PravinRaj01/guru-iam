@@ -149,6 +149,13 @@ jest.mock("expo-audio", () => {
   };
 });
 
+// The saved recording: its bytes are always these three.
+jest.mock("expo-file-system", () => ({
+  File: class {
+    bytes = async () => new Uint8Array([1, 2, 3]);
+  },
+}));
+
 beforeEach(() => {
   (jest.requireMock("expo-audio") as { __reset: () => void }).__reset();
   (jest.requireMock("expo-speech") as { __spoken: unknown[] }).__spoken.splice(0);

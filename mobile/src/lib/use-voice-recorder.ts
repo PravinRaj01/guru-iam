@@ -10,6 +10,7 @@ import {
   useAudioRecorderState,
   type RecordingOptions,
 } from "expo-audio";
+import { File } from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
 
 import { transcribeFile } from "@guru/shared/api/aiService";
@@ -55,7 +56,8 @@ export function useVoiceRecorder(onText: (text: string) => void) {
     }
     setPhase("sending");
     try {
-      const { text } = await transcribeFile({ uri, name: "voice.m4a", type: "audio/mp4" });
+      const recording = new File(uri);
+      const { text } = await transcribeFile({ name: "voice.m4a", type: "audio/mp4", bytes: () => recording.bytes() });
       if (text.trim()) onText(text.trim());
       else setProblem(t("mobile.voice.empty"));
     } catch (error) {
