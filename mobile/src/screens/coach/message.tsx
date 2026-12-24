@@ -21,6 +21,10 @@ const DESTINATION_ROUTES: Record<CoachDestination, Href> = {
   goals: recoveryTab("goals"),
   coping: recoveryTab("coping"),
   progress: progressTab("progress"),
+  check_in: "/check-in",
+  achievements: progressTab("achievements"),
+  health: progressTab("health"),
+  community: "/community",
 };
 
 export function Message({ message }: { message: ChatMessage }) {

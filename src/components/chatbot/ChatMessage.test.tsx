@@ -17,6 +17,15 @@ describe("ChatMessage", () => {
     expect(screen.getByRole("link", { name: "Open goals" })).toHaveAttribute("href", "/goals");
   });
 
+  it("links to the pages the coach chose to show (#280)", () => {
+    renderWithApp(
+      <ChatMessage role="assistant" content="Here you go." metadata={{ done_tools: [], pages: ["coping", "health"] }} />,
+    );
+
+    expect(screen.getByRole("link", { name: "Open coping tools" })).toHaveAttribute("href", "/coping");
+    expect(screen.getByRole("link", { name: "See your health data" })).toHaveAttribute("href", "/wearables");
+  });
+
   it("shows no buttons when nothing was made, or for the member's own message", () => {
     renderWithApp(
       <>

@@ -106,6 +106,23 @@ describe("Coach", () => {
     expect(router.push).toHaveBeenCalledWith({ pathname: "/recovery", params: { tab: "goals" } });
   });
 
+  it("opens the pages the coach chose to show (#280)", async () => {
+    const shown = message("m6", "assistant", "Here you go.", "c2", {
+      done_tools: [],
+      pages: ["check_in", "community"],
+    });
+    ask({ conversation: "c2" });
+    fakeApi(
+      routes({ "GET /conversations/c2/messages": { body: [message("m5", "user", "Take me there", "c2"), shown] } }),
+    );
+    await renderWithProviders(<Coach />);
+
+    await fireEvent.press(await screen.findByRole("link", { name: "Do a check-in" }));
+    expect(router.push).toHaveBeenCalledWith("/check-in");
+    await fireEvent.press(screen.getByRole("link", { name: "Open community" }));
+    expect(router.push).toHaveBeenCalledWith("/community");
+  });
+
   it("carries on as a new chat when the open one was deleted", async () => {
     ask({ conversation: "c2" });
     fakeApi(routes({ "GET /conversations/c2/messages": { status: 404, body: { detail: "Conversation not found" } } }));
