@@ -26,8 +26,9 @@ class BiometricLogRead(BaseModel):
 
 
 class BiometricLogCreate(BaseModel):
-    """A reading the user types in. Device readings are written by the
-    wearable sync on the server (#10), so `source` can only be "manual"."""
+    """A reading the user types in. Device readings come through the
+    wearable sync (#10) or the phone routes (#249), so `source` can only be
+    "manual" here."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -84,6 +85,57 @@ class GoogleCallback(BaseModel):
 
     code: str = Field(min_length=1, max_length=2048)
     state: str = Field(min_length=1, max_length=2048)
+
+
+PhonePlatform = Literal["health_connect", "healthkit"]
+
+
+class PhoneHealthRead(BaseModel):
+    """The member's Health Connect or HealthKit link on the server. The phone
+    itself knows whether the permissions are still granted."""
+
+    connected: bool
+    connected_at: datetime | None = None
+    last_synced_at: datetime | None = None
+    # When the member agreed that the shared AI models may receive these
+    # readings (#106). Null: they reach the AI only through the member's own model.
+    ai_consent_at: datetime | None = None
+    ai_uses_readings: bool = False
+
+
+class PhoneConnect(BaseModel):
+    """Connects, or changes the AI choice of a link that exists. A new link
+    needs `ai_consent` or the member's own model, as Google Health does."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ai_consent: bool = False
+
+
+class PhoneDay(BaseModel):
+    """One day's summary as the phone read it. `day` is the member's local
+    day; a reading the phone had nothing for stays out."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    day: date
+    heart_rate: int | None = Field(default=None, ge=20, le=250)
+    hrv: int | None = Field(default=None, ge=0, le=500)
+    steps: int | None = Field(default=None, ge=0, le=200_000)
+    sleep_hours: float | None = Field(default=None, ge=0, le=24)
+
+
+class PhoneDays(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[PhoneDay] = Field(min_length=1, max_length=14)
+
+
+class PhoneSyncRead(BaseModel):
+    """The rows the sync wrote or updated, one per day that had readings."""
+
+    saved: list[BiometricLogRead]
+    last_synced_at: datetime
 
 
 class SyncRead(BaseModel):

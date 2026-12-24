@@ -47,27 +47,37 @@ export async function phoneHasLock(): Promise<boolean> {
   }
 }
 
-let checking = false;
+let inSheet = 0;
 /**
- * True while the phone is asking who it is. Android's PIN screen is its own
- * activity, so the app goes to the background meanwhile: that isn't leaving.
+ * True while Guru has opened one of the phone's own sheets: the PIN screen,
+ * Health Connect's permissions. On Android each is its own activity, so the
+ * app goes to the background meanwhile: that isn't leaving.
  */
-export const isCheckingOwner = () => checking;
+export const inSystemSheet = () => inSheet > 0;
+
+/** Runs `work`, which opens a system sheet, without that counting as leaving Guru. */
+export async function withSystemSheet<T>(work: () => Promise<T>): Promise<T> {
+  inSheet += 1;
+  try {
+    return await work();
+  } finally {
+    inSheet -= 1;
+  }
+}
 
 /** Asks for the fingerprint, face or the phone's PIN. True once it's them. */
 export async function confirmOwner(promptMessage: string, cancelLabel: string): Promise<boolean> {
-  checking = true;
   try {
-    const result = await LocalAuthentication.authenticateAsync({
-      promptMessage,
-      cancelLabel,
-      disableDeviceFallback: false,
-    });
+    const result = await withSystemSheet(() =>
+      LocalAuthentication.authenticateAsync({
+        promptMessage,
+        cancelLabel,
+        disableDeviceFallback: false,
+      }),
+    );
     return result.success;
   } catch {
     return false;
-  } finally {
-    checking = false;
   }
 }
 

@@ -81,6 +81,25 @@ jest.mock("expo-screen-capture", () => ({
   disableAppSwitcherProtectionAsync: jest.fn(async () => {}),
 }));
 
+// Health Connect (#249): installed, every read allowed, nothing recorded. Tests
+// that need readings set aggregateRecord and readRecords themselves.
+jest.mock("react-native-health-connect", () => {
+  const reads = ["Steps", "SleepSession", "RestingHeartRate", "HeartRateVariabilityRmssd"].map((recordType) => ({
+    accessType: "read",
+    recordType,
+  }));
+  return {
+    SdkAvailabilityStatus: { SDK_UNAVAILABLE: 1, SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2, SDK_AVAILABLE: 3 },
+    getSdkStatus: jest.fn(async () => 3),
+    initialize: jest.fn(async () => true),
+    getGrantedPermissions: jest.fn(async () => reads),
+    requestPermission: jest.fn(async () => reads),
+    aggregateRecord: jest.fn(async () => ({ dataOrigins: [], COUNT_TOTAL: 0, BPM_AVG: 0, BPM_MIN: 0, BPM_MAX: 0 })),
+    readRecords: jest.fn(async () => ({ records: [] })),
+    openHealthConnectSettings: jest.fn(),
+  };
+});
+
 // The milestone picture: capturing gives a file, and the share sheet opens.
 jest.mock("react-native-view-shot", () => ({ captureRef: jest.fn(async () => "file:///tmp/milestone.png") }));
 jest.mock("expo-sharing", () => ({

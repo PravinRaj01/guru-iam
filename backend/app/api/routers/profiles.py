@@ -28,7 +28,7 @@ from app.models.recovery import (
     Supporter,
     Trigger,
 )
-from app.models.wearables import BiometricLog
+from app.models.wearables import BiometricLog, PhoneHealthLink
 from app.schemas.profile import NULLABLE_UPDATE_FIELDS, ProfileRead, ProfileUpdate
 from app.services.achievements import award_earned
 
@@ -65,6 +65,7 @@ RESET_MODELS = (
     Notification,
     OnlineMember,
     UserAIModel,  # the stored key goes too
+    PhoneHealthLink,  # and the AI choice made with it
 )
 
 

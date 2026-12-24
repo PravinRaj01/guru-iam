@@ -30,7 +30,6 @@ import { Segmented } from "@/components/segmented";
 import { ErrorState, LoadingState, OfflineNote } from "@/components/states";
 import { TrendChart, TrendTable } from "@/components/trend-chart";
 import { recoveryTab } from "@/lib/sections";
-import { openOnWeb } from "@/lib/web";
 import { useLanguage } from "@/providers/language-provider";
 import { useTheme } from "@/providers/theme-provider";
 import { radius, spacing } from "@/theme";
@@ -296,13 +295,12 @@ export function Overview() {
               {t("progress.healthEmpty")}
             </AppText>
             <AppText tone="muted" style={styles.center}>
-              {t("progress.healthEmptyHint")}
+              {t("mobile.health.emptyHint")}
             </AppText>
             <Button
               variant="outline"
-              label={t("progress.openWearables")}
-              accessibilityHint={t("mobile.opensWebsite")}
-              onPress={() => openOnWeb("/wearables")}
+              label={t("mobile.health.openHealth")}
+              onPress={() => router.setParams({ tab: "health" })}
             />
           </View>
         ) : healthTable ? (

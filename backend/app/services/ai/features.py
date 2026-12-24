@@ -18,7 +18,7 @@ from statistics import mean
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, true
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.goals import Goal
@@ -434,20 +434,20 @@ def biometrics_request(
 
 
 class ReadingsNotShared(Exception):
-    """The reading came from Google Health, and the user hasn't agreed that the
-    shared models may receive those (#106)."""
+    """The reading came from a device (Google Health, Health Connect or
+    HealthKit), and the user hasn't agreed that the shared models may receive
+    those (#106)."""
 
 
 async def biometrics_analysis(
     db: AsyncSession, user_id: uuid.UUID, log_id: uuid.UUID | None
 ) -> Outcome[dict[str, Any]] | None:
-    """None when the user has no such reading (or none at all). Google Health
+    """None when the user has no such reading (or none at all). Device
     readings count only when the AI may use them (app/services/health_sharing.py);
     ReadingsNotShared when those are all the user has asked about."""
-    allowed = await health_sharing.ai_may_use_google(db, user_id)
-    shared = (
-        true() if allowed else BiometricLog.source.is_distinct_from(health_sharing.GOOGLE_SOURCE)
-    )
+    hidden = await health_sharing.hidden_sources(db, user_id)
+    allowed = not hidden
+    shared = health_sharing.shared_filter(hidden)
     query = select(BiometricLog).where(BiometricLog.user_id == user_id)
     if log_id is not None:
         query = query.where(BiometricLog.id == log_id)

@@ -87,5 +87,52 @@ export const finishGoogleHealthConnect = (code: string, state: string): Promise<
 export const syncGoogleHealth = (): Promise<HealthSync> => apiClient.post<HealthSync>("/wearables/sync");
 
 /** Unlinks Google Health; readings already synced stay. */
-export const disconnectGoogleHealth = (): Promise<void> =>
-  apiClient.delete<void>("/wearables/connection");
+export const disconnectGoogleHealth = (): Promise<void> => apiClient.delete<void>("/wearables/connection");
+
+// --- Health Connect and HealthKit, from the app (#249) --------------------
+
+/** The phone's health app; also the `source` of the readings it sends. */
+export type PhonePlatform = "health_connect" | "healthkit";
+
+export interface PhoneHealthLink {
+  connected: boolean;
+  connected_at: string | null;
+  last_synced_at: string | null;
+  /** When the member agreed that the shared AI models may receive these readings (#106). */
+  ai_consent_at: string | null;
+  /** Whether the AI uses them now: after that agreement, or through the member's own model. */
+  ai_uses_readings: boolean;
+}
+
+/** One day's summary as the phone read it; `day` is the local day (YYYY-MM-DD). */
+export interface PhoneDay {
+  day: string;
+  heart_rate?: number | null;
+  hrv?: number | null;
+  steps?: number | null;
+  sleep_hours?: number | null;
+}
+
+export interface PhoneSync {
+  /** One row per day that had readings, oldest first. */
+  saved: BiometricLog[];
+  last_synced_at: string;
+}
+
+export const getPhoneHealth = (platform: PhonePlatform): Promise<PhoneHealthLink> =>
+  apiClient.get<PhoneHealthLink>(`/wearables/phone/${platform}`);
+
+/**
+ * Connects the phone's health app, or changes the AI choice of a link that
+ * exists. A new link needs `aiConsent` unless the member uses their own model.
+ */
+export const connectPhoneHealth = (platform: PhonePlatform, aiConsent: boolean): Promise<PhoneHealthLink> =>
+  apiClient.put<PhoneHealthLink>(`/wearables/phone/${platform}`, { ai_consent: aiConsent });
+
+/** Saves up to 14 day summaries; a day sent again updates its row. */
+export const savePhoneDays = (platform: PhonePlatform, days: PhoneDay[]): Promise<PhoneSync> =>
+  apiClient.post<PhoneSync>(`/wearables/phone/${platform}/days`, { days });
+
+/** Stops the sync on the server; readings already saved stay. */
+export const disconnectPhoneHealth = (platform: PhonePlatform): Promise<void> =>
+  apiClient.delete<void>(`/wearables/phone/${platform}`);

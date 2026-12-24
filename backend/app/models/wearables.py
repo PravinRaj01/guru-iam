@@ -1,5 +1,6 @@
 """Biometric readings. Written by the wearable sync (Google Health API from
-Part 8, MIGRATION_PLAN.md §8a); Fitbit wrote them before its API shut down.
+Part 8, MIGRATION_PLAN.md §8a) and by the app's Health Connect or HealthKit
+sync (#249); Fitbit wrote them before its API shut down.
 
 `fitbit_tokens` is not part of the baseline: its tokens are dead. Part 8
 replaces it with `health_connections` (migration 0006).
@@ -67,6 +68,33 @@ class HealthConnection(Base):
         ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
     )
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'::text"))
+    connected_at: Mapped[datetime] = created_at_required()
+    last_synced_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    ai_consent_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
+    updated_at: Mapped[datetime] = updated_at_required()
+
+
+PHONE_PLATFORMS = ("health_connect", "healthkit")
+
+
+class PhoneHealthLink(Base):
+    """A member's Health Connect (Android) or HealthKit (iOS) sync, one per
+    platform (#249). The phone reads the summaries and posts them; this row
+    holds when the member connected, the last sync and their AI choice, which
+    works as on `health_connections` (#106). The platform is also the
+    `source` of the readings it writes."""
+
+    __tablename__ = "phone_health_links"
+    __table_args__ = (
+        CheckConstraint(
+            "platform IN (" + ", ".join(f"'{p}'" for p in PHONE_PLATFORMS) + ")", name="platform"
+        ),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    platform: Mapped[str] = mapped_column(Text, primary_key=True)
     connected_at: Mapped[datetime] = created_at_required()
     last_synced_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
     ai_consent_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True))
