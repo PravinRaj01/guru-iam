@@ -18,7 +18,7 @@ const sections: LegalSection[] = [
           <li><strong>Community:</strong> posts, comments and reactions you share, and whether you're online right now.</li>
           <li><strong>Supporters:</strong> the name and email address of anyone you add as a supporter.</li>
           <li><strong>Notifications:</strong> your browser's push address, if you turn notifications on.</li>
-          <li><strong>Health data:</strong> daily readings from Google Health, only if you connect it (see section 4).</li>
+          <li><strong>Health data:</strong> daily readings from Google Health or, in the Android app, Health Connect, only if you connect them (see section 4).</li>
         </ul>
         <p>Voice notes are turned into text and the audio isn't kept. There are no ads and no advertising or tracking cookies; your sign-in is kept in your browser's local storage.</p>
       </>
@@ -66,11 +66,13 @@ const sections: LegalSection[] = [
     ),
   },
   {
-    id: "google-health",
-    title: "Google Health data",
+    id: "health-data",
+    title: "Health data",
     icon: HeartPulse,
     body: (
       <>
+        <p>Both health connections are optional, and you can use either, both or neither.</p>
+        <h3 className="pt-1 font-semibold text-foreground">Google Health</h3>
         <p>
           Connecting Google Health is optional. With your permission we read daily{" "}
           <strong>resting heart rate, heart rate variability, blood oxygen, steps and sleep</strong>{" "}
@@ -88,6 +90,19 @@ const sections: LegalSection[] = [
           <a href={USER_DATA_POLICY} target="_blank" rel="noreferrer">Google API Services User Data Policy</a>,
           including the Limited Use requirements.
         </p>
+        <h3 className="pt-1 font-semibold text-foreground">Health Connect (Android app)</h3>
+        <p>
+          With your permission, the Android app reads <strong>steps, sleep, resting heart rate and heart rate
+          variability</strong> from Health Connect, going back two weeks at most. It reads only while you use the
+          app, never in the background, and never writes anything to Health Connect. Guru saves one summary per day so
+          your Progress page can show your trends next to your check-ins, mood and urges.
+        </p>
+        <ul>
+          <li>Those readings are used only for features you see: your Progress page and history, the coach's answers, the insights you ask for and the supportive check above.</li>
+          <li>Readings reach an AI service only if you agree to it when you connect, or if you use your own AI model, as with Google Health above. Without either, the AI features leave them out.</li>
+          <li>Readings are sent to Guru over an encrypted connection and stored with your account. They're never sold, never used for ads, never shared with data brokers and never used for any other purpose.</li>
+          <li>Disconnect at any time on the Health page: the app stops reading and the AI agreement ends. Readings already saved stay in your history until you start over or delete your account. To remove Guru's access in Android itself, turn it off in Health Connect's settings.</li>
+        </ul>
       </>
     ),
   },
@@ -138,13 +153,13 @@ export default function Privacy() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="22 December 2026"
+      updated="24 December 2026"
       intro="What Guru stores, why, who can see it and how to delete it. Read the summary, or jump to a section below."
       summary={[
         "We store only what you enter or connect, to run the app for you.",
         "No ads, no selling data, no tracking cookies.",
         "AI features send the text they need to Groq, Google Gemini or SEA-LION.",
-        "Google Health is optional; its readings reach the AI only if you agree or use your own model.",
+        "Google Health and Health Connect are optional; their readings reach the AI only if you agree or use your own model.",
         "Delete your account in Settings and everything goes with it.",
       ]}
       sections={sections}

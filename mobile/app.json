@@ -73,7 +73,7 @@
           "faceIDPermission": "Allow Guru to use Face ID to unlock the app when the app lock is on."
         }
       ],
-      "react-native-health-connect",
+      "./plugins/with-health-privacy",
       [
         "expo-build-properties",
         {
