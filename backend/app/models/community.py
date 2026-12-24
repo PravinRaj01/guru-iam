@@ -125,11 +125,16 @@ class CommunityReport(UUIDPk, Base):
     __tablename__ = "community_reports"
     __table_args__ = (
         CheckConstraint(
-            "(interaction_id IS NULL) <> (comment_id IS NULL)", name=conv("one_target")
+            "(interaction_id IS NULL) <> (comment_id IS NULL)",
+            name=conv("ck_community_reports_one_target"),
         ),
-        CheckConstraint("reason IN ('harassment', 'unsafe', 'spam', 'other')", name=conv("reason")),
         CheckConstraint(
-            f"char_length(details) <= {REPORT_DETAILS_MAX_LENGTH}", name=conv("details_length")
+            "reason IN ('harassment', 'unsafe', 'spam', 'other')",
+            name=conv("ck_community_reports_reason"),
+        ),
+        CheckConstraint(
+            f"char_length(details) <= {REPORT_DETAILS_MAX_LENGTH}",
+            name=conv("ck_community_reports_details_length"),
         ),
         UniqueConstraint("reporter_id", "interaction_id"),
         UniqueConstraint("reporter_id", "comment_id"),
@@ -167,7 +172,7 @@ class CommunityBlock(UUIDPk, Base):
 
     __tablename__ = "community_blocks"
     __table_args__ = (
-        CheckConstraint("blocker_id <> blocked_id", name=conv("not_self")),
+        CheckConstraint("blocker_id <> blocked_id", name=conv("ck_community_blocks_not_self")),
         UniqueConstraint("blocker_id", "blocked_id"),
         Index("idx_community_blocks_blocked", "blocked_id"),
     )
