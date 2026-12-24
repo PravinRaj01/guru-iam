@@ -60,6 +60,11 @@ HOLD_NOTE = (
     "If you know which item they mean, call that tool now: it changes nothing until they reply "
     "yes. If you don't know which item, ask which one, without asking them to reply yes."
 )
+CLAIM_NOTE = (
+    "Nothing has been saved, as the tool's result says. Don't tell the user anything was "
+    "created, set up, saved or logged. If it is waiting for their yes, ask them to reply yes; "
+    "otherwise say in one or two sentences what you still need from them."
+)
 CONFIRM_FAILED = "That didn't go through, so nothing was changed. Ask me again in a moment."
 # What a write tool's result says when it went through (tools/actions.py).
 DONE_KEYS = ("created", "saved", "completed", "updated", "logged", "done")
@@ -331,24 +336,43 @@ async def _tool_loop(
     if not await steps(await call("required" if turn.route in ("data", "action") else "auto")):
         return
     answer = turn.completion
-    if (
-        answer is None
-        or ctx.pending is not None
-        or turn.steps >= MAX_STEPS
-        or not confirm.HOLDING_TOOLS & {t.name for t in tools}
-        or not confirm.asks_yes_to_delete_or_change(answer.text)
-    ):
+    if answer is None or turn.steps >= MAX_STEPS:
         return
-    # It asked for a yes without calling the tool: nothing is held, so the yes
-    # would have nothing to run (#57). One more step, once.
+    false_claim = _claims_unsaved_write(turn, answer.text)
+    if false_claim:
+        # A write didn't go through (or waits for a yes), yet the reply says it
+        # did (#281).
+        note = CLAIM_NOTE
+    elif (
+        ctx.pending is None
+        and confirm.HOLDING_TOOLS & {t.name for t in tools}
+        and confirm.asks_yes_to_delete_or_change(answer.text)
+    ):
+        # It asked for a yes without calling the tool: nothing is held, so the
+        # yes would have nothing to run (#57).
+        note = HOLD_NOTE
+    else:
+        return
+    # One more step, once.
     messages.append({"role": "assistant", "content": answer.text})
-    messages.append({"role": "user", "content": HOLD_NOTE})
+    messages.append({"role": "user", "content": note})
     try:
         await steps(await call("auto"))
     except AllProvidersFailed:
-        # Keep the answer it gave. A yes to it still reaches the tool on the
-        # next turn (confirm.answered_question).
-        turn.completion = answer
+        # Keep a yes-question: a yes to it still reaches the tool on the next
+        # turn (confirm.answered_question). A false claim is never sent; the
+        # reply is built in code from the tool results instead.
+        turn.completion = None if false_claim else answer
+        return
+    if false_claim and turn.completion and _claims_unsaved_write(turn, turn.completion.text):
+        turn.completion = None
+
+
+def _claims_unsaved_write(turn: ChatTurn, reply: str) -> bool:
+    """A write tool ran this turn, none went through, and the reply says
+    something was saved."""
+    wrote = any(TOOLS[u.name].kind == "write" for u in turn.uses if u.name in TOOLS)
+    return wrote and not turn.done_tools and confirm.claims_saved(reply)
 
 
 async def _confirmed(

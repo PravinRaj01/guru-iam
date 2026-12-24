@@ -12,6 +12,7 @@ If the coach already asked about exactly that change in its own words and the
 user said yes, it runs instead of asking twice (`confirm.asked_about`).
 """
 
+import re
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
@@ -110,6 +111,20 @@ async def _entries(ctx: ToolContext, on: date | None) -> list[JournalEntry]:
 # for it to be offered for a yes rather than refused.
 CLOSE_ENOUGH = 0.5
 
+# "Any random one", "you choose", "surprise me", "terpulang": the user left the
+# choice to the coach, so a goal it made up is offered for a yes (#281).
+_LETS_COACH_PICK = re.compile(
+    r"\b(?:any(?:thing)?|random|whatever|surprise me|up to you|your (?:choice|call|pick)|"
+    r"you (?:choose|pick|decide)|apa-apa|terpulang|suka hati|"
+    r"pilih(?:lah)? (?:untuk saya|sendiri))\b",
+    re.IGNORECASE,
+)
+
+
+def lets_coach_pick(ctx: ToolContext) -> bool:
+    """Whether the user's latest message leaves the choice to the coach."""
+    return bool(ctx.user_texts) and bool(_LETS_COACH_PICK.search(ctx.user_texts[-1]))
+
 
 def _refused(note: str) -> dict[str, Any]:
     return {"created": False, "needs_input": True, "note": f"{note} Nothing has been saved."}
@@ -147,7 +162,7 @@ async def create_goal(ctx: ToolContext, args: CreateGoalArgs) -> dict[str, Any]:
     days_theirs = args.target_days is None or said_by_user(args.target_days, ctx.user_texts)
     if said_by_user(args.title, ctx.user_texts) and days_theirs:
         return await _save_goal(ctx, args)
-    if grounding(args.title, ctx.user_texts) < CLOSE_ENOUGH:
+    if grounding(args.title, ctx.user_texts) < CLOSE_ENOUGH and not lets_coach_pick(ctx):
         return _refused(
             "The user hasn't said which goal they want. Ask what they'd like to work towards, "
             "and for how many days if they want a target. Don't present a goal as set."
