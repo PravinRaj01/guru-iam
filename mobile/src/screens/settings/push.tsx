@@ -1,7 +1,7 @@
 // Settings → Notifications on this phone (#236): whether they're on, and the
 // one next step for each state: turn on, open the phone's settings when the
-// phone blocks them, or send a test once on. Which reminders and when are
-// still chosen on the website until Part M9.
+// phone blocks them, or send a test once on. Which reminders and when sit
+// under it in Settings → Reminders.
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -12,7 +12,6 @@ import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { FormAlert } from "@/components/form-alert";
 import { openPhoneSettings } from "@/lib/push";
-import { openOnWeb } from "@/lib/web";
 import { useLanguage } from "@/providers/language-provider";
 import { usePush } from "@/providers/push-provider";
 import { spacing } from "@/theme";
@@ -77,12 +76,6 @@ export function PushSettings() {
         {state === "granted" || state === "blocked" ? (
           <Button label={t("mobile.push.openSettings")} variant="outline" onPress={() => void openPhoneSettings()} />
         ) : null}
-        <Button
-          label={t("notifications.emptyAction")}
-          variant="ghost"
-          accessibilityHint={t("mobile.opensWebsite")}
-          onPress={() => void openOnWeb("/settings#reminders")}
-        />
       </View>
     </Card>
   );

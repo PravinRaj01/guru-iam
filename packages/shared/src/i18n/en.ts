@@ -1410,6 +1410,19 @@ export const en = {
   "mobile.community.pictureHint": "Share it outside Guru through your phone. It never shows your name.",
   "mobile.community.shareOutside": "Share outside Guru",
   "mobile.community.shareOutsideFailed": "This phone couldn't open its share menu.",
+  "mobile.lock.title": "App lock",
+  "mobile.lock.hint": "Ask for your fingerprint, face or the phone's PIN to open Guru. While it's on, Guru's screen stays hidden in the app switcher.",
+  "mobile.lock.switch": "Lock Guru",
+  "mobile.lock.after": "Ask again",
+  "mobile.lock.immediately": "Every time I come back",
+  "mobile.lock.oneMinute": "After 1 minute away",
+  "mobile.lock.fiveMinutes": "After 5 minutes away",
+  "mobile.lock.noScreenLock": "Set a screen lock on this phone first (a PIN, pattern, fingerprint or face), then turn this on.",
+  "mobile.lock.confirm": "Confirm it's you to turn on the app lock",
+  "mobile.lock.prompt": "Unlock Guru",
+  "mobile.lock.locked": "Guru is locked",
+  "mobile.lock.lockedHint": "Unlock it with your fingerprint, face or the phone's PIN.",
+  "mobile.lock.unlock": "Unlock",
 } as const;
 
 export type TranslationKey = keyof typeof en;

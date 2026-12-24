@@ -13,7 +13,6 @@ import { Card } from "@/components/card";
 import { ErrorState, LoadingState } from "@/components/states";
 import { appRoute } from "@/lib/notification-routes";
 import { useNotifications } from "@/lib/use-notifications";
-import { openOnWeb } from "@/lib/web";
 import { useLanguage } from "@/providers/language-provider";
 import { usePush } from "@/providers/push-provider";
 import { useTheme } from "@/providers/theme-provider";
@@ -80,8 +79,7 @@ export function Notifications() {
           <Button
             label={t("notifications.emptyAction")}
             variant="outline"
-            accessibilityHint={t("mobile.opensWebsite")}
-            onPress={() => void openOnWeb("/settings#reminders")}
+            onPress={() => router.push({ pathname: "/settings/[section]", params: { section: "reminders" } })}
           />
         )}
       </Card>
@@ -112,7 +110,12 @@ export function Notifications() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} colors={[colors.primary]} tintColor={colors.primary} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refresh}
+          colors={[colors.primary]}
+          tintColor={colors.primary}
+        />
       }
     >
       {body}

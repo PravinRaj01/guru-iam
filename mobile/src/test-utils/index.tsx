@@ -12,6 +12,7 @@ import type { Profile } from "@guru/shared/api/profileService";
 import { deviceStorage } from "@/lib/storage";
 import { AuthProvider } from "@/providers/auth-provider";
 import { LanguageProvider } from "@/providers/language-provider";
+import { LockProvider } from "@/providers/lock-provider";
 import { PushProvider } from "@/providers/push-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 
@@ -95,7 +96,9 @@ export function Providers({ children, queryClient }: { children: ReactNode; quer
       <LanguageProvider>
         <ThemeProvider>
           <AuthProvider>
-            <PushProvider>{children}</PushProvider>
+            <PushProvider>
+              <LockProvider>{children}</LockProvider>
+            </PushProvider>
           </AuthProvider>
         </ThemeProvider>
       </LanguageProvider>
