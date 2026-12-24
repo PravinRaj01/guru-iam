@@ -521,6 +521,13 @@ export const en = {
   "achievements.locked": "Not earned yet",
   "achievements.xpReward": "+{xp} XP",
 
+  // Level up
+  "levelUp.title": "Congratulations!",
+  "levelUp.body": "You've leveled up!",
+  "levelUp.keepGoing": "Keep up the amazing work on your recovery journey!",
+  "levelUp.continue": "Continue",
+  "levelUp.announce": "You've reached level {level}",
+
   // Community
   "community.title": "Community",
   "community.shareCta": "Share a milestone",
@@ -1399,6 +1406,8 @@ export const en = {
   "mobile.coach.renameHint": "Type a new name, then save.",
   "mobile.coach.deleteFailed": "Couldn't delete the chat",
   "mobile.coach.call": "Call {name}, {number}",
+  "mobile.progress.tabs": "Progress pages",
+  "mobile.progress.chartHint": "Tap the chart to read a value.",
 } as const;
 
 export type TranslationKey = keyof typeof en;

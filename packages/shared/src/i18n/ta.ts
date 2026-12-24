@@ -523,6 +523,13 @@ export const ta: Record<TranslationKey, string> = {
   "achievements.locked": "இன்னும் பெறவில்லை",
   "achievements.xpReward": "+{xp} XP",
 
+  // Level up
+  "levelUp.title": "வாழ்த்துகள்!",
+  "levelUp.body": "நீங்கள் அடுத்த நிலைக்கு முன்னேறினீர்கள்!",
+  "levelUp.keepGoing": "உங்கள் மீட்புப் பயணத்தில் இந்த அருமையான முயற்சியைத் தொடருங்கள்!",
+  "levelUp.continue": "தொடரவும்",
+  "levelUp.announce": "நீங்கள் நிலை {level}-ஐ அடைந்தீர்கள்",
+
   // Community
   "community.title": "சமூகம்",
   "community.shareCta": "சாதனையைப் பகிருங்கள்",
@@ -1401,4 +1408,6 @@ export const ta: Record<TranslationKey, string> = {
   "mobile.coach.renameHint": "புதிய பெயரைத் தட்டச்சு செய்து சேமியுங்கள்.",
   "mobile.coach.deleteFailed": "உரையாடலை நீக்க முடியவில்லை",
   "mobile.coach.call": "{name} அழை, {number}",
+  "mobile.progress.tabs": "முன்னேற்றப் பக்கங்கள்",
+  "mobile.progress.chartHint": "ஒரு மதிப்பைப் படிக்க வரைபடத்தைத் தட்டவும்.",
 };

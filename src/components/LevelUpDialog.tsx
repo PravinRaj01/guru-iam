@@ -2,6 +2,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import StorageImage from "./StorageImage";
 import { Sparkles } from "lucide-react";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { fill } from "@guru/shared/i18n";
 
 interface LevelUpDialogProps {
   open: boolean;
@@ -11,6 +13,7 @@ interface LevelUpDialogProps {
 }
 
 const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps) => {
+  const { t } = useLanguage();
   return (
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="bg-linear-to-br from-primary/20 via-card/90 to-brand/20 backdrop-blur-2xl border-2 border-primary/40 max-w-md">
@@ -19,7 +22,7 @@ const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps
             <StorageImage
               bucket="illustrations"
               path="11.webp"
-              alt="Level up celebration"
+              alt=""
               className="h-40 w-auto rounded-lg opacity-90 drop-shadow-2xl animate-scale-in"
             />
           </div>
@@ -27,18 +30,18 @@ const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps
           <div className="space-y-2">
             <div className="flex items-center justify-center gap-2 text-primary">
               <Sparkles className="h-6 w-6 animate-pulse" />
-              <h2 className="text-3xl font-bold">Congratulations!</h2>
+              <h2 className="text-3xl font-bold">{t("levelUp.title")}</h2>
               <Sparkles className="h-6 w-6 animate-pulse" />
             </div>
             
             <p className="text-lg text-muted-foreground">
-              You've leveled up!
+              {t("levelUp.body")}
             </p>
             
             <div className="flex items-center justify-center gap-4 py-4">
               <div className="text-center">
                 <div className="text-4xl font-bold text-muted-foreground">
-                  Level {oldLevel}
+                  {fill(t("achievements.levelValue"), { level: oldLevel })}
                 </div>
               </div>
               
@@ -46,13 +49,13 @@ const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps
               
               <div className="text-center">
                 <div className="text-5xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                  Level {newLevel}
+                  {fill(t("achievements.levelValue"), { level: newLevel })}
                 </div>
               </div>
             </div>
             
             <p className="text-sm text-muted-foreground">
-              Keep up the amazing work on your recovery journey!
+              {t("levelUp.keepGoing")}
             </p>
           </div>
           
@@ -61,7 +64,7 @@ const LevelUpDialog = ({ open, onClose, oldLevel, newLevel }: LevelUpDialogProps
             className="w-full bg-gradient-primary hover:opacity-90 transition-opacity"
             size="lg"
           >
-            Continue
+            {t("levelUp.continue")}
           </Button>
         </div>
       </DialogContent>
