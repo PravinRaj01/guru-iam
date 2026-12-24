@@ -29,6 +29,7 @@ const fromProfile = (p: Profile) => {
     weekly_report_day: n.weekly_report_day || "monday",
     weekly_report_time: n.weekly_report_time || "10:00",
     milestone_alerts: n.milestone_alerts ?? true,
+    community_updates: n.community_updates ?? true,
   };
 };
 
@@ -88,6 +89,13 @@ export function RemindersSettings({ profile }: { profile: Profile }) {
           hint={t("settings.milestoneAlertsDesc")}
           value={form.milestone_alerts}
           onChange={(v) => set("milestone_alerts", v)}
+        />
+        <Divider />
+        <SwitchRow
+          label={t("settings.communityUpdates")}
+          hint={t("settings.communityUpdatesDesc")}
+          value={form.community_updates}
+          onChange={(v) => set("community_updates", v)}
         />
         {/* The reminders skip quiet hours, which live with the coach's settings. */}
         <View style={styles.quiet}>

@@ -20,6 +20,8 @@ const ICONS: Record<NotificationType, { sf: SFSymbol; md: AndroidSymbol; color: 
   weekly_report: { sf: "chart.bar.fill", md: "bar_chart", color: "chart-3" },
   milestone_alert: { sf: "trophy.fill", md: "emoji_events", color: "warning-strong" },
   coach_check_in: { sf: "bubble.left.and.bubble.right.fill", md: "forum", color: "chart-5" },
+  community_comment: { sf: "bubble.left.fill", md: "chat_bubble", color: "chart-2" },
+  community_love: { sf: "heart.fill", md: "favorite", color: "destructive" },
 };
 
 export function NotificationItem({

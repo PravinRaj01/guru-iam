@@ -1,6 +1,15 @@
 import { appRoute } from "@/lib/notification-routes";
 
 describe("appRoute", () => {
+  it("opens a post's comments from a community notification (#292)", () => {
+    expect(appRoute("/community?post=p1")).toEqual({ pathname: "/post/[id]", params: { id: "p1", anonymous: "0" } });
+    expect(appRoute("/community?post=p1&anonymous=1")).toEqual({
+      pathname: "/post/[id]",
+      params: { id: "p1", anonymous: "1" },
+    });
+    expect(appRoute("/community")).toBe("/community");
+  });
+
   it.each([
     ["/check-in", "/check-in"], // the daily reminder: the app has it
     ["/progress", { pathname: "/progress", params: { tab: "progress" } }], // the weekly report

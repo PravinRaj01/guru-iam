@@ -191,6 +191,7 @@ describe("Reminders", () => {
       weekly_report_day: "sunday",
       weekly_report_time: "18:05",
       milestone_alerts: true,
+      community_updates: true,
     });
     expect(await screen.findByText("Reminders saved")).toBeTruthy();
   });
