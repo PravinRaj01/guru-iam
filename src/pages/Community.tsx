@@ -3,6 +3,7 @@
 // what fills it.
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import { differenceInDays } from "date-fns";
 import {
   ArrowUp,
@@ -22,6 +23,7 @@ import { EmptyState, type BlockAction } from "@/components/blocks/EmptyState";
 import { ErrorState } from "@/components/blocks/ErrorState";
 import { CardSkeleton } from "@/components/blocks/PageLoading";
 import { SegmentedIndicator } from "@/components/blocks/SegmentedIndicator";
+import CommentsDialog from "@/components/community/CommentsDialog";
 import MilestoneCard from "@/components/community/MilestoneCard";
 import ShareMilestoneDialog from "@/components/community/ShareMilestoneDialog";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -69,6 +71,19 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const Community = () => {
   const { t, language } = useLanguage();
   const { user } = useAuth();
+  // A comment or love notification opens its post's comments (#292):
+  // /community?post=<id>, with &anonymous=1 to keep commenters' names hidden.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedPost = searchParams.get("post");
+  const closeLinkedPost = () =>
+    setSearchParams(
+      (params) => {
+        params.delete("post");
+        params.delete("anonymous");
+        return params;
+      },
+      { replace: true },
+    );
   const [shareOpen, setShareOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("latest");
   const [popularBy, setPopularBy] = useState<"likes" | "comments">("likes");
@@ -283,6 +298,14 @@ const Community = () => {
       </div>
 
       <ShareMilestoneDialog open={shareOpen} onClose={() => setShareOpen(false)} daysSober={daysSober} onShared={() => feed.refetch()} />
+      {linkedPost && (
+        <CommentsDialog
+          open
+          onClose={closeLinkedPost}
+          interactionId={linkedPost}
+          isAnonymous={searchParams.get("anonymous") === "1"}
+        />
+      )}
     </div>
   );
 };

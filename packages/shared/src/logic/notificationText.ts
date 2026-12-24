@@ -39,5 +39,22 @@ export function notificationText(n: Pick<AppNotification, "type" | "data">, t: T
     }
     case "coach_check_in":
       return { title: t("notifications.coach.title"), body: t("notifications.coach.body") };
+    // #292: never a name, so an anonymous post's author learns nothing new.
+    case "community_comment":
+      return { title: t("notifications.community.comment"), body: t("notifications.community.commentBody") };
+    case "community_love": {
+      const loves = count(d.count);
+      return {
+        title:
+          loves <= 1
+            ? t("notifications.community.loveOne")
+            : fill(t("notifications.community.love"), { count: loves }),
+        body: t("notifications.community.loveBody"),
+      };
+    }
+    // A kind this copy of the app doesn't know yet (the server is newer):
+    // still a row to tap, never a crash.
+    default:
+      return { title: t("notifications.other"), body: t("notifications.otherBody") };
   }
 }

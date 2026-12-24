@@ -17,7 +17,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy import Select, and_, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -48,7 +48,7 @@ from app.schemas.community import (
     ReportCreate,
     ReportedItem,
 )
-from app.services import mailer
+from app.services import community_notify, mailer
 from app.services.ai.safety import detect_crisis
 from app.services.moderation import moderate
 
@@ -291,15 +291,21 @@ async def delete_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSessi
 
 
 @router.put("/posts/{post_id}/love", status_code=status.HTTP_204_NO_CONTENT)
-async def love_post(post_id: uuid.UUID, current_user: CurrentUser, db: DbSession) -> Response:
-    """Idempotent: loving a post twice keeps one love."""
+async def love_post(
+    post_id: uuid.UUID, current_user: CurrentUser, db: DbSession, background: BackgroundTasks
+) -> Response:
+    """Idempotent: loving a post twice keeps one love. A new love tells the
+    author (#292), grouped per post per day."""
     await _post_exists(db, current_user.id, post_id)
-    await db.execute(
+    added = await db.scalar(
         insert(CommunityReaction)
         .values(interaction_id=post_id, user_id=current_user.id, reaction_type="love")
         .on_conflict_do_nothing(index_elements=["interaction_id", "user_id"])
+        .returning(CommunityReaction.id)
     )
     await db.commit()
+    if added is not None:
+        background.add_task(community_notify.post_loved, post_id, current_user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -355,8 +361,13 @@ async def list_comments(
     "/posts/{post_id}/comments", response_model=CommentRead, status_code=status.HTTP_201_CREATED
 )
 async def add_comment(
-    post_id: uuid.UUID, payload: CommentCreate, current_user: CurrentUser, db: DbSession
+    post_id: uuid.UUID,
+    payload: CommentCreate,
+    current_user: CurrentUser,
+    db: DbSession,
+    background: BackgroundTasks,
 ) -> CommentRead:
+    """Tells the post's author (#292), after the response."""
     _require_confirmed(current_user)
     await _post_exists(db, current_user.id, post_id)
     _check_crisis(payload.content, payload.crisis_ok)
@@ -366,6 +377,7 @@ async def add_comment(
     )
     db.add(comment)
     await db.commit()
+    background.add_task(community_notify.comment_added, post_id, comment.id)
     row = (await db.execute(_comments_query().where(CommunityComment.id == comment.id))).one()
     return _to_comment(row, current_user.id)
 

@@ -15,7 +15,14 @@ from app.db.base import Base, UUIDPk, created_at_required, updated_at_required
 
 # What the bell can show. The app writes the words from `type` and `data`,
 # in the member's language; push text is built separately on the server.
-NOTIFICATION_TYPES = ("daily_reminder", "weekly_report", "milestone_alert", "coach_check_in")
+NOTIFICATION_TYPES = (
+    "daily_reminder",
+    "weekly_report",
+    "milestone_alert",
+    "coach_check_in",
+    "community_comment",
+    "community_love",
+)
 PUSH_PLATFORMS = ("android", "ios")
 
 

@@ -84,3 +84,28 @@ COACH_TITLE = {
         "low": "💙 உங்களை நினைத்துக்கொண்டிருக்கிறோம்",
     },
 }
+
+
+# Community (#292). Never a name: an anonymous post's author gets these, and
+# who commented or loved is on the post itself. The comment's own words are
+# the body of a comment push; the bell says only that there is one.
+COMMUNITY = {
+    "en": {
+        "comment": "New comment on your post",
+        "love_one": "Someone loved your post",
+        "love": "{count} people loved your post",
+        "love_body": "Your share is lifting others up.",
+    },
+    "ms": {
+        "comment": "Komen baharu pada siaran anda",
+        "love_one": "Seseorang menyukai siaran anda",
+        "love": "{count} orang menyukai siaran anda",
+        "love_body": "Perkongsian anda memberi semangat kepada orang lain.",
+    },
+    "ta": {
+        "comment": "உங்கள் பதிவில் புதிய கருத்து",
+        "love_one": "ஒருவர் உங்கள் பதிவை விரும்பினார்",
+        "love": "{count} பேர் உங்கள் பதிவை விரும்பினர்",
+        "love_body": "உங்கள் பகிர்வு மற்றவர்களுக்கு ஊக்கம் தருகிறது.",
+    },
+}

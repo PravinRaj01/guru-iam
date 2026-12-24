@@ -20,6 +20,12 @@ const TAB: Record<(typeof SECTIONS)[number]["route"], Href> = {
   community: "/community",
 };
 
+/** A query value, read by hand: React Native's URLSearchParams is only partly there. */
+function param(url: string, name: string): string | null {
+  const match = new RegExp(`[?&]${name}=([^&#]+)`).exec(url);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 /** The app route for a website path; Today for anything unknown. */
 export function appRoute(url: unknown): Href {
   if (typeof url !== "string" || !url.startsWith("/")) return "/";
@@ -30,6 +36,12 @@ export function appRoute(url: unknown): Href {
     if (section) return { pathname: "/settings/[section]", params: { section } };
   }
   if (OWN[path]) return OWN[path];
+  // A comment or love on your post opens its comments (#292).
+  if (path === "/community") {
+    const post = param(url, "post");
+    if (post)
+      return { pathname: "/post/[id]", params: { id: post, anonymous: param(url, "anonymous") === "1" ? "1" : "0" } };
+  }
   // A coach check-in opens its own conversation.
   if (path === "/ai-agent") {
     // Read by hand: React Native's URLSearchParams is only partly there.

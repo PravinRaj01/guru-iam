@@ -6,7 +6,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-NotificationType = Literal["daily_reminder", "weekly_report", "milestone_alert", "coach_check_in"]
+NotificationType = Literal[
+    "daily_reminder",
+    "weekly_report",
+    "milestone_alert",
+    "coach_check_in",
+    "community_comment",
+    "community_love",
+]
 
 
 class NotificationRead(BaseModel):
