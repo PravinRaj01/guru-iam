@@ -24,7 +24,9 @@ const checkIn = (overrides: Record<string, unknown> = {}) => ({
 /** The API Today reads, with each part replaceable. */
 function routes(overrides: Record<string, unknown> = {}) {
   return {
-    "GET /profiles/me": { body: profile({ sobriety_start_date: subDays(now, 10).toISOString(), current_streak: 3, longest_streak: 5 }) },
+    "GET /profiles/me": {
+      body: profile({ sobriety_start_date: subDays(now, 10).toISOString(), current_streak: 3, longest_streak: 5 }),
+    },
     "GET /check-ins": { body: [] },
     "GET /goals": { body: [] },
     "GET /goal-completions": { body: [] },
@@ -49,7 +51,9 @@ describe("Today", () => {
   });
 
   it("greets without a name when there isn't one", async () => {
-    fakeApi(routes({ "GET /profiles/me": { body: profile({ pseudonym: null, sobriety_start_date: now.toISOString() }) } }));
+    fakeApi(
+      routes({ "GET /profiles/me": { body: profile({ pseudonym: null, sobriety_start_date: now.toISOString() }) } }),
+    );
     await renderWithProviders(<Today />);
 
     expect(await screen.findByRole("header", { name: /^Good (morning|afternoon|evening)$/ })).toBeTruthy();
@@ -65,6 +69,14 @@ describe("Today", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: "Check in" }));
     expect(router.push).toHaveBeenCalledWith("/check-in");
+  });
+
+  it("opens the share sheet from Share Milestone", async () => {
+    fakeApi(routes());
+    await renderWithProviders(<Today />);
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Share Milestone" }));
+    expect(router.push).toHaveBeenCalledWith("/share-milestone");
   });
 
   it("ticks the check-in off and shows the streak and mood once done", async () => {
@@ -104,7 +116,15 @@ describe("Today", () => {
     const queryClient = testQueryClient();
     queryClient.setQueryData(PROFILE_KEY, profile({ sobriety_start_date: subDays(now, 10).toISOString() }));
     const offline = new TypeError("Network request failed");
-    fakeApi(routes({ "GET /profiles/me": offline, "GET /check-ins": offline, "GET /goals": offline, "GET /goal-completions": offline, "GET /coping-uses": offline }));
+    fakeApi(
+      routes({
+        "GET /profiles/me": offline,
+        "GET /check-ins": offline,
+        "GET /goals": offline,
+        "GET /goal-completions": offline,
+        "GET /coping-uses": offline,
+      }),
+    );
     await renderWithProviders(<Today />, { queryClient });
 
     expect(await screen.findByText("You're offline. This is what was saved on this phone.")).toBeTruthy();
@@ -129,7 +149,10 @@ describe("Today", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "I Relapsed" }));
     const [title, , buttons] = alert.mock.calls[0];
     expect(title).toBe("Record a Relapse?");
-    expect(api).not.toHaveBeenCalledWith(expect.stringContaining("/relapses"), expect.objectContaining({ method: "POST" }));
+    expect(api).not.toHaveBeenCalledWith(
+      expect.stringContaining("/relapses"),
+      expect.objectContaining({ method: "POST" }),
+    );
 
     await buttons?.find((b) => b.style === "destructive")?.onPress?.();
     expect(api).toHaveBeenCalledWith(expect.stringContaining("/relapses"), expect.objectContaining({ method: "POST" }));
