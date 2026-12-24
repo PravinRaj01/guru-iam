@@ -8,7 +8,9 @@ describe("appRoute", () => {
     ["/wearables", "/progress"], // its section until Health comes (M10)
     ["/ai-agent", "/coach"],
     ["/settings", "/settings"], // the test notification
-    ["/settings#reminders", "/settings"],
+    ["/settings#reminders", { pathname: "/settings/[section]", params: { section: "reminders" } }],
+    ["/settings#ai-model", { pathname: "/settings/[section]", params: { section: "ai" } }],
+    ["/settings#nowhere", "/settings"],
     ["/community", "/community"],
     ["/", "/"],
   ])("opens %s at %s", (url, route) => {

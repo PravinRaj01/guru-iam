@@ -1,14 +1,11 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { Alert } from "react-native";
 
 import type { AppNotification } from "@guru/shared/api/notificationService";
 
 import { Notifications } from "@/screens/notifications";
 import { fakeApi, profile, renderWithProviders, saveSession } from "@/test-utils";
-
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
 const item = (overrides: Partial<AppNotification> = {}): AppNotification => ({
   id: "n1",
@@ -126,7 +123,7 @@ describe("Notifications", () => {
     await renderWithProviders(<Notifications />);
 
     await fireEvent.press(await screen.findByRole("button", { name: "Set up reminders" }));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(expect.stringMatching(/\/settings#reminders$/));
+    expect(router.push).toHaveBeenCalledWith({ pathname: "/settings/[section]", params: { section: "reminders" } });
   });
 
   it("says when the list can't be loaded", async () => {
