@@ -26,6 +26,14 @@ describe("Privacy", () => {
     }
   });
 
+  it("covers both health connections under Health data", () => {
+    renderWithApp(<Privacy />, { path: "/privacy" });
+    const section = document.getElementById("health-data")!;
+    expect(within(section).getByRole("heading", { name: "Google Health" })).toBeInTheDocument();
+    expect(within(section).getByRole("heading", { name: "Health Connect (Android app)" })).toBeInTheDocument();
+    expect(within(section).getByText(/never writes anything to Health Connect/)).toBeInTheDocument();
+  });
+
   it("names the Settings buttons as they are now", () => {
     renderWithApp(<Privacy />, { path: "/privacy" });
     expect(screen.getByText("Settings → Account → Delete my account")).toBeInTheDocument();
