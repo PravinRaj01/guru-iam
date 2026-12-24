@@ -1,5 +1,5 @@
-// The bell in the top bar (#143): reminders, weekly reports, milestones and
-// coach check-ins, newest first. A popover on desktop, a bottom sheet on
+// The bell in the top bar (#143): reminders, weekly reports, milestones,
+// coach check-ins and comments and loves on your posts (#292), newest first. A popover on desktop, a bottom sheet on
 // phones. Each item opens its page and is marked read; its menu marks it read
 // or unread or removes it. The header menu marks all read, clears all (after
 // asking) or opens the reminder settings.
@@ -11,8 +11,10 @@ import {
   BellOff,
   CalendarCheck,
   CheckCheck,
+  Heart,
   Mail,
   MailOpen,
+  MessageCircle,
   MessageCircleHeart,
   MoreHorizontal,
   Settings,
@@ -56,6 +58,8 @@ const ICONS: Record<NotificationType, { icon: LucideIcon; chip: string }> = {
   weekly_report: { icon: BarChart3, chip: "bg-chart-3/15 text-chart-3" },
   milestone_alert: { icon: Trophy, chip: "bg-warning/20 text-warning-strong" },
   coach_check_in: { icon: MessageCircleHeart, chip: "bg-chart-5/15 text-chart-5" },
+  community_comment: { icon: MessageCircle, chip: "bg-chart-2/15 text-chart-2" },
+  community_love: { icon: Heart, chip: "bg-destructive/10 text-destructive" },
 };
 
 // Miller's law: at most seven in each group.
