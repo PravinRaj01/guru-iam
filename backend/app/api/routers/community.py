@@ -329,14 +329,19 @@ def _to_comment(row, user_id: uuid.UUID) -> CommentRead:
         interaction_id=comment.interaction_id,
         content=comment.content,
         created_at=comment.created_at,
-        public_profiles=CommentAuthor(pseudonym=row.pseudonym),
+        # #297: replies under an anonymous post carry no name, so the response
+        # can't reveal who wrote the post (or anyone else in the thread).
+        public_profiles=None if row.anonymous else CommentAuthor(pseudonym=row.pseudonym),
         is_mine=comment.user_id == user_id,
     )
 
 
 def _comments_query() -> Select:
-    return select(CommunityComment, Profile.pseudonym).outerjoin(
-        Profile, Profile.id == CommunityComment.user_id
+    """Each comment with its writer's pseudonym and whether its post is anonymous."""
+    return (
+        select(CommunityComment, Profile.pseudonym, CommunityInteraction.anonymous)
+        .join(CommunityInteraction, CommunityInteraction.id == CommunityComment.interaction_id)
+        .outerjoin(Profile, Profile.id == CommunityComment.user_id)
     )
 
 
@@ -595,12 +600,7 @@ async def moderation_queue(moderator: Moderator, db: DbSession) -> list[Reported
             targets[("post", item.id)] = (item.message, name, bool(item.anonymous), item)
     if comment_ids:
         # Replies under an anonymous post show no names in the app; nor here.
-        rows = await db.execute(
-            _comments_query()
-            .add_columns(CommunityInteraction.anonymous)
-            .join(CommunityInteraction, CommunityInteraction.id == CommunityComment.interaction_id)
-            .where(CommunityComment.id.in_(comment_ids))
-        )
+        rows = await db.execute(_comments_query().where(CommunityComment.id.in_(comment_ids)))
         for item, pseudonym, under_anonymous in rows.all():
             hidden_name = bool(under_anonymous)
             name = None if hidden_name else pseudonym

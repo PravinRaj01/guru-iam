@@ -91,6 +91,38 @@ async def test_anonymous_posts_hide_their_author(client: httpx.AsyncClient) -> N
     assert seen_by_bob["is_mine"] is False
 
 
+async def test_replies_under_anonymous_posts_carry_no_names(client: httpx.AsyncClient) -> None:
+    """#297: the author's own reply would otherwise give the post away."""
+    alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
+    hidden = await _post(client, alice, "A quiet week", anonymous=True)
+    signed = await _post(client, alice, "A good week")
+
+    async def reply(session: dict, post: dict, words: str) -> dict:
+        url = f"{API}/posts/{post['id']}/comments"
+        response = await client.post(url, json={"content": words}, headers=bearer(session))
+        assert response.status_code == 201
+        return response.json()
+
+    async def thread(session: dict, post: dict) -> list[dict]:
+        url = f"{API}/posts/{post['id']}/comments"
+        response = await client.get(url, headers=bearer(session))
+        assert response.status_code == 200
+        return response.json()
+
+    created = await reply(alice, hidden, "Thank you all")
+    assert created["public_profiles"] is None and created["is_mine"] is True
+    await reply(bob, hidden, "Proud of you")
+    await reply(bob, signed, "Proud of you too")
+
+    seen_by_bob = await thread(bob, hidden)
+    assert [c["public_profiles"] for c in seen_by_bob] == [None, None]
+    assert [c["is_mine"] for c in seen_by_bob] == [False, True]
+    assert [c["is_mine"] for c in await thread(alice, hidden)] == [True, False]
+
+    # A signed post's replies keep their names.
+    assert (await thread(alice, signed))[0]["public_profiles"] == {"pseudonym": "Bob"}
+
+
 async def test_loves_are_one_per_user_and_counted(client: httpx.AsyncClient) -> None:
     alice, bob = await _member(client, "Alice"), await _member(client, "Bob")
     post = await _post(client, alice, "Seven days")
