@@ -67,12 +67,12 @@ Guru was called "I Am Sober" until December 2026. It started on Supabase and now
 | **Achievements** | XP, levels and badges awarded on the server, so the coach and the pages award them the same way. |
 | **Wearables** | Fitbit and other devices through the Google Health API, and on Android, Health Connect (steps, sleep, resting heart rate, HRV). A separate consent decides whether the coach may read the readings. |
 | **AI coach** | A chat coach that reads and updates the member's own data with tools, replies in their language, accepts voice notes, and handles crisis messages without needing a model. Buttons under a reply open what it saved or the page it suggests. Members can plug in their own model key. |
-| **Community** | Pseudonymous posts, milestone and goal shares, loves and comments, an online count, and AI moderation before anything is saved. |
-| **Notifications** | A bell in the top bar plus optional push, in the browser and on the phone, for the daily reminder, weekly report, milestone alerts and the coach's check-ins, with quiet hours and a discreet mode. |
+| **Community** | Pseudonymous or anonymous posts, milestone and goal shares, loves and comments, and an online count. Posts are checked by AI moderation before they are saved, and a post that sounds like a crisis shows the helplines before it goes up. Members can report a post or comment and block a member. The feed loads 20 posts at a time and offers a "new posts" button instead of jumping. |
+| **Notifications** | A bell in the top bar plus optional push, in the browser and on the phone, for the daily reminder, weekly report, milestone alerts, the coach's check-ins, and comments and loves on the member's posts (tapping one opens the post), with quiet hours and a discreet mode. |
 | **Languages** | English, Malay and Tamil across the app, the coach and push notifications. |
 | **Sign-in** | Email and password with a confirmation email and "forgot password" link, or Google. On Android the email links open the app. |
 | **App lock** | On Android, an optional fingerprint, face or PIN lock that also hides Guru in the app switcher and blocks screenshots. Off by default. |
-| **Admin** | User and AI usage stats, AI analytics, error logs and intervention history under `/admin`. |
+| **Admin** | User and AI usage stats, AI analytics, error logs, intervention history and a community reports queue under `/admin`. |
 | **Look** | Light, dark or the device setting, built-in backgrounds, and a phone layout with a floating bottom bar. |
 
 ## Using the app
@@ -147,7 +147,7 @@ flowchart LR
 | `backend/alembic/` | Run by hand | Schema migrations, starting from a baseline of the Supabase schema. |
 | cron-job.org | External | Calls the `/cron/*` routes on a schedule. Vercel Hobby crons run at most daily, and reminders need more often. |
 
-Live updates (the community feed, comments, the admin panel) come from React Query polling, refetch on focus and invalidation after the member's own writes. Serverless functions can't hold long-lived connections, and a few seconds' delay is fine here.
+Live updates come from React Query polling, refetch on focus and invalidation after the member's own writes. Serverless functions can't hold long-lived connections, and a few seconds' delay is fine here. The community feed doesn't reload itself: every 15 seconds while it's on screen it asks `GET /community/posts/new` how many posts are newer than its top one and shows "N new posts", and older posts load in pages of 20 by keyset (`after=<last post id>`). Love and comment counts are stored on each post and kept in step by triggers, so a page never counts them row by row.
 
 ### Sign-in and sessions
 
@@ -221,11 +221,10 @@ The free tiers are shared by everyone using the app, so a member can add their o
 | Kind | Tools | How they behave |
 | --- | --- | --- |
 | **Read (10)** | `get_user_progress`, `get_recent_moods`, `get_active_goals`, `get_recent_journal_entries`, `get_biometric_data`, `get_conversation_context`, `analyze_mood_trend`, `fetch_wearable_insights`, `summarize_weekly_progress`, `generate_relapse_prevention_plan` | Read only the signed-in member's rows. |
-| **Write (7)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry` | Use the same services as the pages. An edit runs straight away only when the member wrote the new text. |
+| **Write (8)** | `create_goal`, `create_check_in`, `create_journal_entry`, `complete_goal`, `log_coping_activity`, `update_goal`, `edit_journal_entry`, `schedule_reminder` | Use the same services as the pages. An edit runs straight away only when the member wrote the new text. `schedule_reminder` turns on the daily check-in reminder at the time the member said ("8pm", "pukul 8"), after a yes; it asks for a time rather than guessing one, and any other kind of reminder gets an honest answer and a button to Settings → Reminders. |
 | **Delete (2)** | `delete_goal`, `delete_journal_entry` | Never run on the first turn. |
 | **Support (5)** | `suggest_coping_activity`, `create_action_plan`, `escalate_crisis`, `log_intervention`, `get_community_support_matches` | Peer matches only suggest people who already post under a pseudonym. |
-| **Navigation (1)** | `show_app_page` | Puts a button to one of eight pages under the reply. The app has no web addresses, so made-up links are stripped from replies. |
-| **Other (1)** | `schedule_reminder` | Says that reminders can't be set from chat yet. |
+| **Navigation (1)** | `show_app_page` | Puts a button to one of nine pages under the reply. The app has no web addresses, so made-up links are stripped from replies. |
 
 **Buttons under a reply.** The reply's metadata lists the write tools that went through (`done_tools`) and the pages the coach chose to show (`pages`), and the web and the app turn them into buttons such as "Open journal" or "Open coping tools" (`packages/shared/src/logic/coachActions.ts`). A refused write, or one still waiting for a yes, gets no button, so a button never points at nothing.
 
@@ -360,16 +359,16 @@ Features whose settings are missing answer 503 instead of failing at startup.
 ### Tests
 
 ```bash
-bun run test                                        # Vitest (web and shared), 342 tests
+bun run test                                        # Vitest (web and shared), 354 tests
 
-cd mobile && bun run test                           # Jest (the app), 275 tests
+cd mobile && bun run test                           # Jest (the app), 284 tests
 
 cd backend
 export TEST_DATABASE_URL=postgresql://postgres@localhost:5432/guru_test
-pytest -q                                           # 1,057 tests
+pytest -q                                           # 1,135 tests
 ```
 
-The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_URL` must point at a disposable one; `tests/conftest.py` refuses a Neon address. Tests never call a live AI provider, Google or a push service: they use fakes in `tests/`. The app's tests mock the native modules in `mobile/jest.setup.ts`. The counts above were measured on 24 December 2026. Live checks of the coach against real models are separate, in [`backend/evals/`](backend/evals/README.md).
+The backend suite wipes and migrates the database it's given, so `TEST_DATABASE_URL` must point at a disposable one; `tests/conftest.py` refuses a Neon address. Tests never call a live AI provider, Google or a push service: they use fakes in `tests/`. The app's tests mock the native modules in `mobile/jest.setup.ts`. The counts above were measured on 25 December 2026. Live checks of the coach against real models are separate, in [`backend/evals/`](backend/evals/README.md).
 
 ## Deployment
 
@@ -438,7 +437,8 @@ The app talks to the production API, so a backend change reaches it as soon as t
 ## Security and privacy
 
 - **What's stored:** the account (email, password hash or Google link), the profile and pseudonym, and the recovery data the member enters: check-ins, journal, goals, relapses, coach conversations, and wearable readings if connected.
-- **What others see:** only community posts, under the member's pseudonym. Goal and milestone shares are opt-in each time.
+- **What others see:** only community posts, under the member's pseudonym or as anonymous. Goal and milestone shares are opt-in each time. Replies under an anonymous post come back from the API with no name, so the author can't be found through their own replies, and moderators don't see who wrote an anonymous post either.
+- **Reports and blocks:** a member stops seeing what they report and anything from a member on either side of a block. Reports from three members hide a post or comment from everyone but its author until a moderator keeps, restores or removes it. Community notifications never carry a name and skip blocked members.
 - **AI:** messages go to the model providers in the chains above, with emails and phone numbers removed first. Wearable data reaches the coach only after a separate consent. Opik never gets message text unless `OPIK_INCLUDE_TEXT` is set.
 - **Secrets at rest:** members' own model keys and Google Health tokens are encrypted; refresh tokens are stored as hashes.
 - **Notifications:** discreet mode is on by default and keeps recovery details off the lock screen.
@@ -452,11 +452,11 @@ The app talks to the production API, so a backend change reaches it as soon as t
 - The Android app isn't on Google Play yet; testers install EAS builds. There's no iPhone app yet: iPhone members use the website, installed to the home screen.
 - Health Connect is Android only; on iPhone, wearables come through the website's Google Health connection.
 - Guided meditations are read by the device's own voice, which sounds robotic. Recorded audio is planned ([#278](https://github.com/PravinRaj01/guru-iam/issues/278), [`MEDITATION_AUDIO_PLAN.md`](MEDITATION_AUDIO_PLAN.md)).
-- The coach can't set reminders yet; it points to Settings.
+- The coach can turn on only the daily check-in reminder; there are no other kinds of reminder yet.
 - The AI providers' free tiers are shared by every member, so on a busy day the coach falls back to slower models. A member's own key avoids that.
 - Google sign-in works only on the listed origins, so Vercel preview builds have email sign-in only. Google doesn't translate its button into Tamil.
 - Web push on iPhone needs the app installed to the home screen.
-- Live updates are polling, so another member's post can take a few seconds to show.
+- Live updates are polling, so another member's post can take up to 15 seconds to show as "new posts".
 
 ## Background and credits
 
